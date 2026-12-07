@@ -20,6 +20,8 @@ interface Info {
   services: number;
   photos: number;
   photoBytes: number;
+  plans: number;
+  deadlines: number;
 }
 
 function formatMegabytes(bytes: number): string {
@@ -47,6 +49,8 @@ export default function AboutScreen() {
         ['Veicoli', groupThousands(info.vehicles)],
         ['Interventi', groupThousands(info.services)],
         ['Foto', groupThousands(info.photos)],
+        ['Piani di manutenzione', groupThousands(info.plans)],
+        ['Scadenze (anche passate)', groupThousands(info.deadlines)],
         ['Spazio delle foto', formatMegabytes(info.photoBytes)],
       ]
     : [];

@@ -1,0 +1,179 @@
+/**
+ * Scadenze amministrative: tipi e controllo dei moduli (SPEC.md §5.3 admin_deadlines, §6.2 S7, §7.4).
+ * Le date proposte (revisione, prossima scadenza) sono calcolate in schedule.ts.
+ */
+import { isValidIsoDate, type IsoDate } from './clock';
+import { parseEuroInput, parseIntegerInput } from './format';
+import {
+  ADMIN_DEFAULT_RECURRENCE,
+  ADMIN_LABELS,
+  gplTankDue,
+  MAX_RECURRENCE_MONTHS,
+  type AdminType,
+} from './schedule';
+import { MAX_COST_CENTS } from './service';
+
+export type DeadlineStatus = 'aperta' | 'fatta';
+
+export interface AdminDeadline {
+  id: string;
+  vehicleId: string;
+  type: AdminType;
+  title: string | null;
+  dueDate: IsoDate | null;
+  recurrenceMonths: number | null;
+  isEstimated: boolean;
+  status: DeadlineStatus;
+  doneDate: IsoDate | null;
+  amountCents: number | null;
+  previousId: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Dati della scadenza pronti per il database. */
+export interface DeadlineInput {
+  type: AdminType;
+  title: string | null;
+  dueDate: IsoDate | null;
+  recurrenceMonths: number | null;
+  isEstimated: boolean;
+  notes: string | null;
+}
+
+/** Nome da mostrare: il titolo per "altro", altrimenti il tipo. */
+export function deadlineTitle(d: Pick<AdminDeadline, 'type' | 'title'>): string {
+  return d.type === 'altro' ? (d.title ?? ADMIN_LABELS.altro) : ADMIN_LABELS[d.type];
+}
+
+/** Verbo per il pulsante e lo storico: l'assicurazione e il bollo si pagano, il resto si fa. */
+export function doneVerb(type: AdminType): { action: string; past: string } {
+  return type === 'assicurazione' || type === 'bollo'
+    ? { action: 'Segna come pagata', past: 'Pagata' }
+    : { action: 'Segna come fatta', past: 'Fatta' };
+}
+
+/** La ricorrenza si può cambiare solo per l'assicurazione (es. 6 mesi) e per "altro". */
+export function recurrenceEditable(type: AdminType): boolean {
+  return type === 'assicurazione' || type === 'altro';
+}
+
+/** Valori del modulo così come li scrive l'utente. */
+export interface DeadlineDraft {
+  type: AdminType | null;
+  title: string;
+  /** Data di scadenza; per il serbatoio GPL è la data di installazione o collaudo. */
+  date: IsoDate | null;
+  recurrenceText: string;
+  notes: string;
+}
+
+export type DeadlineField = keyof DeadlineDraft;
+
+export type DeadlineValidation =
+  | { ok: true; value: DeadlineInput }
+  | { ok: false; errors: Partial<Record<DeadlineField, string>> };
+
+function emptyToNull(text: string): string | null {
+  const trimmed = text.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Controlla il modulo della scadenza. La data è facoltativa (vuota = "da completare").
+ * Una data salvata dal modulo è confermata dall'utente: non è più "stimata".
+ */
+export function validateDeadlineDraft(draft: DeadlineDraft, options: { today: IsoDate }): DeadlineValidation {
+  const errors: Partial<Record<DeadlineField, string>> = {};
+
+  if (!draft.type) errors.type = 'Scegli il tipo di scadenza.';
+  const type = draft.type ?? 'altro';
+
+  const title = draft.title.trim();
+  if (type === 'altro' && !title) errors.title = 'Scrivi di cosa si tratta, es. "Abbonamento autostrada".';
+  else if (title.length > 60) errors.title = 'Al massimo 60 caratteri.';
+
+  if (draft.date !== null) {
+    if (!isValidIsoDate(draft.date)) errors.date = 'Data non valida.';
+    else if (type === 'serbatoio_gpl' && draft.date > options.today) {
+      errors.date = 'La data di installazione o collaudo non può essere nel futuro.';
+    }
+  }
+
+  let recurrenceMonths = ADMIN_DEFAULT_RECURRENCE[type];
+  if (recurrenceEditable(type)) {
+    if (draft.recurrenceText.trim()) {
+      const months = parseIntegerInput(draft.recurrenceText);
+      if (months === null || months <= 0 || months > MAX_RECURRENCE_MONTHS) {
+        errors.recurrenceText = `Mesi non validi (da 1 a ${MAX_RECURRENCE_MONTHS}).`;
+      } else recurrenceMonths = months;
+    } else if (type === 'altro') recurrenceMonths = null;
+    else errors.recurrenceText = 'Inserisci ogni quanti mesi si rinnova, es. 12.';
+  }
+
+  const notes = emptyToNull(draft.notes);
+  if (notes !== null && notes.length > 1000) errors.notes = 'Al massimo 1.000 caratteri.';
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const date = draft.date;
+  return {
+    ok: true,
+    value: {
+      type,
+      title: type === 'altro' ? title : null,
+      dueDate: date === null ? null : type === 'serbatoio_gpl' ? gplTankDue(date) : date,
+      recurrenceMonths,
+      isEstimated: false,
+      notes,
+    },
+  };
+}
+
+/** Modulo "Segna come pagata/fatta". */
+export interface DoneDraft {
+  doneDate: IsoDate | null;
+  amountText: string;
+  /** Prossima scadenza proposta (modificabile); null = nessuna. */
+  nextDueDate: IsoDate | null;
+}
+
+export interface DoneInput {
+  doneDate: IsoDate;
+  amountCents: number | null;
+  nextDueDate: IsoDate | null;
+}
+
+export type DoneValidation =
+  | { ok: true; value: DoneInput }
+  | { ok: false; errors: Partial<Record<keyof DoneDraft, string>> };
+
+/**
+ * Controlla il modulo "Segna come pagata/fatta".
+ * La prossima scadenza è obbligatoria, tranne per "altro" (che può non ripetersi).
+ */
+export function validateDoneDraft(draft: DoneDraft, options: { type: AdminType; today: IsoDate }): DoneValidation {
+  const errors: Partial<Record<keyof DoneDraft, string>> = {};
+
+  if (!draft.doneDate) errors.doneDate = 'Scegli la data.';
+  else if (!isValidIsoDate(draft.doneDate)) errors.doneDate = 'Data non valida.';
+  else if (draft.doneDate > options.today) errors.doneDate = 'La data non può essere nel futuro.';
+
+  let amountCents: number | null = null;
+  if (draft.amountText.trim()) {
+    amountCents = parseEuroInput(draft.amountText);
+    if (amountCents === null) errors.amountText = 'Importo non valido: scrivi ad esempio 350,00.';
+    else if (amountCents > MAX_COST_CENTS) errors.amountText = 'Importo troppo alto: controlla le cifre.';
+  }
+
+  if (draft.nextDueDate === null) {
+    if (options.type !== 'altro') errors.nextDueDate = 'Scegli la data della prossima scadenza.';
+  } else if (!isValidIsoDate(draft.nextDueDate)) errors.nextDueDate = 'Data non valida.';
+  else if (draft.doneDate && draft.nextDueDate <= draft.doneDate) {
+    errors.nextDueDate = 'La prossima scadenza deve essere dopo la data indicata sopra.';
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { doneDate: draft.doneDate as IsoDate, amountCents, nextDueDate: draft.nextDueDate } };
+}

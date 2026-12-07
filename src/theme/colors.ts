@@ -2,7 +2,12 @@
  * Tema centralizzato: TUTTI i colori dell'app passano da qui (SPEC.md §4.1 e §10).
  * Il tema chiaro o scuro segue quello del telefono.
  * Colori degli stati: rosso = scaduto, arancio = in arrivo, grigio = da completare, verde = OK.
+ * Colori degli ambiti (accents): distinguono a colpo d'occhio di cosa si tratta (olio e filtri,
+ * impianto GPL, assicurazione…). Sono scelti lontani da rosso, arancio e verde per non
+ * confondersi con gli stati.
  */
+export type AccentName = 'blue' | 'indigo' | 'purple' | 'pink' | 'teal' | 'sky' | 'brown' | 'slate' | 'olive';
+
 export interface Palette {
   background: string;
   surface: string;
@@ -17,6 +22,7 @@ export interface Palette {
   warning: string;
   success: string;
   muted: string;
+  accents: Record<AccentName, string>;
 }
 
 export const LIGHT: Palette = {
@@ -33,6 +39,17 @@ export const LIGHT: Palette = {
   warning: '#B54708',
   success: '#067647',
   muted: '#6B7280',
+  accents: {
+    blue: '#1F5FAF',
+    indigo: '#4338CA',
+    purple: '#7E3AA8',
+    pink: '#B4236B',
+    teal: '#0F766E',
+    sky: '#0369A1',
+    brown: '#8B5A2B',
+    slate: '#475467',
+    olive: '#5B6B0F',
+  },
 };
 
 export const DARK: Palette = {
@@ -49,6 +66,17 @@ export const DARK: Palette = {
   warning: '#FDB022',
   success: '#47CD89',
   muted: '#9CA3AF',
+  accents: {
+    blue: '#7FB2F0',
+    indigo: '#A5B4FC',
+    purple: '#D0A6F5',
+    pink: '#F58DBE',
+    teal: '#5EEAD4',
+    sky: '#7DD3FC',
+    brown: '#E0AF7E',
+    slate: '#B0BAC9',
+    olive: '#C5D86D',
+  },
 };
 
 export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

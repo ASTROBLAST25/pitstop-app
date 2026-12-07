@@ -1,15 +1,19 @@
 /**
  * Veicoli nel database (SPEC.md §5.3, tabella vehicles; §4.1 fase 1).
  *
- * - Creare un veicolo salva anche la sua lettura "iniziale" dei km, nella stessa transazione.
+ * - Creare un veicolo salva anche la sua lettura "iniziale" dei km, nella stessa transazione;
+ *   con un modello (§5.5) crea anche i suoi piani e le sue scadenze, tutti "da completare".
  * - Eliminare un veicolo cancella a cascata tutto ciò che lo riguarda.
  * - Archiviare (es. venduto) tiene lo storico ma lo toglie dal selettore.
  */
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
+import { findTemplate } from '@/domain/templates';
 import type { FuelType, Vehicle, VehicleInput } from '@/domain/vehicle';
 
 import type { Db } from './database';
+import { insertTemplateDeadlines, refreshEstimatedRevision } from './deadlines';
 import { newId } from './ids';
+import { insertTemplatePlans } from './plans';
 
 interface VehicleRow {
   id: string;
@@ -64,7 +68,7 @@ export async function getVehicle(db: Db, id: string): Promise<Vehicle | null> {
   return row ? toVehicle(row) : null;
 }
 
-/** Crea il veicolo e la lettura iniziale dei km (data = oggi). Restituisce l'id. */
+/** Crea il veicolo, la lettura iniziale dei km (data = oggi) e, col modello, piani e scadenze. Restituisce l'id. */
 export async function createVehicle(
   db: Db,
   input: VehicleInput,
@@ -96,8 +100,35 @@ export async function createVehicle(
        VALUES (?, ?, ?, ?, 'iniziale', NULL, ?, ?)`,
       [newId(), id, options.today, options.initialKm, stamp, stamp],
     );
+    const template = findTemplate(options.templateKey);
+    if (template) {
+      await insertTemplatePlans(tx, id, template.plans);
+      await insertTemplateDeadlines(tx, id, template.deadlines, { registrationDate: input.registrationDate, today: options.today });
+    }
   });
   return id;
+}
+
+/**
+ * Per un veicolo creato col modello prima della versione 3 del database (o a cui sono stati tolti tutti i piani):
+ * crea piani e scadenze del modello. Non fa nulla se il veicolo ha già dei piani.
+ * Restituisce true se ha creato qualcosa.
+ */
+export async function applyTemplateToVehicle(db: Db, vehicleId: string, today: IsoDate): Promise<boolean> {
+  const vehicle = await getVehicle(db, vehicleId);
+  const template = findTemplate(vehicle?.templateKey ?? null);
+  if (!vehicle || !template) return false;
+  let created = false;
+  await db.transaction(async (tx) => {
+    const row = await tx.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM maintenance_plans WHERE vehicle_id = ?', [
+      vehicleId,
+    ]);
+    if ((row?.n ?? 0) > 0) return;
+    await insertTemplatePlans(tx, vehicleId, template.plans);
+    await insertTemplateDeadlines(tx, vehicleId, template.deadlines, { registrationDate: vehicle.registrationDate, today });
+    created = true;
+  });
+  return created;
 }
 
 export async function updateVehicle(db: Db, id: string, input: VehicleInput): Promise<void> {
@@ -133,6 +164,8 @@ export interface DeletionSummary {
   readings: number;
   services: number;
   photos: number;
+  plans: number;
+  deadlines: number;
 }
 
 export async function getDeletionSummary(db: Db, id: string): Promise<DeletionSummary> {
@@ -141,10 +174,18 @@ export async function getDeletionSummary(db: Db, id: string): Promise<DeletionSu
        (SELECT COUNT(*) FROM odometer_readings WHERE vehicle_id = ?1) AS readings,
        (SELECT COUNT(*) FROM service_records WHERE vehicle_id = ?1) AS services,
        (SELECT COUNT(*) FROM attachments a JOIN service_records s ON s.id = a.service_record_id
-        WHERE s.vehicle_id = ?1) AS photos`,
+        WHERE s.vehicle_id = ?1) AS photos,
+       (SELECT COUNT(*) FROM maintenance_plans WHERE vehicle_id = ?1) AS plans,
+       (SELECT COUNT(*) FROM admin_deadlines WHERE vehicle_id = ?1) AS deadlines`,
     [id],
   );
-  return { readings: row?.readings ?? 0, services: row?.services ?? 0, photos: row?.photos ?? 0 };
+  return {
+    readings: row?.readings ?? 0,
+    services: row?.services ?? 0,
+    photos: row?.photos ?? 0,
+    plans: row?.plans ?? 0,
+    deadlines: row?.deadlines ?? 0,
+  };
 }
 
 /**
@@ -187,16 +228,24 @@ export async function getEditableInitialReading(db: Db, vehicleId: string): Prom
   return null;
 }
 
-/** Aggiorna veicolo e (se ancora modificabile) km iniziali, insieme. */
+/**
+ * Aggiorna veicolo e (se ancora modificabile) km iniziali, insieme.
+ * Se cambia la data di immatricolazione, ricalcola la revisione stimata (§7.4).
+ */
 export async function updateVehicleAndInitialKm(
   db: Db,
   id: string,
   input: VehicleInput,
   initialKm: number | null,
+  today: IsoDate,
 ): Promise<void> {
   const editable = initialKm === null ? null : await getEditableInitialReading(db, id);
+  const before = await getVehicle(db, id);
   await db.transaction(async (tx) => {
     await updateVehicle(tx, id, input);
+    if (before && before.registrationDate !== input.registrationDate) {
+      await refreshEstimatedRevision(tx, id, input.registrationDate, today);
+    }
     if (editable && initialKm !== null) {
       await tx.runAsync('UPDATE odometer_readings SET km = ?, updated_at = ? WHERE id = ?', [
         initialKm,
@@ -208,7 +257,7 @@ export async function updateVehicleAndInitialKm(
 }
 
 /**
- * Solo strumenti sviluppatore: cancella tutti i veicoli (con interventi e foto, a cascata)
+ * Solo strumenti sviluppatore: cancella tutti i veicoli (con interventi, foto, piani e scadenze, a cascata)
  * e le impostazioni. I file delle foto vanno cancellati a parte (storage/photos.ts).
  */
 export async function deleteAllData(db: Db): Promise<void> {

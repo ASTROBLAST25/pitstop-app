@@ -1,6 +1,7 @@
 /**
  * Primo avvio, passo 1: benvenuto (SPEC.md §6.2, S0).
- * I passi successivi (piani, scadenze, permesso notifiche) arriveranno con le fasi 3 e 4.
+ * Dopo il primo veicolo, con il modello, segue la procedura guidata (configura/[vehicleId]).
+ * La spiegazione delle notifiche e la richiesta del permesso arriveranno con la fase 4.
  */
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';

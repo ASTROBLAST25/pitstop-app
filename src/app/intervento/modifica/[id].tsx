@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { ServiceForm } from '@/components/service-form';
 import { AppText, Screen } from '@/components/ui';
+import { listServicePlans } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { getServiceRecord, listAttachments, type Attachment } from '@/db/services';
 import type { ServiceRecord } from '@/domain/service';
@@ -13,7 +14,9 @@ export default function EditServiceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const { refresh } = useAppState();
-  const [loaded, setLoaded] = useState<{ record: ServiceRecord; attachments: Attachment[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ record: ServiceRecord; attachments: Attachment[]; planIds: string[] } | null>(
+    null,
+  );
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
@@ -26,7 +29,8 @@ export default function EditServiceScreen() {
         return;
       }
       const attachments = await listAttachments(db, id);
-      if (active) setLoaded({ record, attachments });
+      const plans = await listServicePlans(db, id);
+      if (active) setLoaded({ record, attachments, planIds: plans.map((p) => p.id) });
     })();
     return () => {
       active = false;
@@ -48,6 +52,7 @@ export default function EditServiceScreen() {
         mode="edit"
         record={loaded.record}
         attachments={loaded.attachments}
+        linkedPlanIds={loaded.planIds}
         onSaved={async () => {
           await refresh();
           router.back();

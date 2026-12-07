@@ -128,7 +128,7 @@ describe('veicoli', () => {
   it('eliminare un veicolo cancella a cascata le sue letture km', async () => {
     const db = await freshDb();
     const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: null });
-    expect(await getDeletionSummary(db, id)).toEqual({ readings: 1, services: 0, photos: 0 });
+    expect(await getDeletionSummary(db, id)).toEqual({ readings: 1, services: 0, photos: 0, plans: 0, deadlines: 0 });
     expect(await deleteVehicle(db, id)).toEqual([]);
     expect(await getVehicle(db, id)).toBeNull();
     const orphans = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM odometer_readings');
@@ -147,7 +147,7 @@ describe('veicoli', () => {
     const id = await createVehicle(db, INPUT, { initialKm: 19300, today: '2026-12-07', templateKey: null });
     expect(await getEditableInitialReading(db, id)).toMatchObject({ km: 19300 });
 
-    await updateVehicleAndInitialKm(db, id, { ...INPUT, name: 'Puntina' }, 193000);
+    await updateVehicleAndInitialKm(db, id, { ...INPUT, name: 'Puntina' }, 193000, '2026-12-07');
     expect((await getVehicle(db, id))?.name).toBe('Puntina');
     expect(await getCurrentKm(db, id)).toMatchObject({ km: 193000 });
 

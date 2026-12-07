@@ -7,7 +7,8 @@
  *
  * Versione 1 (fase 1): veicoli, letture del contachilometri, impostazioni.
  * Versione 2 (fase 2): interventi e foto delle fatture.
- * Le tabelle delle fasi successive (piani, scadenze, rifornimenti…) arriveranno con nuove migrazioni.
+ * Versione 3 (fase 3): piani di manutenzione, collegamenti intervento-piano, scadenze amministrative.
+ * Le tabelle delle fasi successive (rifornimenti…) arriveranno con nuove migrazioni.
  */
 export interface Migration {
   version: number;
@@ -88,6 +89,61 @@ export const MIGRATIONS: readonly Migration[] = [
         updated_at TEXT NOT NULL
       );
       CREATE INDEX idx_attachments_service_record ON attachments (service_record_id);
+    `,
+  },
+  {
+    version: 3,
+    name: 'Piani di manutenzione e scadenze amministrative',
+    // L'indice unico parziale garantisce al massimo UNA scadenza aperta per tipo e veicolo
+    // (tranne "altro"): vale per il modello, la procedura guidata, "+ Scadenza" e "Segna come fatta".
+    sql: `
+      CREATE TABLE maintenance_plans (
+        id TEXT PRIMARY KEY NOT NULL,
+        vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        interval_km INTEGER CHECK (interval_km IS NULL OR interval_km > 0),
+        interval_months INTEGER CHECK (interval_months IS NULL OR interval_months > 0),
+        baseline_date TEXT,
+        baseline_km INTEGER CHECK (baseline_km IS NULL OR baseline_km >= 0),
+        active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+        template_item_key TEXT,
+        notes TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (interval_km IS NOT NULL OR interval_months IS NOT NULL)
+      );
+      CREATE INDEX idx_maintenance_plans_vehicle ON maintenance_plans (vehicle_id);
+
+      CREATE TABLE service_record_plans (
+        service_record_id TEXT NOT NULL REFERENCES service_records(id) ON DELETE CASCADE,
+        plan_id TEXT NOT NULL REFERENCES maintenance_plans(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (service_record_id, plan_id)
+      );
+      CREATE INDEX idx_service_record_plans_plan ON service_record_plans (plan_id);
+
+      CREATE TABLE admin_deadlines (
+        id TEXT PRIMARY KEY NOT NULL,
+        vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK (type IN ('assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'altro')),
+        title TEXT,
+        due_date TEXT,
+        recurrence_months INTEGER CHECK (recurrence_months IS NULL OR recurrence_months > 0),
+        is_estimated INTEGER NOT NULL DEFAULT 0 CHECK (is_estimated IN (0, 1)),
+        status TEXT NOT NULL DEFAULT 'aperta' CHECK (status IN ('aperta', 'fatta')),
+        done_date TEXT,
+        amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
+        previous_id TEXT REFERENCES admin_deadlines(id) ON DELETE SET NULL,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (type <> 'altro' OR (title IS NOT NULL AND title <> ''))
+      );
+      CREATE INDEX idx_admin_deadlines_vehicle ON admin_deadlines (vehicle_id, status);
+      CREATE UNIQUE INDEX idx_admin_deadlines_one_open ON admin_deadlines (vehicle_id, type)
+        WHERE status = 'aperta' AND type <> 'altro';
     `,
   },
 ];

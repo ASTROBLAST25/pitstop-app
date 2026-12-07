@@ -3,7 +3,7 @@
  * raggruppamento per anno (SPEC.md §4.1 fase 2, §5.3 tabelle service_records e attachments).
  *
  * Le chiavi delle categorie coincidono con quelle dei piani del modello Fiat (templates.ts):
- * nella fase 3 servono a proporre i piani della stessa categoria.
+ * servono anche a proporre i piani della stessa categoria ("Piani eseguiti").
  */
 import type { IconName } from '@/components/ui';
 

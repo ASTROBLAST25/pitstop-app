@@ -61,7 +61,7 @@ async function setup(): Promise<{ db: Db; vehicleId: string }> {
 describe('interventi', () => {
   it('salvare un intervento crea la lettura dei km collegata e aggiorna i km attuali', async () => {
     const { db, vehicleId } = await setup();
-    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], removeAttachmentIds: [] });
+    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], planIds: [], removeAttachmentIds: [] });
     expect(await getCurrentKm(db, vehicleId)).toEqual({ km: 193500, date: '2026-12-01' });
     const linked = (await listReadings(db, vehicleId)).filter((r) => r.source === 'intervento');
     expect(linked).toEqual([expect.objectContaining({ sourceId: id, km: 193500, date: '2026-12-01' })]);
@@ -69,8 +69,8 @@ describe('interventi', () => {
 
   it('modificare un intervento aggiorna la stessa lettura, senza duplicarla', async () => {
     const { db, vehicleId } = await setup();
-    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], removeAttachmentIds: [] });
-    await saveServiceRecord(db, { id, vehicleId, input: { ...SERVICE, km: 193700 }, addPhotos: [], removeAttachmentIds: [] });
+    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], planIds: [], removeAttachmentIds: [] });
+    await saveServiceRecord(db, { id, vehicleId, input: { ...SERVICE, km: 193700 }, addPhotos: [], planIds: [], removeAttachmentIds: [] });
     const linked = (await listReadings(db, vehicleId)).filter((r) => r.source === 'intervento');
     expect(linked).toHaveLength(1);
     expect(linked[0].km).toBe(193700);
@@ -83,9 +83,9 @@ describe('interventi', () => {
       vehicleId,
       input: { ...SERVICE, date: '2025-06-10', km: 186000, category: 'gomme', title: 'Gomme' },
       addPhotos: [photo(1), photo(2)],
-      removeAttachmentIds: [],
+      planIds: [], removeAttachmentIds: [],
     });
-    await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], removeAttachmentIds: [] });
+    await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], planIds: [], removeAttachmentIds: [] });
     const list = await listServiceRecords(db, vehicleId);
     expect(list.map((s) => [s.date, s.photoCount])).toEqual([
       ['2026-12-01', 0],
@@ -109,7 +109,7 @@ describe('controllo dei km degli interventi', () => {
 
   it('in modifica la lettura dello stesso intervento non entra nel confronto', async () => {
     const { db, vehicleId } = await setup();
-    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], removeAttachmentIds: [] });
+    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [], planIds: [], removeAttachmentIds: [] });
     // Correggere 193.500 in 193.100 nello stesso giorno: ammesso, perché il 193.500 è proprio questo intervento.
     const check = await checkServiceKm(db, vehicleId, { date: '2026-12-01', km: 193100 }, id, '2026-12-07');
     expect(check).toMatchObject({ ok: true });
@@ -130,7 +130,7 @@ describe('foto degli interventi', () => {
       vehicleId,
       input: SERVICE,
       addPhotos: [photo(1), photo(2)],
-      removeAttachmentIds: [],
+      planIds: [], removeAttachmentIds: [],
     });
     const [first] = await listAttachments(db, id);
     const result = await saveServiceRecord(db, {
@@ -138,7 +138,7 @@ describe('foto degli interventi', () => {
       vehicleId,
       input: SERVICE,
       addPhotos: [photo(3)],
-      removeAttachmentIds: [first.id],
+      planIds: [], removeAttachmentIds: [first.id],
     });
     expect(result.removedFileNames).toEqual(['foto-1.jpg']);
     expect((await listAttachments(db, id)).map((a) => [a.fileName, a.position])).toEqual([
@@ -150,9 +150,9 @@ describe('foto degli interventi', () => {
   it('oltre 10 foto il salvataggio è rifiutato e nulla cambia', async () => {
     const { db, vehicleId } = await setup();
     const many = Array.from({ length: 10 }, (_, i) => photo(i));
-    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: many, removeAttachmentIds: [] });
+    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: many, planIds: [], removeAttachmentIds: [] });
     await expect(
-      saveServiceRecord(db, { id, vehicleId, input: { ...SERVICE, title: 'Cambiato' }, addPhotos: [photo(99)], removeAttachmentIds: [] }),
+      saveServiceRecord(db, { id, vehicleId, input: { ...SERVICE, title: 'Cambiato' }, addPhotos: [photo(99)], planIds: [], removeAttachmentIds: [] }),
     ).rejects.toThrow(/10 foto/);
     expect(await listAttachments(db, id)).toHaveLength(10);
     expect((await listServiceRecords(db, vehicleId))[0].title).toBe('Tagliando');
@@ -162,7 +162,7 @@ describe('foto degli interventi', () => {
 describe('eliminazioni', () => {
   it('eliminare un intervento cancella foto e lettura dei km; i km tornano quelli di prima', async () => {
     const { db, vehicleId } = await setup();
-    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [photo(1)], removeAttachmentIds: [] });
+    const { id } = await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [photo(1)], planIds: [], removeAttachmentIds: [] });
     expect(await deleteServiceRecord(db, id)).toEqual(['foto-1.jpg']);
     expect(await getCurrentKm(db, vehicleId)).toEqual({ km: 193000, date: '2026-11-20' });
     expect(await getDataStats(db)).toMatchObject({ services: 0, photos: 0 });
@@ -170,10 +170,10 @@ describe('eliminazioni', () => {
 
   it('eliminare un veicolo conta e cancella interventi e foto, e restituisce i file', async () => {
     const { db, vehicleId } = await setup();
-    await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [photo(1), photo(2)], removeAttachmentIds: [] });
-    expect(await getDeletionSummary(db, vehicleId)).toEqual({ readings: 2, services: 1, photos: 2 });
+    await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [photo(1), photo(2)], planIds: [], removeAttachmentIds: [] });
+    expect(await getDeletionSummary(db, vehicleId)).toEqual({ readings: 2, services: 1, photos: 2, plans: 0, deadlines: 0 });
     expect((await deleteVehicle(db, vehicleId)).sort()).toEqual(['foto-1.jpg', 'foto-2.jpg']);
-    expect(await getDataStats(db)).toEqual({ vehicles: 0, services: 0, photos: 0, photoBytes: 0 });
+    expect(await getDataStats(db)).toEqual({ vehicles: 0, services: 0, photos: 0, photoBytes: 0, plans: 0, deadlines: 0 });
   });
 });
 
@@ -181,7 +181,7 @@ describe('officine', () => {
   it('elenca le officine usate, una volta sola, dalla più recente', async () => {
     const { db, vehicleId } = await setup();
     const save = (date: string, workshop: string | null) =>
-      saveServiceRecord(db, { id: null, vehicleId, input: { ...SERVICE, date, km: 193000, workshop }, addPhotos: [], removeAttachmentIds: [] });
+      saveServiceRecord(db, { id: null, vehicleId, input: { ...SERVICE, date, km: 193000, workshop }, addPhotos: [], planIds: [], removeAttachmentIds: [] });
     await save('2026-11-21', 'Gommista Bianchi');
     await save('2026-11-22', 'Officina Rossi');
     await save('2026-11-23', 'officina rossi');

@@ -2,10 +2,11 @@
  * Letture del contachilometri nel database (SPEC.md §5.3, tabella odometer_readings).
  * Le regole di coerenza sono in src/domain/odometer.ts.
  */
-import type { IsoDate } from '@/domain/clock';
-import { currentKm, type Reading, type ReadingSource } from '@/domain/odometer';
+import { nowTimestamp, type IsoDate } from '@/domain/clock';
+import { checkReading, currentKm, type Reading, type ReadingCheck, type ReadingSource } from '@/domain/odometer';
 
 import type { Db } from './database';
+import { newId } from './ids';
 
 export interface StoredReading extends Reading {
   vehicleId: string;
@@ -44,4 +45,34 @@ export async function listReadings(db: Db, vehicleId: string): Promise<StoredRea
 /** Km attuali del veicolo e data dell'ultima lettura. */
 export async function getCurrentKm(db: Db, vehicleId: string): Promise<{ km: number; date: IsoDate } | null> {
   return currentKm(await listReadings(db, vehicleId));
+}
+
+/** Controlla una nuova lettura manuale rispetto alle altre (§7.1). */
+export async function checkNewReading(
+  db: Db,
+  vehicleId: string,
+  candidate: { date: IsoDate; km: number },
+  today: IsoDate,
+): Promise<ReadingCheck> {
+  return checkReading(await listReadings(db, vehicleId), { id: '', ...candidate }, today);
+}
+
+/** "Aggiorna km": salva una lettura manuale. */
+export async function addManualReading(db: Db, vehicleId: string, reading: { date: IsoDate; km: number }): Promise<string> {
+  const id = newId();
+  const stamp = nowTimestamp();
+  await db.runAsync(
+    `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'manuale', NULL, ?, ?)`,
+    [id, vehicleId, reading.date, reading.km, stamp, stamp],
+  );
+  return id;
+}
+
+/**
+ * Elimina una lettura manuale. Le letture iniziali, degli interventi e dei rifornimenti
+ * si cambiano solo dal loro modulo.
+ */
+export async function deleteManualReading(db: Db, id: string): Promise<void> {
+  await db.runAsync("DELETE FROM odometer_readings WHERE id = ? AND source = 'manuale'", [id]);
 }

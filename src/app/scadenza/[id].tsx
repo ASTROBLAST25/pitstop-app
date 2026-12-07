@@ -1,0 +1,204 @@
+/**
+ * Scadenza amministrativa: dettaglio e modifica (SPEC.md §6.2, S7).
+ * Stato, data (stimata o confermata), ricorrenza, storico dei pagamenti;
+ * "Segna come pagata/fatta", Modifica, Elimina.
+ */
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { confirm, notify } from '@/components/confirm';
+import { StatusBadge } from '@/components/due-row';
+import { DeadlineForm } from '@/components/deadline-form';
+import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
+import { AdminBubble } from '@/components/visuals';
+import { deleteDeadline, getDeadline, listDeadlineHistory, setDeadlineDueDate } from '@/db/deadlines';
+import { useDb } from '@/db/provider';
+import { today, type IsoDate } from '@/domain/clock';
+import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
+import { formatDate, formatEuro } from '@/domain/format';
+import { computeAdminSchedule, describeAdmin, gplTankTestDate, type AdminSchedule } from '@/domain/schedule';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+interface Loaded {
+  deadline: AdminDeadline;
+  schedule: AdminSchedule;
+  today: IsoDate;
+  history: AdminDeadline[];
+}
+
+export default function DeadlineScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useDb();
+  const palette = usePalette();
+  const { refresh, dataVersion } = useAppState();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [missing, setMissing] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const deadline = await getDeadline(db, id);
+        if (!active) return;
+        if (!deadline) {
+          setMissing(true);
+          return;
+        }
+        const history = await listDeadlineHistory(db, deadline);
+        const day = today();
+        if (active) setLoaded({ deadline, history, today: day, schedule: computeAdminSchedule(deadline.dueDate, day) });
+      })();
+      return () => {
+        active = false;
+      };
+      // dataVersion: ricarica dopo ogni modifica ai dati
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, id, dataVersion]),
+  );
+
+  if (missing) {
+    return (
+      <Screen>
+        <AppText>Questa scadenza non esiste più.</AppText>
+      </Screen>
+    );
+  }
+  if (!loaded) return <Screen>{null}</Screen>;
+  const { deadline: d, schedule, history } = loaded;
+  const verb = doneVerb(d.type);
+  const isOpen = d.status === 'aperta';
+
+  const confirmDate = async () => {
+    try {
+      await setDeadlineDueDate(db, d.id, d.dueDate, false);
+      await refresh();
+    } catch (e) {
+      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const remove = async () => {
+    const ok = await confirm(
+      'Eliminare la scadenza?',
+      `"${deadlineTitle(d)}" verrà eliminata. Lo storico dei pagamenti già fatti resta. L'operazione non si può annullare.`,
+      { confirmLabel: 'Elimina', destructive: true },
+    );
+    if (!ok) return;
+    try {
+      await deleteDeadline(db, d.id);
+      await refresh();
+      router.back();
+    } catch (e) {
+      notify('Eliminazione non riuscita', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const rows: [string, string][] = [];
+  if (d.dueDate) rows.push(['Scadenza', formatDate(d.dueDate)]);
+  if (d.type === 'serbatoio_gpl' && d.dueDate) rows.push(['Installazione o collaudo', formatDate(gplTankTestDate(d.dueDate))]);
+  rows.push(['Ricorrenza', d.recurrenceMonths ? `ogni ${d.recurrenceMonths} mesi` : 'non si ripete']);
+  if (!isOpen && d.doneDate) rows.push([verb.past, formatDate(d.doneDate)]);
+  if (!isOpen && d.amountCents !== null) rows.push(['Importo', formatEuro(d.amountCents)]);
+
+  return (
+    <Screen>
+      <Card>
+        <View style={styles.titleRow}>
+          <AdminBubble type={d.type} size={48} />
+          <AppText variant="title" style={styles.flex}>
+            {deadlineTitle(d)}
+          </AppText>
+        </View>
+        {isOpen ? (
+          <>
+            <View style={styles.statusRow}>
+              <StatusBadge status={schedule.status} feminine dueToday={schedule.dueToday} />
+            </View>
+            <AppText>{describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated)}</AppText>
+          </>
+        ) : (
+          <AppText color={palette.textSecondary}>{`${verb.past}: fa parte dello storico.`}</AppText>
+        )}
+        {rows.map(([label, value]) => (
+          <View key={label} style={styles.dataRow}>
+            <AppText variant="label">{label}</AppText>
+            <AppText style={styles.value}>{value}</AppText>
+          </View>
+        ))}
+        {d.notes ? <AppText variant="caption">{d.notes}</AppText> : null}
+      </Card>
+
+      {isOpen && d.isEstimated ? (
+        <Card>
+          <View style={styles.titleRow}>
+            <Icon name="help" color={palette.warning} />
+            <AppText variant="subtitle" style={styles.flex}>
+              Data stimata
+            </AppText>
+          </View>
+          <AppText color={palette.textSecondary}>
+            {"L'ho calcolata dalla data di immatricolazione. Conferma la data o inserisci l'ultima revisione fatta."}
+          </AppText>
+          <Button label="La data è giusta" icon="check" variant="secondary" onPress={confirmDate} />
+          <Button
+            label="Inserisci l'ultima revisione fatta"
+            icon="history"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })}
+          />
+        </Card>
+      ) : null}
+
+      {isOpen && d.dueDate ? (
+        <Button
+          label={verb.action}
+          icon="task_alt"
+          onPress={() => router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })}
+        />
+      ) : null}
+
+      {history.length > 0 ? (
+        <Card style={{ gap: SPACING.xs }}>
+          <AppText variant="subtitle">Storico</AppText>
+          {history.map((h) => (
+            <AppText key={h.id} variant="caption" color={palette.text}>
+              {[
+                `${verb.past} il ${h.doneDate ? formatDate(h.doneDate) : '—'}`,
+                h.amountCents !== null ? formatEuro(h.amountCents) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </AppText>
+          ))}
+        </Card>
+      ) : null}
+
+      {isOpen ? (
+        <>
+          <AppText variant="subtitle">Modifica</AppText>
+          <DeadlineForm
+            key={d.updatedAt}
+            mode="edit"
+            deadline={d}
+            onSaved={async () => {
+              await refresh();
+              router.back();
+            }}
+          />
+        </>
+      ) : null}
+      <Button label="Elimina la scadenza" icon="delete" variant="danger" onPress={remove} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  statusRow: { flexDirection: 'row', marginTop: SPACING.xs },
+  dataRow: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: 2 },
+  value: { flexShrink: 1, textAlign: 'right' },
+  flex: { flex: 1 },
+});

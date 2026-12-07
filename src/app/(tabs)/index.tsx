@@ -1,20 +1,24 @@
 /**
- * Home (SPEC.md §6.2, S1) — versione della fase 1:
- * scheda del veicolo con i km attuali e gli altri veicoli attivi.
- * Prossime scadenze e avvisi arriveranno con le fasi 3–5.
+ * Home (SPEC.md §6.2, S1): scheda del veicolo (km attuali, data dell'ultima lettura, media km/giorno),
+ * avvisi (dati da completare, km vecchi, media non disponibile), le 5 scadenze più urgenti
+ * e gli altri veicoli con il numero di scadenze urgenti.
+ * Gli avvisi su notifiche e backup arriveranno con le fasi 4 e 5.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
-import { getCurrentKm } from '@/db/odometer';
+import { DueRow } from '@/components/due-row';
+import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
+import { countUrgent } from '@/db/dues';
 import { useDb } from '@/db/provider';
-import type { IsoDate } from '@/domain/clock';
+import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
+import { describeRate } from '@/domain/schedule';
 import { findTemplate } from '@/domain/templates';
 import { FUEL_LABELS, vehicleDescription } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
+import { useVehicleDues } from '@/state/use-dues';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -22,25 +26,26 @@ export default function HomeScreen() {
   const db = useDb();
   const palette = usePalette();
   const { selectedVehicle, activeVehicles, vehicles, selectVehicle, dataVersion } = useAppState();
-  const [km, setKm] = useState<{ km: number; date: IsoDate } | null>(null);
-
   const vehicleId = selectedVehicle?.id ?? null;
+  const { dues } = useVehicleDues(vehicleId);
+  const [urgentByVehicle, setUrgentByVehicle] = useState<Record<string, number>>({});
+
+  const otherIds = activeVehicles.filter((v) => v.id !== vehicleId).map((v) => v.id).join(',');
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      if (vehicleId) {
-        getCurrentKm(db, vehicleId).then((value) => {
-          if (active) setKm(value);
-        });
-      } else {
-        setKm(null);
-      }
+      (async () => {
+        const day = today();
+        const counts: Record<string, number> = {};
+        for (const id of otherIds ? otherIds.split(',') : []) counts[id] = await countUrgent(db, id, day);
+        if (active) setUrgentByVehicle(counts);
+      })();
       return () => {
         active = false;
       };
       // dataVersion: ricarica dopo ogni modifica ai dati
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
+    }, [db, otherIds, dataVersion]),
   );
 
   if (!selectedVehicle) {
@@ -64,6 +69,8 @@ export default function HomeScreen() {
 
   const template = findTemplate(selectedVehicle.templateKey);
   const others = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
+  const noPlansYet = dues !== null && template !== null && dues.plans.length + dues.inactivePlans.length === 0;
+  const openWizard = () => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } });
 
   return (
     <Screen>
@@ -76,51 +83,129 @@ export default function HomeScreen() {
         </View>
         <View style={styles.km}>
           <Icon name="speed" size={28} color={palette.primary} />
-          <View>
-            <AppText variant="big">{km ? formatKm(km.km) : '—'}</AppText>
-            {km ? <AppText variant="caption">{`Ultimo dato del ${formatDate(km.date)}`}</AppText> : null}
+          <View style={styles.flex}>
+            <AppText variant="big">{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
+            {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato del ${formatDate(dues.lastReadingDate)}`}</AppText> : null}
+            {dues ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
           </View>
         </View>
-        <Button label="Intervento" icon="add" onPress={() => router.push('/intervento/nuovo')} />
+        <View style={styles.buttons}>
+          <View style={styles.flex}>
+            <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
+          </View>
+          <View style={styles.flex}>
+            <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
+          </View>
+        </View>
         <Button
           label="Modifica veicolo"
           icon="edit"
-          variant="secondary"
+          variant="ghost"
           onPress={() => router.push({ pathname: '/veicoli/[id]', params: { id: selectedVehicle.id } })}
         />
       </Card>
 
+      {noPlansYet ? (
+        <Warning
+          icon="playlist_add"
+          color={palette.primary}
+          text={`Il veicolo usa il modello "${template.label}": crea i suoi piani di manutenzione e le scadenze dalla scheda Scadenze.`}
+          action="Vai alle scadenze"
+          onPress={() => router.push('/scadenze')}
+        />
+      ) : null}
+      {dues && dues.incompleteCount > 0 ? (
+        <Warning
+          icon="edit_calendar"
+          color={palette.muted}
+          text={`${dues.incompleteCount} ${dues.incompleteCount === 1 ? 'voce è' : 'voci sono'} da completare: senza la data dell'ultima volta non posso calcolare la scadenza.`}
+          action="Completa ora"
+          onPress={openWizard}
+        />
+      ) : null}
+      {dues?.kmStale && dues.lastReadingDate ? (
+        <Warning
+          icon="speed"
+          color={palette.warning}
+          text={`I km non sono aggiornati dal ${formatDate(dues.lastReadingDate)}.`}
+          action="Aggiorna km"
+          onPress={() => router.push('/km')}
+        />
+      ) : null}
+      {dues?.needsRate ? (
+        <Warning
+          icon="info"
+          color={palette.warning}
+          text="Aggiorna i km per stimare le scadenze a km: servono due letture distanti almeno 30 giorni."
+          action="Aggiorna km"
+          onPress={() => router.push('/km')}
+        />
+      ) : null}
+
       <Card>
         <View style={styles.cardTitle}>
           <Icon name="event" color={palette.textSecondary} />
-          <AppText variant="subtitle">Prossime scadenze</AppText>
-        </View>
-        <AppText color={palette.textSecondary}>
-          Arriveranno con la fase 3: piani di manutenzione, revisione, bollo e assicurazione.
-        </AppText>
-        {template ? (
-          <AppText variant="caption">
-            {`Modello scelto: ${template.label}. I suoi ${template.plans.length} piani di manutenzione verranno creati nella fase 3.`}
+          <AppText variant="subtitle" style={styles.flex}>
+            Prossime scadenze
           </AppText>
-        ) : null}
+        </View>
+        {dues === null ? null : dues.next.length === 0 ? (
+          <AppText color={palette.textSecondary}>
+            Nessuna scadenza con una data. Aggiungi piani di manutenzione e scadenze dalla scheda Scadenze.
+          </AppText>
+        ) : (
+          dues.next.map((due) => <DueRow key={due.id} due={due} today={dues.today} compact />)
+        )}
+        <Button label="Tutte le scadenze" variant="ghost" onPress={() => router.push('/scadenze')} />
       </Card>
 
       {others.length > 0 ? (
         <View>
           <SectionTitle>Altri veicoli</SectionTitle>
-          {others.map((v) => (
-            <ListRow
-              key={v.id}
-              icon="directions_car"
-              title={v.name}
-              subtitle={[vehicleDescription(v), v.plate].filter(Boolean).join(' · ')}
-              right={v.currentKm !== null ? formatKm(v.currentKm) : undefined}
-              onPress={() => selectVehicle(v.id)}
-            />
-          ))}
+          {others.map((v) => {
+            const urgent = urgentByVehicle[v.id] ?? 0;
+            return (
+              <ListRow
+                key={v.id}
+                icon="directions_car"
+                title={v.name}
+                subtitle={[
+                  v.currentKm !== null ? formatKm(v.currentKm) : null,
+                  urgent > 0 ? `${urgent} ${urgent === 1 ? 'scadenza urgente' : 'scadenze urgenti'}` : 'nessuna scadenza urgente',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onPress={() => selectVehicle(v.id)}
+              />
+            );
+          })}
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+function Warning({
+  icon,
+  color,
+  text,
+  action,
+  onPress,
+}: {
+  icon: IconName;
+  color: string;
+  text: string;
+  action: string;
+  onPress: () => void;
+}) {
+  return (
+    <Card>
+      <View style={styles.cardTitle}>
+        <Icon name={icon} color={color} />
+        <AppText style={styles.flex}>{text}</AppText>
+      </View>
+      <Button label={action} variant="secondary" onPress={onPress} />
+    </Card>
   );
 }
 
@@ -138,4 +223,6 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  buttons: { flexDirection: 'row', gap: SPACING.sm },
+  flex: { flex: 1 },
 });

@@ -7,11 +7,13 @@
  *   finiscono in allegati/ solo quando si salva. Se si esce senza salvare vengono cancellate.
  * - I km vengono controllati rispetto alle altre letture (§7.1): bloccati se incoerenti,
  *   conferma se il salto è sospetto.
- * - "Piani eseguiti" arriverà con la fase 3.
+ * - "Piani eseguiti": i piani attivi del veicolo (più quelli già collegati, anche se disattivati).
+ *   In un nuovo intervento sono spuntati quelli della stessa categoria, finché l'utente non tocca le caselle.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { listPlans, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import {
   checkServiceKm,
@@ -47,11 +49,17 @@ import { usePalette } from '@/theme/use-palette';
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { PhotoThumb } from './photo-thumb';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
 
 type Props =
   | { mode: 'create'; vehicleId: string; defaultKm: number | null; onSaved: (id: string) => void }
-  | { mode: 'edit'; record: ServiceRecord; attachments: Attachment[]; onSaved: (id: string) => void };
+  | {
+      mode: 'edit';
+      record: ServiceRecord;
+      attachments: Attachment[];
+      linkedPlanIds: string[];
+      onSaved: (id: string) => void;
+    };
 
 const CATEGORY_OPTIONS = SERVICE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }));
 
@@ -101,6 +109,10 @@ export function ServiceForm(props: Props) {
   // In un nuovo intervento i km proposti sono quelli attuali: valgono solo se la data è oggi.
   const defaultKmText = props.mode === 'create' && props.defaultKm !== null ? String(props.defaultKm) : '';
   const [kmTouched, setKmTouched] = useState(props.mode === 'edit');
+  const [plans, setPlans] = useState<PlanWithLastService[]>([]);
+  const [initialLinked] = useState<string[]>(() => (props.mode === 'edit' ? props.linkedPlanIds : []));
+  // null = l'utente non ha ancora toccato le caselle: valgono quelle proposte dalla categoria.
+  const [chosenPlans, setChosenPlans] = useState<string[] | null>(() => (props.mode === 'edit' ? props.linkedPlanIds : null));
 
   // Foto temporanee da cancellare se si esce senza salvare.
   const pendingRef = useRef<PendingPhoto[]>([]);
@@ -112,6 +124,17 @@ export function ServiceForm(props: Props) {
   useEffect(() => {
     listWorkshops(db).then(setWorkshops, () => setWorkshops([]));
   }, [db]);
+
+  useEffect(() => {
+    listPlans(db, vehicleId).then(setPlans, () => setPlans([]));
+  }, [db, vehicleId]);
+
+  const visiblePlans = plans.filter((p) => p.active || initialLinked.includes(p.id));
+  const selectedPlans =
+    chosenPlans ?? visiblePlans.filter((p) => p.active && p.category === draft.category).map((p) => p.id);
+  const togglePlan = (id: string) => {
+    setChosenPlans(selectedPlans.includes(id) ? selectedPlans.filter((x) => x !== id) : [...selectedPlans, id]);
+  };
 
   const update = <K extends ServiceField>(field: K, value: ServiceDraft[K]) => {
     setDraft((prev) => ({ ...prev, [field]: value }));
@@ -197,6 +220,7 @@ export function ServiceForm(props: Props) {
           input,
           addPhotos: added,
           removeAttachmentIds: removedIds,
+          planIds: selectedPlans,
         });
       } catch (error) {
         deletePhotoFiles(added.map((a) => a.fileName));
@@ -314,6 +338,24 @@ export function ServiceForm(props: Props) {
           maxLength={1000}
         />
       </Card>
+
+      {visiblePlans.length > 0 ? (
+        <Card style={{ gap: SPACING.xs }}>
+          <AppText variant="subtitle">Piani eseguiti</AppText>
+          <AppText variant="caption">
+            Spunta i lavori fatti con questo intervento: le loro scadenze ripartono da questa data e da questi km.
+          </AppText>
+          {visiblePlans.map((plan) => (
+            <CheckRow
+              key={plan.id}
+              label={plan.name}
+              subtitle={plan.active ? undefined : 'Piano disattivato'}
+              checked={selectedPlans.includes(plan.id)}
+              onToggle={() => togglePlan(plan.id)}
+            />
+          ))}
+        </Card>
+      ) : null}
 
       <Card style={{ gap: SPACING.md }}>
         <AppText variant="subtitle">{`Foto della fattura (${photoCount}/${MAX_PHOTOS})`}</AppText>

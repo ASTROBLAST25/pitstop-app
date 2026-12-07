@@ -1,4 +1,7 @@
-/** Nuovo veicolo: dopo il salvataggio diventa il veicolo selezionato. */
+/**
+ * Nuovo veicolo: dopo il salvataggio diventa il veicolo selezionato.
+ * Con un modello si passa alla procedura guidata (ultime esecuzioni e scadenze).
+ */
 import { router } from 'expo-router';
 
 import { AppText, Screen } from '@/components/ui';
@@ -12,9 +15,10 @@ export default function NewVehicleScreen() {
       <AppText variant="caption">I campi con * sono obbligatori.</AppText>
       <VehicleForm
         mode="create"
-        onSaved={async (id) => {
+        onSaved={async (id, { usedTemplate }) => {
           await selectVehicle(id);
-          router.dismissTo('/');
+          if (usedTemplate) router.replace({ pathname: '/configura/[vehicleId]', params: { vehicleId: id } });
+          else router.dismissTo('/');
         }}
       />
     </Screen>

@@ -15,6 +15,7 @@ import { nowTimestamp } from '@/domain/clock';
 import type { Db } from './database';
 import { newId } from './ids';
 import { listReadings } from './odometer';
+import { replaceServicePlans } from './plans';
 
 interface ServiceRow {
   id: string;
@@ -141,6 +142,8 @@ export interface SaveServiceParams {
   input: ServiceInput;
   addPhotos: readonly NewAttachment[];
   removeAttachmentIds: readonly string[];
+  /** Piani eseguiti con questo intervento (sostituiscono quelli collegati prima). */
+  planIds: readonly string[];
 }
 
 /**
@@ -217,6 +220,8 @@ export async function saveServiceRecord(
     if ((count?.n ?? 0) > MAX_PHOTOS) {
       throw new Error(`Al massimo ${MAX_PHOTOS} foto per intervento.`);
     }
+
+    await replaceServicePlans(tx, id, params.vehicleId, params.planIds);
   });
 
   return { id, removedFileNames };
@@ -243,19 +248,30 @@ export async function deleteServiceRecord(db: Db, id: string): Promise<string[]>
 /** Conteggi per la schermata Informazioni. */
 export async function getDataStats(
   db: Db,
-): Promise<{ vehicles: number; services: number; photos: number; photoBytes: number }> {
-  const row = await db.getFirstAsync<{ vehicles: number; services: number; photos: number; photo_bytes: number }>(
+): Promise<{ vehicles: number; services: number; photos: number; photoBytes: number; plans: number; deadlines: number }> {
+  const row = await db.getFirstAsync<{
+    vehicles: number;
+    services: number;
+    photos: number;
+    photo_bytes: number;
+    plans: number;
+    deadlines: number;
+  }>(
     `SELECT
        (SELECT COUNT(*) FROM vehicles) AS vehicles,
        (SELECT COUNT(*) FROM service_records) AS services,
        (SELECT COUNT(*) FROM attachments) AS photos,
-       (SELECT COALESCE(SUM(size_bytes), 0) FROM attachments) AS photo_bytes`,
+       (SELECT COALESCE(SUM(size_bytes), 0) FROM attachments) AS photo_bytes,
+       (SELECT COUNT(*) FROM maintenance_plans) AS plans,
+       (SELECT COUNT(*) FROM admin_deadlines) AS deadlines`,
   );
   return {
     vehicles: row?.vehicles ?? 0,
     services: row?.services ?? 0,
     photos: row?.photos ?? 0,
     photoBytes: row?.photo_bytes ?? 0,
+    plans: row?.plans ?? 0,
+    deadlines: row?.deadlines ?? 0,
   };
 }
 

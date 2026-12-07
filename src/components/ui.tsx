@@ -298,6 +298,43 @@ export function ListRow({
   );
 }
 
+/* ---------- Casella di spunta ---------- */
+
+export function CheckRow({
+  label,
+  subtitle,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  subtitle?: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      onPress={onToggle}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={styles.checkRow}>
+      <View
+        style={[
+          styles.checkBox,
+          { borderColor: checked ? palette.primary : palette.muted, backgroundColor: checked ? palette.primary : 'transparent' },
+        ]}>
+        {checked ? <Icon name="check" size={18} color={palette.onPrimary} /> : null}
+      </View>
+      <View style={styles.rowText}>
+        <AppText>{label}</AppText>
+        {subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 /* ---------- Titolo di sezione ---------- */
 
 export function SectionTitle({ children }: { children: ReactNode }) {
@@ -330,6 +367,8 @@ export function PhasePlaceholder({ icon, title, phase, description }: { icon: Ic
 
 const styles = StyleSheet.create({
   screenFill: { flex: 1 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48, paddingVertical: SPACING.xs },
+  checkBox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   screenPadding: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
   card: { borderRadius: RADIUS.md, borderWidth: StyleSheet.hairlineWidth, padding: SPACING.lg, gap: SPACING.sm },
   button: {

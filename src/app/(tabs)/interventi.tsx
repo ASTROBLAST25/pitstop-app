@@ -8,10 +8,11 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
+import { CategoryBubble } from '@/components/visuals';
 import { useDb } from '@/db/provider';
 import { listServiceRecords, type ServiceListItem } from '@/db/services';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
-import { categoryIcon, categoryLabel, groupByYear } from '@/domain/service';
+import { categoryLabel, groupByYear } from '@/domain/service';
 import { useAppState } from '@/state/app-state';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -133,9 +134,7 @@ function ServiceRow({ item }: { item: ServiceListItem }) {
       onPress={() => router.push({ pathname: '/intervento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
-      <View style={[styles.rowIcon, { backgroundColor: palette.surfaceAlt }]}>
-        <Icon name={categoryIcon(item.category)} color={palette.primary} />
-      </View>
+      <CategoryBubble category={item.category} />
       <View style={styles.rowText}>
         <AppText numberOfLines={1}>{item.title}</AppText>
         <AppText variant="caption" numberOfLines={1}>
@@ -225,7 +224,6 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, gap: 2 },
   rowRight: { alignItems: 'flex-end', gap: 2 },
   clip: { flexDirection: 'row', alignItems: 'center', gap: 2 },

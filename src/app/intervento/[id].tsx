@@ -8,23 +8,24 @@ import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { PhotoThumb } from '@/components/photo-thumb';
-import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
+import { AppText, Button, Card, Screen } from '@/components/ui';
+import { CategoryBubble } from '@/components/visuals';
+import { listServicePlans } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { deleteServiceRecord, getServiceRecord, listAttachments, type Attachment } from '@/db/services';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
-import { categoryIcon, categoryLabel, type ServiceRecord } from '@/domain/service';
+import { categoryLabel, type ServiceRecord } from '@/domain/service';
 import { useAppState } from '@/state/app-state';
 import { deletePhotoFiles, photoExists, photoUri } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
-import { usePalette } from '@/theme/use-palette';
 
 export default function ServiceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
-  const palette = usePalette();
   const { refresh, dataVersion } = useAppState();
   const [record, setRecord] = useState<ServiceRecord | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [planNames, setPlanNames] = useState<string[]>([]);
   const [missing, setMissing] = useState(false);
 
   useFocusEffect(
@@ -38,9 +39,11 @@ export default function ServiceDetailScreen() {
           return;
         }
         const photos = await listAttachments(db, id);
+        const plans = await listServicePlans(db, id);
         if (!active) return;
         setRecord(found);
         setAttachments(photos);
+        setPlanNames(plans.map((p) => p.name));
       })();
       return () => {
         active = false;
@@ -89,7 +92,7 @@ export default function ServiceDetailScreen() {
     <Screen>
       <Card>
         <View style={styles.titleRow}>
-          <Icon name={categoryIcon(record.category)} size={28} color={palette.primary} />
+          <CategoryBubble category={record.category} size={48} />
           <AppText variant="title" style={styles.flex}>
             {record.title}
           </AppText>
@@ -100,6 +103,14 @@ export default function ServiceDetailScreen() {
             <AppText style={styles.value}>{value}</AppText>
           </View>
         ))}
+        {planNames.length > 0 ? (
+          <View style={styles.notes}>
+            <AppText variant="label">Piani eseguiti</AppText>
+            {planNames.map((name) => (
+              <AppText key={name}>{`• ${name}`}</AppText>
+            ))}
+          </View>
+        ) : null}
         {record.notes ? (
           <View style={styles.notes}>
             <AppText variant="label">Note</AppText>

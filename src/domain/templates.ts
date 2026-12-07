@@ -5,8 +5,8 @@
  * (tipo 199, stesso motore 1.4 8V GPL). Valori INDICATIVI per uso normale: vanno confrontati
  * con il libretto o con l'officina, e restano modificabili nell'app.
  *
- * Fase 1: il modello precompila marca, modello e alimentazione.
- * Fase 3: creerà anche i piani e le scadenze qui sotto.
+ * Il modello precompila marca, modello e alimentazione e, alla creazione del veicolo,
+ * crea i piani e le scadenze qui sotto (db/vehicles.ts, createVehicle).
  */
 import type { FuelType } from './vehicle';
 

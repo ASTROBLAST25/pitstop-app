@@ -3,7 +3,8 @@
  * (SPEC.md §4.1 fase 1, §5.3 tabella vehicles).
  *
  * - Alla creazione si può scegliere il modello "Fiat Grande Punto 1.4 8V GPL": precompila
- *   marca, modello e alimentazione (i piani arriveranno nella fase 3).
+ *   marca, modello e alimentazione; al salvataggio crea anche i 9 piani di manutenzione e le
+ *   4 scadenze del modello (SPEC.md §5.5), tutti "da completare".
  * - I km sono obbligatori alla creazione; in modifica si possono correggere solo finché
  *   il veicolo ha la sola lettura iniziale.
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
@@ -33,7 +34,7 @@ import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 
 type Props =
-  | { mode: 'create'; onSaved: (id: string) => void }
+  | { mode: 'create'; onSaved: (id: string, info: { usedTemplate: boolean }) => void }
   | {
       mode: 'edit';
       vehicle: Vehicle;
@@ -137,9 +138,15 @@ export function VehicleForm(props: Props) {
           today: today(),
           templateKey: templateKey === NO_TEMPLATE ? null : templateKey,
         });
-        props.onSaved(id);
+        props.onSaved(id, { usedTemplate: templateKey !== NO_TEMPLATE });
       } else {
-        await updateVehicleAndInitialKm(db, props.vehicle.id, result.value, props.editableKm !== null ? result.km : null);
+        await updateVehicleAndInitialKm(
+          db,
+          props.vehicle.id,
+          result.value,
+          props.editableKm !== null ? result.km : null,
+          today(),
+        );
         props.onSaved(props.vehicle.id);
       }
     } catch (error) {
@@ -160,7 +167,7 @@ export function VehicleForm(props: Props) {
             onChange={chooseTemplate}
             hint={
               templateKey === FIAT_GRANDE_PUNTO_GPL.key
-                ? 'Compila marca, modello e alimentazione. I suoi piani di manutenzione verranno creati nella fase 3.'
+                ? `Compila marca, modello e alimentazione e crea ${FIAT_GRANDE_PUNTO_GPL.plans.length} piani di manutenzione e le scadenze di assicurazione, bollo, revisione e serbatoio GPL. Dopo ti chiedo quando sono stati fatti l'ultima volta.`
                 : 'Con un modello, marca, modello e piani di manutenzione sono già pronti.'
             }
           />
@@ -212,7 +219,7 @@ export function VehicleForm(props: Props) {
           onChange={(v) => update('registrationDate', v)}
           maximumDate={today()}
           error={errors.registrationDate}
-          hint="Facoltativa, ma serve per calcolare la revisione (fase 3)."
+          hint="Facoltativa, ma serve per proporre la data della revisione."
         />
         {kmEditable ? (
           <TextField

@@ -1,0 +1,206 @@
+/**
+ * Modulo della scadenza amministrativa (SPEC.md §6.2, S7; §7.4).
+ * - Data vuota = "da completare".
+ * - Serbatoio GPL: si inserisce la data di installazione o collaudo; la scadenza è 10 anni dopo.
+ * - Ricorrenza modificabile solo per l'assicurazione (es. 6 mesi) e per "altro".
+ * - Salvare dal modulo conferma la data: non è più "stimata".
+ */
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { createDeadline, updateDeadline } from '@/db/deadlines';
+import { useDb } from '@/db/provider';
+import { today, type IsoDate } from '@/domain/clock';
+import {
+  recurrenceEditable,
+  validateDeadlineDraft,
+  type AdminDeadline,
+  type DeadlineDraft,
+  type DeadlineField,
+} from '@/domain/deadline';
+import { formatDate } from '@/domain/format';
+import {
+  ADMIN_DEFAULT_RECURRENCE,
+  ADMIN_LABELS,
+  ADMIN_TYPES,
+  gplTankDue,
+  gplTankTestDate,
+  proposeRevision,
+  type AdminType,
+} from '@/domain/schedule';
+import { SPACING } from '@/theme/colors';
+
+import { notify } from './confirm';
+import { DateField } from './date-field';
+import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+
+type Props =
+  | {
+      mode: 'create';
+      vehicleId: string;
+      /** Tipi che hanno già una scadenza aperta (non si possono aggiungere di nuovo). */
+      openTypes: AdminType[];
+      registrationDate: IsoDate | null;
+      onSaved: (id: string) => void;
+    }
+  | { mode: 'edit'; deadline: AdminDeadline; onSaved: (id: string) => void };
+
+const DATE_HINTS: Record<AdminType, string> = {
+  assicurazione: 'Il giorno in cui scade la polizza.',
+  bollo: 'La data «entro il» per pagare, come indicata dalla tua Regione.',
+  revisione: 'Entro la fine del mese indicato sul libretto (es. 31/03/2027).',
+  serbatoio_gpl: 'La trovi sul libretto o sulla targhetta del serbatoio. Il serbatoio vale 10 anni.',
+  altro: 'Lascia vuoto se non la conosci ancora.',
+};
+
+function initialDraft(props: Props): DeadlineDraft {
+  if (props.mode === 'create') {
+    return { type: null, title: '', date: null, recurrenceText: '', notes: '' };
+  }
+  const d = props.deadline;
+  return {
+    type: d.type,
+    title: d.title ?? '',
+    date: d.dueDate === null ? null : d.type === 'serbatoio_gpl' ? gplTankTestDate(d.dueDate) : d.dueDate,
+    recurrenceText: d.recurrenceMonths !== null ? String(d.recurrenceMonths) : '',
+    notes: d.notes ?? '',
+  };
+}
+
+export function DeadlineForm(props: Props) {
+  const db = useDb();
+  const [draft, setDraft] = useState<DeadlineDraft>(() => initialDraft(props));
+  const [errors, setErrors] = useState<Partial<Record<DeadlineField, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const [proposed, setProposed] = useState(false);
+
+  const update = <K extends DeadlineField>(field: K, value: DeadlineDraft[K]) => {
+    setDraft((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const chooseType = (type: AdminType) => {
+    const recurrence = ADMIN_DEFAULT_RECURRENCE[type];
+    let date = draft.date;
+    let isProposal = false;
+    // Revisione: si propone la data calcolata dall'immatricolazione, da controllare.
+    if (props.mode === 'create' && type === 'revisione' && date === null && props.registrationDate) {
+      date = proposeRevision(props.registrationDate, today());
+      isProposal = true;
+    }
+    setProposed(isProposal);
+    setDraft((prev) => ({ ...prev, type, date, recurrenceText: recurrence !== null ? String(recurrence) : '' }));
+    setErrors({});
+  };
+
+  const save = async () => {
+    if (saving) return;
+    const result = validateDeadlineDraft(draft, { today: today() });
+    if (!result.ok) {
+      setErrors(result.errors);
+      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.');
+      return;
+    }
+    setSaving(true);
+    try {
+      if (props.mode === 'create') {
+        props.onSaved(await createDeadline(db, props.vehicleId, result.value));
+      } else {
+        await updateDeadline(db, props.deadline.id, result.value);
+        props.onSaved(props.deadline.id);
+      }
+    } catch (error) {
+      notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const typeOptions = ADMIN_TYPES.filter((t) => props.mode === 'edit' || t === 'altro' || !props.openTypes.includes(t)).map(
+    (t) => ({ value: t, label: ADMIN_LABELS[t] }),
+  );
+  const type = draft.type;
+  const isGpl = type === 'serbatoio_gpl';
+
+  return (
+    <View style={{ gap: SPACING.lg }}>
+      <Card style={{ gap: SPACING.lg }}>
+        {props.mode === 'create' ? (
+          <ChoiceField<AdminType>
+            label="Tipo"
+            required
+            options={typeOptions}
+            value={type}
+            onChange={chooseType}
+            error={errors.type}
+            hint={
+              props.openTypes.length > 0
+                ? 'Mancano i tipi che hanno già una scadenza aperta: per cambiarne la data, aprila dalla scheda Scadenze.'
+                : undefined
+            }
+          />
+        ) : null}
+        {type === 'altro' ? (
+          <TextField
+            label="Che cos'è"
+            required
+            value={draft.title}
+            onChangeText={(t) => update('title', t)}
+            error={errors.title}
+            placeholder="Es. Abbonamento autostrada"
+            maxLength={60}
+          />
+        ) : null}
+        {type ? (
+          <DateField
+            label={isGpl ? 'Data di installazione o collaudo' : 'Data di scadenza'}
+            value={draft.date}
+            onChange={(v) => {
+              setProposed(false);
+              update('date', v);
+            }}
+            maximumDate={isGpl ? today() : undefined}
+            error={errors.date}
+            hint={
+              proposed
+                ? "Data calcolata dall'immatricolazione: controllala sul libretto."
+                : isGpl && draft.date
+                  ? `Il serbatoio scade il ${formatDate(gplTankDue(draft.date))}. ${DATE_HINTS.serbatoio_gpl}`
+                  : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta "da completare".`
+            }
+          />
+        ) : null}
+        {type && recurrenceEditable(type) ? (
+          <TextField
+            label="Si rinnova ogni quanti mesi"
+            value={draft.recurrenceText}
+            onChangeText={(t) => update('recurrenceText', t)}
+            error={errors.recurrenceText}
+            keyboardType="number-pad"
+            placeholder={type === 'altro' ? 'Facoltativo' : 'Es. 12'}
+            hint={type === 'assicurazione' ? 'Di solito 12; alcune polizze sono semestrali (6).' : 'Lascia vuoto se non si ripete.'}
+          />
+        ) : null}
+        {props.mode === 'edit' && props.deadline.isEstimated ? (
+          <AppText variant="caption">Salvando, la data viene confermata e non è più una stima.</AppText>
+        ) : null}
+      </Card>
+
+      {type ? (
+        <Card>
+          <TextField
+            label="Note"
+            value={draft.notes}
+            onChangeText={(t) => update('notes', t)}
+            error={errors.notes}
+            multiline
+            maxLength={1000}
+            placeholder="Es. compagnia, numero di polizza…"
+          />
+        </Card>
+      ) : null}
+
+      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving || !type} />
+    </View>
+  );
+}

@@ -3,7 +3,8 @@
  *
  * Ordine: tema → database → stato dell'app → navigazione.
  * Finché il primo avvio non è completato si vedono solo "benvenuto" e "primo-veicolo";
- * dopo, solo le schede e le altre schermate (Stack.Protected).
+ * dopo, solo le schede e le altre schermate (Stack.Protected). La procedura guidata
+ * "configura" è fuori dai due gruppi: serve sia al primo avvio sia dalla scheda Scadenze.
  */
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
@@ -92,11 +93,20 @@ function RootNavigator() {
         <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
         <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
         <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
+        <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
+        <Stack.Screen name="piano/nuovo" options={{ title: 'Nuovo piano' }} />
+        <Stack.Screen name="piano/[id]" options={{ title: 'Piano di manutenzione' }} />
+        <Stack.Screen name="piano/copia" options={{ title: 'Copia piani' }} />
+        <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />
+        <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
+        <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />
         <Stack.Screen
           name="foto"
           options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}
         />
       </Stack.Protected>
+      {/* Procedura guidata: fuori dai due gruppi, si usa sia al primo avvio sia dopo. */}
+      <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultime esecuzioni e scadenze' }} />
     </Stack>
   );
 }
