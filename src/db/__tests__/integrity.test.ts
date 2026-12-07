@@ -85,4 +85,29 @@ describe('righe orfane', () => {
     expect(kept?.previous_id).toBeNull();
     expect(await db.getFirstAsync("SELECT id FROM attachments WHERE file_name = 'A.jpg'")).not.toBeNull();
   });
+
+  test('letture dei km di interventi o rifornimenti che non esistono più', async () => {
+    const db = await dbWithTwoVehicles();
+    await db.runAsync(
+      `INSERT INTO fuel_entries (id, vehicle_id, date, km, fuel, liters_cl, total_cents, created_at, updated_at)
+       VALUES ('rif-A', 'A', '2026-12-02', 1100, 'benzina', 3000, 5000, ?, ?)`,
+      [T, T],
+    );
+    const reading = (id: string, source: string, sourceId: string) =>
+      db.runAsync(
+        `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
+         VALUES (?, 'A', '2026-12-02', 1100, ?, ?, ?, ?)`,
+        [id, source, sourceId, T, T],
+      );
+    await reading('ok-int', 'intervento', 'int-A');
+    await reading('ok-rif', 'rifornimento', 'rif-A');
+    await reading('orfana-int', 'intervento', 'sparito');
+    await reading('orfana-rif', 'rifornimento', 'sparito');
+
+    expect(await repairOrphans(db)).toEqual({ fixed: 2, photoFiles: [] });
+    const ids = (await db.getAllAsync<{ id: string }>("SELECT id FROM odometer_readings WHERE vehicle_id = 'A' ORDER BY id")).map(
+      (r) => r.id,
+    );
+    expect(ids).toEqual(['km-A', 'ok-int', 'ok-rif']);
+  });
 });

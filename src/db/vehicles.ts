@@ -166,6 +166,7 @@ export interface DeletionSummary {
   photos: number;
   plans: number;
   deadlines: number;
+  fuel: number;
 }
 
 export async function getDeletionSummary(db: Db, id: string): Promise<DeletionSummary> {
@@ -176,7 +177,8 @@ export async function getDeletionSummary(db: Db, id: string): Promise<DeletionSu
        (SELECT COUNT(*) FROM attachments a JOIN service_records s ON s.id = a.service_record_id
         WHERE s.vehicle_id = ?1) AS photos,
        (SELECT COUNT(*) FROM maintenance_plans WHERE vehicle_id = ?1) AS plans,
-       (SELECT COUNT(*) FROM admin_deadlines WHERE vehicle_id = ?1) AS deadlines`,
+       (SELECT COUNT(*) FROM admin_deadlines WHERE vehicle_id = ?1) AS deadlines,
+       (SELECT COUNT(*) FROM fuel_entries WHERE vehicle_id = ?1) AS fuel`,
     [id],
   );
   return {
@@ -185,6 +187,7 @@ export async function getDeletionSummary(db: Db, id: string): Promise<DeletionSu
     photos: row?.photos ?? 0,
     plans: row?.plans ?? 0,
     deadlines: row?.deadlines ?? 0,
+    fuel: row?.fuel ?? 0,
   };
 }
 

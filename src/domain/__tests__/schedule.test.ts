@@ -6,8 +6,11 @@ import {
   averageKmPerDay,
   chooseBase,
   compareDue,
+  adminWarningDays,
   computeAdminSchedule,
   computePlanSchedule,
+  describeRecurrence,
+  insuranceRecurrenceOptions,
   describePlan,
   estimateDateForKm,
   explainPlan,
@@ -273,6 +276,60 @@ describe('stato delle scadenze amministrative', () => {
     const s = computeAdminSchedule('2027-07-05', today);
     expect(s.status).toBe(status);
     expect(s.dueToday).toBe(dueToday);
+  });
+
+  it.each([
+    [null, 30],
+    [24, 30],
+    [12, 30],
+    [3, 30],
+    [2, 7],
+    [1, 7],
+  ])('ricorrenza %s mesi: preavviso di %i giorni', (months, days) => {
+    expect(adminWarningDays(months)).toBe(days);
+  });
+
+  it.each([
+    ['2027-06-27', 'ok'],
+    ['2027-06-28', 'in_arrivo'],
+    ['2027-07-05', 'in_arrivo'],
+    ['2027-07-06', 'scaduto'],
+  ])('rata mensile al 05/07/2027, al %s: %s', (today, status) => {
+    expect(computeAdminSchedule('2027-07-05', today, 1).status).toBe(status);
+  });
+
+  it('annuale: 30 giorni come prima', () => {
+    expect(computeAdminSchedule('2027-07-05', '2027-06-05', 12).status).toBe('in_arrivo');
+  });
+});
+
+describe('ricorrenza delle scadenze', () => {
+  it('testi', () => {
+    expect([null, 1, 2, 6, 12, 24].map(describeRecurrence)).toEqual([
+      'non si ripete',
+      'ogni mese',
+      'ogni 2 mesi',
+      'ogni 6 mesi',
+      'ogni anno',
+      'ogni 24 mesi',
+    ]);
+  });
+
+  it("scelte dell'assicurazione; un valore diverso già salvato resta tra le scelte", () => {
+    expect(insuranceRecurrenceOptions('12')).toEqual([
+      { value: '12', label: 'Ogni anno' },
+      { value: '6', label: 'Ogni 6 mesi' },
+      { value: '3', label: 'Ogni 3 mesi' },
+      { value: '1', label: 'Ogni mese' },
+    ]);
+    expect(insuranceRecurrenceOptions('4').map((o) => o.label)).toEqual([
+      'Ogni anno',
+      'Ogni 6 mesi',
+      'Ogni 3 mesi',
+      'Ogni mese',
+      'Ogni 4 mesi',
+    ]);
+    expect(insuranceRecurrenceOptions('')).toHaveLength(4);
   });
 });
 

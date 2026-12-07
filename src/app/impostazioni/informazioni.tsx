@@ -23,6 +23,7 @@ interface Info {
   photoBytes: number;
   plans: number;
   deadlines: number;
+  fuel: number;
 }
 
 function formatMegabytes(bytes: number): string {
@@ -50,6 +51,7 @@ export default function AboutScreen() {
         ['Veicoli', groupThousands(info.vehicles)],
         ['Interventi', groupThousands(info.services)],
         ['Foto', groupThousands(info.photos)],
+        ['Rifornimenti', groupThousands(info.fuel)],
         ['Piani di manutenzione', groupThousands(info.plans)],
         ['Scadenze (anche passate)', groupThousands(info.deadlines)],
         ['Spazio delle foto', formatMegabytes(info.photoBytes)],
@@ -77,7 +79,7 @@ export default function AboutScreen() {
         <AppText variant="subtitle">I tuoi dati</AppText>
         <AppText color={palette.textSecondary}>
           Tutti i dati sono salvati solo su questo telefono. Nessun account e nessun server. Se disinstalli l&apos;app i
-          dati vengono cancellati: per questo arriveranno backup e ripristino (fase 5).
+          dati vengono cancellati: per questo fai spesso un backup (Impostazioni → Backup).
         </AppText>
       </Card>
     </Screen>

@@ -92,6 +92,7 @@ export default function EditVehicleScreen() {
       const parts = [
         `${summary.services} ${summary.services === 1 ? 'intervento' : 'interventi'}`,
         `${summary.photos} foto`,
+        `${summary.fuel} ${summary.fuel === 1 ? 'rifornimento' : 'rifornimenti'}`,
         `${summary.readings} ${summary.readings === 1 ? 'lettura dei km' : 'letture dei km'}`,
         `${summary.plans} ${summary.plans === 1 ? 'piano di manutenzione' : 'piani di manutenzione'}`,
         `${summary.deadlines} ${summary.deadlines === 1 ? 'scadenza' : 'scadenze'}`,

@@ -248,7 +248,15 @@ export async function deleteServiceRecord(db: Db, id: string): Promise<string[]>
 /** Conteggi per la schermata Informazioni. */
 export async function getDataStats(
   db: Db,
-): Promise<{ vehicles: number; services: number; photos: number; photoBytes: number; plans: number; deadlines: number }> {
+): Promise<{
+  vehicles: number;
+  services: number;
+  photos: number;
+  photoBytes: number;
+  plans: number;
+  deadlines: number;
+  fuel: number;
+}> {
   const row = await db.getFirstAsync<{
     vehicles: number;
     services: number;
@@ -256,6 +264,7 @@ export async function getDataStats(
     photo_bytes: number;
     plans: number;
     deadlines: number;
+    fuel: number;
   }>(
     `SELECT
        (SELECT COUNT(*) FROM vehicles) AS vehicles,
@@ -263,7 +272,8 @@ export async function getDataStats(
        (SELECT COUNT(*) FROM attachments) AS photos,
        (SELECT COALESCE(SUM(size_bytes), 0) FROM attachments) AS photo_bytes,
        (SELECT COUNT(*) FROM maintenance_plans) AS plans,
-       (SELECT COUNT(*) FROM admin_deadlines) AS deadlines`,
+       (SELECT COUNT(*) FROM admin_deadlines) AS deadlines,
+       (SELECT COUNT(*) FROM fuel_entries) AS fuel`,
   );
   return {
     vehicles: row?.vehicles ?? 0,
@@ -272,6 +282,7 @@ export async function getDataStats(
     photoBytes: row?.photo_bytes ?? 0,
     plans: row?.plans ?? 0,
     deadlines: row?.deadlines ?? 0,
+    fuel: row?.fuel ?? 0,
   };
 }
 

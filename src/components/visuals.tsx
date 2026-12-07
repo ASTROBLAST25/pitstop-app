@@ -6,6 +6,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 
+import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
 import { categoryIcon } from '@/domain/service';
 import type { AccentName, Palette } from '@/theme/colors';
@@ -32,6 +33,13 @@ const ADMIN_ACCENTS: Record<AdminType, AccentName | null> = {
   revisione: 'purple',
   serbatoio_gpl: 'sky',
   altro: 'slate',
+};
+
+/** Carburanti: GPL azzurro come l'impianto GPL, benzina verde oliva, diesel grigio ardesia. */
+const FUEL_ACCENTS: Record<FuelKind, AccentName> = {
+  benzina: 'olive',
+  diesel: 'slate',
+  gpl: 'sky',
 };
 
 export const ADMIN_ICONS: Record<AdminType, IconName> = {
@@ -102,6 +110,12 @@ export function CategoryBubble({
 export function AdminBubble({ type, size }: { type: AdminType; size?: number }) {
   const palette = usePalette();
   return <IconBubble icon={ADMIN_ICONS[type]} color={adminColor(type, palette)} size={size} />;
+}
+
+/** Cerchio con la pompa di benzina, del colore del carburante. */
+export function FuelBubble({ fuel, size }: { fuel: FuelKind; size?: number }) {
+  const palette = usePalette();
+  return <IconBubble icon="local_gas_station" color={palette.accents[FUEL_ACCENTS[fuel]]} size={size} />;
 }
 
 const styles = StyleSheet.create({

@@ -17,7 +17,13 @@ import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
 import { formatDate, formatEuro } from '@/domain/format';
-import { computeAdminSchedule, describeAdmin, gplTankTestDate, type AdminSchedule } from '@/domain/schedule';
+import {
+  computeAdminSchedule,
+  describeAdmin,
+  describeRecurrence,
+  gplTankTestDate,
+  type AdminSchedule,
+} from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -49,7 +55,7 @@ export default function DeadlineScreen() {
         }
         const history = await listDeadlineHistory(db, deadline);
         const day = today();
-        if (active) setLoaded({ deadline, history, today: day, schedule: computeAdminSchedule(deadline.dueDate, day) });
+        if (active) setLoaded({ deadline, history, today: day, schedule: computeAdminSchedule(deadline.dueDate, day, deadline.recurrenceMonths) });
       })();
       return () => {
         active = false;
@@ -99,7 +105,7 @@ export default function DeadlineScreen() {
   const rows: [string, string][] = [];
   if (d.dueDate) rows.push(['Scadenza', formatDate(d.dueDate)]);
   if (d.type === 'serbatoio_gpl' && d.dueDate) rows.push(['Installazione o collaudo', formatDate(gplTankTestDate(d.dueDate))]);
-  rows.push(['Ricorrenza', d.recurrenceMonths ? `ogni ${d.recurrenceMonths} mesi` : 'non si ripete']);
+  rows.push(['Ricorrenza', describeRecurrence(d.recurrenceMonths)]);
   if (!isOpen && d.doneDate) rows.push([verb.past, formatDate(d.doneDate)]);
   if (!isOpen && d.amountCents !== null) rows.push(['Importo', formatEuro(d.amountCents)]);
 

@@ -159,18 +159,16 @@ export function parseData(text: string): BackupData {
   return { tables: tables as Record<string, BackupRow[]> };
 }
 
-/** Riepilogo per la conferma: "Backup del 01/12/2026 18:30: 2 veicoli, 45 interventi, 30 foto". */
+/** Riepilogo per la conferma: "Backup del 01/12/2026 18:30: 2 veicoli, 45 interventi, 120 rifornimenti, 30 foto". */
 export function describeBackup(manifest: BackupManifest): string {
   const created = new Date(manifest.createdAt);
   const hh = String(created.getHours()).padStart(2, '0');
   const mm = String(created.getMinutes()).padStart(2, '0');
   const n = (table: string) => manifest.counts[table] ?? 0;
-  const parts = [
-    plural(n('vehicles'), 'veicolo', 'veicoli'),
-    plural(n('service_records'), 'intervento', 'interventi'),
-    plural(manifest.photoCount, 'foto', 'foto'),
-  ];
-  if (n('fuel_logs') > 0) parts.push(plural(n('fuel_logs'), 'rifornimento', 'rifornimenti'));
+  const parts = [plural(n('vehicles'), 'veicolo', 'veicoli'), plural(n('service_records'), 'intervento', 'interventi')];
+  // I backup fatti prima della fase 6 non hanno rifornimenti: non si scrive "0 rifornimenti".
+  if (n('fuel_entries') > 0) parts.push(plural(n('fuel_entries'), 'rifornimento', 'rifornimenti'));
+  parts.push(plural(manifest.photoCount, 'foto', 'foto'));
   const day = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}`;
   return `Backup del ${formatDate(day)} ${hh}:${mm}: ${parts.join(', ')}.`;
 }

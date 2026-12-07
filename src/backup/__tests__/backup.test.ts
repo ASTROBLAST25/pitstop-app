@@ -9,6 +9,7 @@ import { createTestDb } from '@/test-utils/node-db';
 import { getSchemaVersion, prepareDatabase, runMigrations, type Db } from '@/db/database';
 import { markDeadlineDone, listOpenDeadlines } from '@/db/deadlines';
 import { MIGRATIONS } from '@/db/migrations';
+import { saveFuelEntry } from '@/db/fuel';
 import { saveServiceRecord } from '@/db/services';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { applyTemplateToVehicle, createVehicle, updateVehicle } from '@/db/vehicles';
@@ -66,7 +67,7 @@ async function newDb(): Promise<Db> {
 
 const openScratch = async (): Promise<ScratchDb> => ({ db: createTestDb(), close: async () => undefined });
 
-/** Database con un po' di tutto: veicolo, modello (piani e scadenze), intervento con 2 foto, scadenza pagata. */
+/** Database con un po' di tutto: veicolo, modello (piani e scadenze), intervento con 2 foto, rifornimento, scadenza pagata. */
 async function populatedDb(): Promise<Db> {
   const db = await newDb();
   const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193000, today: '2026-11-20', templateKey: 'fiat-grande-punto-14-8v-gpl' });
@@ -81,6 +82,21 @@ async function populatedDb(): Promise<Db> {
     ],
     removeAttachmentIds: [],
     planIds: [],
+  });
+  await saveFuelEntry(db, {
+    id: null,
+    vehicleId,
+    input: {
+      date: '2026-12-02',
+      km: 193600,
+      fuel: 'gpl',
+      litersCl: 3512,
+      totalCents: 2850,
+      isFull: false,
+      missedPrevious: true,
+      station: 'Distributore',
+      notes: 'Prova',
+    },
   });
   const open = await listOpenDeadlines(db, vehicleId);
   const insurance = open.find((d) => d.type === 'assicurazione');
@@ -208,7 +224,13 @@ describe('backup: andata e ritorno (CA-21)', () => {
     expect(manifest.app).toBe(BACKUP_APP_ID);
     expect(manifest.counts.vehicles).toBe(1);
     expect(manifest.counts.service_records).toBe(1);
-    expect(describeBackup(manifest)).toMatch(/^Backup del 01\/12\/2026 \d\d:30: 1 veicolo, 1 intervento, 30 foto\.$/);
+    expect(manifest.counts.fuel_entries).toBe(1);
+    expect(describeBackup(manifest)).toMatch(
+      /^Backup del 01\/12\/2026 \d\d:30: 1 veicolo, 1 intervento, 1 rifornimento, 30 foto\.$/,
+    );
+    // Backup di prima dei rifornimenti: niente "0 rifornimenti".
+    const old = { ...manifest, counts: { ...manifest.counts, fuel_entries: 0 } };
+    expect(describeBackup(old)).toMatch(/: 1 veicolo, 1 intervento, 30 foto\.$/);
   });
 });
 

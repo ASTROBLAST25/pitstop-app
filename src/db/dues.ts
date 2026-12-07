@@ -109,7 +109,7 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
 
   const deadlines: AdminDue[] = open
     .map((deadline) => {
-      const schedule = computeAdminSchedule(deadline.dueDate, today);
+      const schedule = computeAdminSchedule(deadline.dueDate, today, deadline.recurrenceMonths);
       return {
         kind: 'scadenza' as const,
         id: deadline.id,

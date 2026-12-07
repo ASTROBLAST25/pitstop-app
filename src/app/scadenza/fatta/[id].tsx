@@ -18,7 +18,7 @@ import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, validateDoneDraft, type AdminDeadline, type DoneDraft } from '@/domain/deadline';
 import { formatDate } from '@/domain/format';
-import { proposeNextDue } from '@/domain/schedule';
+import { monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 
@@ -111,7 +111,7 @@ export default function MarkDoneScreen() {
       : deadline.type === 'serbatoio_gpl'
         ? '10 anni dopo il collaudo.'
         : deadline.recurrenceMonths
-          ? `La scadenza di prima${deadline.dueDate ? ` (${formatDate(deadline.dueDate)})` : ''} più ${deadline.recurrenceMonths} mesi, non la data del pagamento.`
+          ? `La scadenza di prima${deadline.dueDate ? ` (${formatDate(deadline.dueDate)})` : ''} più ${monthsText(deadline.recurrenceMonths)}, non la data del pagamento.`
           : 'Lascia vuoto se non si ripete.';
 
   return (

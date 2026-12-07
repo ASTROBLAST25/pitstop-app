@@ -7,6 +7,9 @@
  * la cancellazione a cascata; con le chiavi esterne attive non se ne creano di nuove.
  *
  * Serve anche al backup: un backup con righe orfane verrebbe rifiutato dal ripristino.
+ *
+ * In più si tolgono le letture dei km collegate a un intervento o a un rifornimento che non esiste
+ * più: il collegamento (source_id) non è una chiave esterna, quindi il database non lo controlla.
  */
 import type { Db } from './database';
 
@@ -46,12 +49,18 @@ async function orphanPhotoFiles(db: Db): Promise<string[]> {
  * eliminando una riga orfana sparisce anche quello che dipende da lei.
  */
 export async function repairOrphans(db: Db): Promise<OrphanRepair> {
+  const linked = await db.runAsync(
+    `DELETE FROM odometer_readings
+     WHERE (source = 'intervento' AND source_id NOT IN (SELECT id FROM service_records))
+        OR (source = 'rifornimento' AND source_id NOT IN (SELECT id FROM fuel_entries))`,
+  );
+  let fixed = linked.changes;
+
   const first = await db.getAllAsync<Violation>('PRAGMA foreign_key_check');
-  if (first.length === 0) return { fixed: 0, photoFiles: [] };
+  if (first.length === 0) return { fixed, photoFiles: [] };
 
   const photoFiles = await orphanPhotoFiles(db);
   const keys = new Map<string, ForeignKey[]>();
-  let fixed = 0;
   let violations = first;
 
   // Di solito basta un giro; qualche giro in più copre catene di riferimenti.

@@ -8,7 +8,7 @@
  * Versione 1 (fase 1): veicoli, letture del contachilometri, impostazioni.
  * Versione 2 (fase 2): interventi e foto delle fatture.
  * Versione 3 (fase 3): piani di manutenzione, collegamenti intervento-piano, scadenze amministrative.
- * Le tabelle delle fasi successive (rifornimenti…) arriveranno con nuove migrazioni.
+ * Versione 4 (fase 6): rifornimenti.
  */
 export interface Migration {
   version: number;
@@ -144,6 +144,30 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_admin_deadlines_vehicle ON admin_deadlines (vehicle_id, status);
       CREATE UNIQUE INDEX idx_admin_deadlines_one_open ON admin_deadlines (vehicle_id, type)
         WHERE status = 'aperta' AND type <> 'altro';
+    `,
+  },
+  {
+    version: 4,
+    name: 'Rifornimenti',
+    // Litri in centilitri e importo in centesimi: interi, niente arrotondamenti nelle somme (SPEC.md §7.6).
+    // La lettura dei km collegata è in odometer_readings (source = 'rifornimento', source_id = id).
+    sql: `
+      CREATE TABLE fuel_entries (
+        id TEXT PRIMARY KEY NOT NULL,
+        vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        km INTEGER NOT NULL CHECK (km >= 0),
+        fuel TEXT NOT NULL CHECK (fuel IN ('benzina', 'diesel', 'gpl')),
+        liters_cl INTEGER NOT NULL CHECK (liters_cl > 0),
+        total_cents INTEGER NOT NULL CHECK (total_cents > 0),
+        is_full INTEGER NOT NULL DEFAULT 1 CHECK (is_full IN (0, 1)),
+        missed_previous INTEGER NOT NULL DEFAULT 0 CHECK (missed_previous IN (0, 1)),
+        station TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_fuel_entries_vehicle ON fuel_entries (vehicle_id, date, km);
     `,
   },
 ];

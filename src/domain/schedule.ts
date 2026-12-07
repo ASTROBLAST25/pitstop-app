@@ -263,12 +263,63 @@ export interface AdminSchedule {
   daysLeft: number | null;
 }
 
-export function computeAdminSchedule(dueDate: IsoDate | null, today: IsoDate): AdminSchedule {
+/** Scadenze che si ripetono così spesso (es. rata mensile dell'assicurazione) hanno un preavviso breve. */
+export const SHORT_RECURRENCE_MAX_MONTHS = 2;
+export const SHORT_DAYS_WARNING = 7;
+
+/**
+ * Giorni di preavviso di una scadenza amministrativa: 30, oppure 7 se si ripete ogni 1 o 2 mesi.
+ * Con una rata mensile, 30 giorni di preavviso la terrebbero sempre "In arrivo".
+ */
+export function adminWarningDays(recurrenceMonths: number | null): number {
+  return recurrenceMonths !== null && recurrenceMonths <= SHORT_RECURRENCE_MAX_MONTHS ? SHORT_DAYS_WARNING : DAYS_WARNING;
+}
+
+export function computeAdminSchedule(
+  dueDate: IsoDate | null,
+  today: IsoDate,
+  recurrenceMonths: number | null = null,
+): AdminSchedule {
   if (!dueDate) return { status: 'da_completare', dueToday: false, daysLeft: null };
   const daysLeft = daysBetween(today, dueDate);
   if (today > dueDate) return { status: 'scaduto', dueToday: false, daysLeft };
-  if (today >= minusDays(dueDate, DAYS_WARNING)) return { status: 'in_arrivo', dueToday: today === dueDate, daysLeft };
+  if (today >= minusDays(dueDate, adminWarningDays(recurrenceMonths))) {
+    return { status: 'in_arrivo', dueToday: today === dueDate, daysLeft };
+  }
   return { status: 'ok', dueToday: false, daysLeft };
+}
+
+/** "ogni mese", "ogni 6 mesi", "ogni anno". */
+export function describeRecurrence(months: number | null): string {
+  if (months === null) return 'non si ripete';
+  if (months === 1) return 'ogni mese';
+  if (months === 12) return 'ogni anno';
+  return `ogni ${months} mesi`;
+}
+
+/** "1 mese", "6 mesi". */
+export function monthsText(months: number): string {
+  return months === 1 ? '1 mese' : `${months} mesi`;
+}
+
+/** Ogni quanto si può pagare l'assicurazione: annuale, semestrale, trimestrale, mensile. */
+export const INSURANCE_RECURRENCES = [12, 6, 3, 1] as const;
+
+/**
+ * Scelte per "Si paga" dell'assicurazione. Un valore diverso già salvato (es. 4 mesi, inserito
+ * prima che ci fossero le scelte) resta tra le opzioni, così non si perde.
+ */
+export function insuranceRecurrenceOptions(current: string): { value: string; label: string }[] {
+  const options = INSURANCE_RECURRENCES.map((m) => ({ value: String(m), label: capitalize(describeRecurrence(m)) }));
+  const months = Number(current);
+  if (current !== '' && Number.isInteger(months) && months > 0 && !options.some((o) => o.value === current)) {
+    options.push({ value: current, label: capitalize(describeRecurrence(months)) });
+  }
+  return options;
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Prossima revisione dopo una revisione fatta: fine del mese di (data + 24 mesi). */

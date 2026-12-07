@@ -104,6 +104,8 @@ function RootNavigator() {
         <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
         <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
         <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
+        <Stack.Screen name="rifornimento/nuovo" options={{ title: 'Nuovo rifornimento' }} />
+        <Stack.Screen name="rifornimento/[id]" options={{ title: 'Rifornimento' }} />
         <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
         <Stack.Screen name="piano/nuovo" options={{ title: 'Nuovo piano' }} />
         <Stack.Screen name="piano/[id]" options={{ title: 'Piano di manutenzione' }} />

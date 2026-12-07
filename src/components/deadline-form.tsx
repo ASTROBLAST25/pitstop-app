@@ -2,7 +2,8 @@
  * Modulo della scadenza amministrativa (SPEC.md §6.2, S7; §7.4).
  * - Data vuota = "da completare".
  * - Serbatoio GPL: si inserisce la data di installazione o collaudo; la scadenza è 10 anni dopo.
- * - Ricorrenza modificabile solo per l'assicurazione (es. 6 mesi) e per "altro".
+ * - Ricorrenza modificabile solo per l'assicurazione (scelta: ogni anno, 6 mesi, 3 mesi, ogni mese) e per "altro".
+ *   Rata mensile: preavviso di 7 giorni invece di 30 (§7.4).
  * - Salvare dal modulo conferma la data: non è più "stimata".
  */
 import { useState } from 'react';
@@ -25,7 +26,10 @@ import {
   ADMIN_TYPES,
   gplTankDue,
   gplTankTestDate,
+  insuranceRecurrenceOptions,
   proposeRevision,
+  SHORT_DAYS_WARNING,
+  SHORT_RECURRENCE_MAX_MONTHS,
   type AdminType,
 } from '@/domain/schedule';
 import { SPACING } from '@/theme/colors';
@@ -46,7 +50,7 @@ type Props =
   | { mode: 'edit'; deadline: AdminDeadline; onSaved: (id: string) => void };
 
 const DATE_HINTS: Record<AdminType, string> = {
-  assicurazione: 'Il giorno in cui scade la polizza.',
+  assicurazione: 'Il giorno in cui scade la polizza, o la prossima rata se paghi a rate.',
   bollo: 'La data «entro il» per pagare, come indicata dalla tua Regione.',
   revisione: 'Entro la fine del mese indicato sul libretto (es. 31/03/2027).',
   serbatoio_gpl: 'La trovi sul libretto o sulla targhetta del serbatoio. Il serbatoio vale 10 anni.',
@@ -170,15 +174,28 @@ export function DeadlineForm(props: Props) {
             }
           />
         ) : null}
-        {type && recurrenceEditable(type) ? (
+        {type === 'assicurazione' ? (
+          <ChoiceField<string>
+            label="Si paga"
+            options={insuranceRecurrenceOptions(draft.recurrenceText)}
+            value={draft.recurrenceText || null}
+            onChange={(v) => update('recurrenceText', v)}
+            error={errors.recurrenceText}
+            hint={
+              Number(draft.recurrenceText) > 0 && Number(draft.recurrenceText) <= SHORT_RECURRENCE_MAX_MONTHS
+                ? `A rate: l'avviso arriva ${SHORT_DAYS_WARNING} giorni prima di ogni rata. Quando la paghi, segnala come pagata e l'app propone la data della rata dopo.`
+                : 'Di solito ogni anno; alcune polizze si pagano a rate.'
+            }
+          />
+        ) : type && recurrenceEditable(type) ? (
           <TextField
             label="Si rinnova ogni quanti mesi"
             value={draft.recurrenceText}
             onChangeText={(t) => update('recurrenceText', t)}
             error={errors.recurrenceText}
             keyboardType="number-pad"
-            placeholder={type === 'altro' ? 'Facoltativo' : 'Es. 12'}
-            hint={type === 'assicurazione' ? 'Di solito 12; alcune polizze sono semestrali (6).' : 'Lascia vuoto se non si ripete.'}
+            placeholder="Facoltativo"
+            hint="Lascia vuoto se non si ripete."
           />
         ) : null}
         {props.mode === 'edit' && props.deadline.isEstimated ? (

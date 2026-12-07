@@ -25,7 +25,15 @@ import { today, type IsoDate } from '@/domain/clock';
 import type { AdminDeadline } from '@/domain/deadline';
 import { formatDate } from '@/domain/format';
 import { describeInterval, validatePlanDraft } from '@/domain/plan';
-import { ADMIN_LABELS, gplTankDue, nextRevisionAfter, type AdminType } from '@/domain/schedule';
+import {
+  ADMIN_LABELS,
+  gplTankDue,
+  insuranceRecurrenceOptions,
+  nextRevisionAfter,
+  SHORT_DAYS_WARNING,
+  SHORT_RECURRENCE_MAX_MONTHS,
+  type AdminType,
+} from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -393,13 +401,15 @@ function DeadlineStep({
             />
             {type === 'assicurazione' ? (
               <ChoiceField<string>
-                label="La polizza dura"
-                options={[
-                  { value: '12', label: '12 mesi' },
-                  { value: '6', label: '6 mesi' },
-                ]}
+                label="Si paga"
+                options={insuranceRecurrenceOptions(months)}
                 value={months}
                 onChange={setMonths}
+                hint={
+                  Number(months) <= SHORT_RECURRENCE_MAX_MONTHS
+                    ? `A rate: indica sopra la data della prossima rata. L'avviso arriva ${SHORT_DAYS_WARNING} giorni prima.`
+                    : undefined
+                }
               />
             ) : null}
           </>

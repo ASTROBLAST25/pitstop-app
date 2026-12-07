@@ -20,6 +20,7 @@ import { useDb } from '@/db/provider';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { now, today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
+import { fuelLogEnabled } from '@/domain/fuel';
 import { describeRate } from '@/domain/schedule';
 import { findTemplate } from '@/domain/templates';
 import { FUEL_LABELS, vehicleDescription } from '@/domain/vehicle';
@@ -138,14 +139,33 @@ export default function HomeScreen() {
             {dues ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
           </View>
         </View>
-        <View style={styles.buttons}>
-          <View style={styles.flex}>
+        {fuelLogEnabled(selectedVehicle.fuelType) ? (
+          <>
             <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
+            <View style={styles.buttons}>
+              <View style={styles.flex}>
+                <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
+              </View>
+              <View style={styles.flex}>
+                <Button
+                  label="Rifornimento"
+                  icon="local_gas_station"
+                  variant="secondary"
+                  onPress={() => router.push('/rifornimento/nuovo')}
+                />
+              </View>
+            </View>
+          </>
+        ) : (
+          <View style={styles.buttons}>
+            <View style={styles.flex}>
+              <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
+            </View>
+            <View style={styles.flex}>
+              <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
+            </View>
           </View>
-          <View style={styles.flex}>
-            <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
-          </View>
-        </View>
+        )}
         <Button
           label="Modifica veicolo"
           icon="edit"

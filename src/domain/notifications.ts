@@ -9,7 +9,8 @@
  * Regole principali:
  * - tutti gli avvisi alle 9:00 ora locale; al massimo UNA notifica al giorno, che raggruppa
  *   gli avvisi di tutti i veicoli;
- * - scadenze a data: 30 giorni prima, 7 giorni prima, il giorno stesso;
+ * - scadenze a data: 30 giorni prima, 7 giorni prima, il giorno stesso (le scadenze che si ripetono
+ *   ogni 1 o 2 mesi, es. la rata mensile dell'assicurazione: solo 7 giorni prima e il giorno stesso);
  * - piani a km: alle date stimate D_kpre ("mancano circa 2.000 km") e D_k ("probabilmente raggiunti");
  * - per un piano solo gli eventi con data ≤ D_eff, più i promemoria dopo D_eff;
  * - scadenze superate o probabilmente raggiunte: ogni 7 giorni (i prossimi 8);
@@ -25,6 +26,7 @@ import { toIsoDate, type IsoDate } from './clock';
 import { formatDate, groupThousands } from './format';
 import { sortReadings, type Reading } from './odometer';
 import {
+  adminWarningDays,
   computePlanSchedule,
   daysBetween,
   KM_WARNING,
@@ -69,6 +71,8 @@ export interface NotificationVehicle {
     title: string;
     dueDate: IsoDate | null;
     isEstimated: boolean;
+    /** Ogni quanti mesi si ripete (null = non si ripete): 1 o 2 mesi = preavviso di 7 giorni. */
+    recurrenceMonths: number | null;
   }[];
 }
 
@@ -156,10 +160,18 @@ function backupEvents(input: BackupReminderInput, from: IsoDate): NotificationEv
   }));
 }
 
-/** Avvisi "tra 30 giorni", "tra 7 giorni", "scade oggi" per una data di scadenza. */
-function dateWarnings(prefix: string, dueDate: IsoDate, estimated: boolean): { date: IsoDate; text: string }[] {
+/**
+ * Avvisi "tra 30 giorni", "tra 7 giorni", "scade oggi" per una data di scadenza.
+ * Con un preavviso più corto (warningDays) restano solo gli avvisi che ci stanno dentro.
+ */
+function dateWarnings(
+  prefix: string,
+  dueDate: IsoDate,
+  estimated: boolean,
+  warningDays: number = DATE_WARNINGS[0],
+): { date: IsoDate; text: string }[] {
   const when = `${formatDate(dueDate)}${estimated ? ', data stimata' : ''}`;
-  return DATE_WARNINGS.map((before) => ({
+  return DATE_WARNINGS.filter((before) => before <= warningDays).map((before) => ({
     date: minusDays(dueDate, before),
     text: before === 0 ? `${prefix} scade oggi (${when})` : `${prefix} tra ${before} giorni (${when})`,
   }));
@@ -220,7 +232,8 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
     const itemOrder = order++;
     if (deadline.dueDate === null) continue;
     const prefix = `${vehicle.name} · ${deadline.title}`;
-    for (const w of dateWarnings(prefix, deadline.dueDate, deadline.isEstimated)) push(w.date, w.text, itemOrder);
+    const warningDays = adminWarningDays(deadline.recurrenceMonths);
+    for (const w of dateWarnings(prefix, deadline.dueDate, deadline.isEstimated, warningDays)) push(w.date, w.text, itemOrder);
     for (const date of periodic(deadline.dueDate, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
       push(date, overdueDeadlineText(prefix, deadline.type, daysBetween(deadline.dueDate, date)), itemOrder);
     }

@@ -40,6 +40,7 @@ export async function loadNotificationVehicles(db: Db): Promise<NotificationVehi
           title: deadlineTitle(d),
           dueDate: d.dueDate,
           isEstimated: d.isEstimated,
+          recurrenceMonths: d.recurrenceMonths,
         })),
       };
     }),

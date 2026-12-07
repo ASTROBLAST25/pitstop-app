@@ -171,9 +171,9 @@ describe('eliminazioni', () => {
   it('eliminare un veicolo conta e cancella interventi e foto, e restituisce i file', async () => {
     const { db, vehicleId } = await setup();
     await saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: [photo(1), photo(2)], planIds: [], removeAttachmentIds: [] });
-    expect(await getDeletionSummary(db, vehicleId)).toEqual({ readings: 2, services: 1, photos: 2, plans: 0, deadlines: 0 });
+    expect(await getDeletionSummary(db, vehicleId)).toEqual({ readings: 2, services: 1, photos: 2, plans: 0, deadlines: 0, fuel: 0 });
     expect((await deleteVehicle(db, vehicleId)).sort()).toEqual(['foto-1.jpg', 'foto-2.jpg']);
-    expect(await getDataStats(db)).toEqual({ vehicles: 0, services: 0, photos: 0, photoBytes: 0, plans: 0, deadlines: 0 });
+    expect(await getDataStats(db)).toEqual({ vehicles: 0, services: 0, photos: 0, photoBytes: 0, plans: 0, deadlines: 0, fuel: 0 });
   });
 });
 

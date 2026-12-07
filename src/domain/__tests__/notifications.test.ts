@@ -11,6 +11,7 @@ import {
   type PlannedNotification,
 } from '../notifications';
 import type { Reading } from '../odometer';
+import { ADMIN_DEFAULT_RECURRENCE } from '../schedule';
 
 const NOW = new Date(2026, 11, 7, 10, 30);
 const EARLY = new Date(2026, 11, 7, 8, 0);
@@ -19,8 +20,24 @@ function readings(...items: [string, number][]): Reading[] {
   return items.map(([date, km], i) => ({ id: `r${i}`, date, km }));
 }
 
-function vehicle(partial: Partial<NotificationVehicle> & { id?: string }): NotificationVehicle {
-  return { id: 'v1', name: 'Punto', archived: false, readings: [], plans: [], deadlines: [], ...partial };
+/** Scadenza di prova: senza ricorrenza indicata usa quella predefinita del tipo (assicurazione 12 mesi…). */
+type DeadlineFixture = Omit<NotificationVehicle['deadlines'][number], 'recurrenceMonths'> & {
+  recurrenceMonths?: number | null;
+};
+
+function vehicle(
+  partial: Omit<Partial<NotificationVehicle>, 'deadlines'> & { deadlines?: DeadlineFixture[] },
+): NotificationVehicle {
+  const { deadlines = [], ...rest } = partial;
+  return {
+    id: 'v1',
+    name: 'Punto',
+    archived: false,
+    readings: [],
+    plans: [],
+    ...rest,
+    deadlines: deadlines.map((d) => ({ ...d, recurrenceMonths: d.recurrenceMonths ?? ADMIN_DEFAULT_RECURRENCE[d.type] })),
+  };
 }
 
 /** Esempio A: "Olio motore e filtro olio", 30.000 km o 24 mesi, base 15/03/2025 a 182.000 km. */
@@ -139,6 +156,18 @@ describe('CA-12: notifiche esempi C e D', () => {
       '2027-07-19',
     ]);
     expect(datesWith(list, 'Assicurazione')).toHaveLength(3 + 8);
+  });
+
+  it('assicurazione a rate mensili: avvisi solo 7 giorni prima e il giorno stesso', () => {
+    const monthly = planNotifications([vehicle({ deadlines: [{ ...INSURANCE_D, recurrenceMonths: 1 }] })], NOW);
+    expect(datesWith(monthly, 'Assicurazione').slice(0, 3)).toEqual(['2027-06-28', '2027-07-05', '2027-07-12']);
+    expect(lineOn(monthly, '2027-06-28', 'Assicurazione')).toBe('Punto · Assicurazione tra 7 giorni (05/07/2027)');
+    expect(datesWith(monthly, 'Assicurazione')).toHaveLength(2 + 8);
+    // Ogni 2 mesi: come la rata mensile. Ogni 3 mesi: torna l'avviso a 30 giorni.
+    const bimonthly = planNotifications([vehicle({ deadlines: [{ ...INSURANCE_D, recurrenceMonths: 2 }] })], NOW);
+    expect(datesWith(bimonthly, 'Assicurazione')[0]).toBe('2027-06-28');
+    const quarterly = planNotifications([vehicle({ deadlines: [{ ...INSURANCE_D, recurrenceMonths: 3 }] })], NOW);
+    expect(datesWith(quarterly, 'Assicurazione')[0]).toBe('2027-06-05');
   });
 
   it('data stimata indicata nel testo; bollo al maschile; "altro" con frase neutra', () => {
