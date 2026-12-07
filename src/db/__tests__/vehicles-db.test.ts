@@ -1,0 +1,150 @@
+/**
+ * Test del database con SQLite in memoria: migrazioni, veicoli, cancellazione a cascata,
+ * impostazioni (SPEC.md §5.3, §5.4).
+ */
+import { createTestDb } from '@/test-utils/node-db';
+
+import { getSchemaVersion, prepareDatabase, runMigrations, type Db } from '../database';
+import { MIGRATIONS } from '../migrations';
+import { listReadings, getCurrentKm } from '../odometer';
+import { getSetting, setSetting, SETTING_KEYS } from '../settings';
+import {
+  createVehicle,
+  deleteVehicle,
+  findVehiclesWithPlate,
+  getDeletionSummary,
+  getEditableInitialReading,
+  getVehicle,
+  listVehicles,
+  setVehicleArchived,
+  updateVehicleAndInitialKm,
+} from '../vehicles';
+import type { VehicleInput } from '@/domain/vehicle';
+
+jest.mock('../ids', () => {
+  let counter = 0;
+  return { newId: () => `id-${++counter}` };
+});
+
+const INPUT: VehicleInput = {
+  name: 'Punto',
+  make: 'Fiat',
+  model: 'Grande Punto 1.4 8V GPL',
+  year: 2011,
+  fuelType: 'benzina_gpl',
+  plate: 'AB123CD',
+  registrationDate: '2011-03-15',
+  notes: null,
+};
+
+async function freshDb(): Promise<Db> {
+  const db = createTestDb();
+  await prepareDatabase(db);
+  return db;
+}
+
+describe('migrazioni', () => {
+  it('portano un database vuoto all\'ultima versione', async () => {
+    const db = createTestDb();
+    const result = await runMigrations(db);
+    expect(result).toEqual({ from: 0, to: MIGRATIONS[MIGRATIONS.length - 1].version });
+    expect(await getSchemaVersion(db)).toBe(result.to);
+  });
+
+  it('non rifanno nulla se il database è aggiornato e non chiamano la copia di sicurezza', async () => {
+    const db = await freshDb();
+    const backup = jest.fn();
+    expect(await runMigrations(db, MIGRATIONS, backup)).toEqual({ from: 1, to: 1 });
+    expect(backup).not.toHaveBeenCalled();
+  });
+
+  it('chiamano la copia di sicurezza prima di migrare un database con dati', async () => {
+    const db = await freshDb();
+    const backup = jest.fn(async () => undefined);
+    const next = [...MIGRATIONS, { version: 2, name: 'prova', sql: 'CREATE TABLE prova (id TEXT);' }];
+    expect(await runMigrations(db, next, backup)).toEqual({ from: 1, to: 2 });
+    expect(backup).toHaveBeenCalledWith(1);
+  });
+
+  it('una migrazione fallita non lascia modifiche a metà', async () => {
+    const db = await freshDb();
+    const broken = [...MIGRATIONS, { version: 2, name: 'rotta', sql: 'CREATE TABLE ok (id TEXT); SELECT * FROM non_esiste;' }];
+    await expect(runMigrations(db, broken)).rejects.toThrow();
+    expect(await getSchemaVersion(db)).toBe(1);
+    expect(await db.getFirstAsync("SELECT name FROM sqlite_master WHERE name = 'ok'")).toBeNull();
+  });
+
+  it('rifiutano un database creato da una versione più nuova', async () => {
+    const db = await freshDb();
+    await db.execAsync('PRAGMA user_version = 99');
+    await expect(runMigrations(db)).rejects.toThrow(/più nuova/);
+  });
+});
+
+describe('veicoli', () => {
+  it('creare un veicolo salva anche la lettura iniziale dei km', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: 'fiat' });
+    const vehicle = await getVehicle(db, id);
+    expect(vehicle).toMatchObject({ ...INPUT, templateKey: 'fiat', archived: false });
+    expect(await getCurrentKm(db, id)).toEqual({ km: 193000, date: '2026-12-07' });
+    expect((await listReadings(db, id))[0]).toMatchObject({ source: 'iniziale', km: 193000 });
+  });
+
+  it('elenca prima gli attivi e poi gli archiviati, con i km attuali', async () => {
+    const db = await freshDb();
+    const a = await createVehicle(db, INPUT, { initialKm: 1000, today: '2026-12-07', templateKey: null });
+    const b = await createVehicle(db, { ...INPUT, name: 'Panda', plate: null }, { initialKm: 50, today: '2026-12-07', templateKey: null });
+    await setVehicleArchived(db, a, true);
+    const list = await listVehicles(db);
+    expect(list.map((v) => [v.id, v.archived, v.currentKm])).toEqual([
+      [b, false, 50],
+      [a, true, 1000],
+    ]);
+  });
+
+  it('eliminare un veicolo cancella a cascata le sue letture km', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: null });
+    expect(await getDeletionSummary(db, id)).toEqual({ readings: 1 });
+    await deleteVehicle(db, id);
+    expect(await getVehicle(db, id)).toBeNull();
+    const orphans = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM odometer_readings');
+    expect(orphans?.n).toBe(0);
+  });
+
+  it('trova altri veicoli con la stessa targa, escluso sé stesso', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, INPUT, { initialKm: 1, today: '2026-12-07', templateKey: null });
+    expect(await findVehiclesWithPlate(db, 'AB123CD', null)).toHaveLength(1);
+    expect(await findVehiclesWithPlate(db, 'AB123CD', id)).toHaveLength(0);
+  });
+
+  it('i km iniziali si correggono solo finché c\'è la sola lettura iniziale', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, INPUT, { initialKm: 19300, today: '2026-12-07', templateKey: null });
+    expect(await getEditableInitialReading(db, id)).toMatchObject({ km: 19300 });
+
+    await updateVehicleAndInitialKm(db, id, { ...INPUT, name: 'Puntina' }, 193000);
+    expect((await getVehicle(db, id))?.name).toBe('Puntina');
+    expect(await getCurrentKm(db, id)).toMatchObject({ km: 193000 });
+
+    await db.runAsync(
+      "INSERT INTO odometer_readings (id, vehicle_id, date, km, source, created_at, updated_at) VALUES ('x', ?, '2026-12-07', 193500, 'manuale', '', '')",
+      [id],
+    );
+    expect(await getEditableInitialReading(db, id)).toBeNull();
+  });
+});
+
+describe('impostazioni', () => {
+  it('salvano e rileggono valori JSON', async () => {
+    const db = await freshDb();
+    expect(await getSetting(db, SETTING_KEYS.onboardingDone)).toBeNull();
+    await setSetting(db, SETTING_KEYS.onboardingDone, true);
+    await setSetting(db, SETTING_KEYS.selectedVehicleId, 'abc');
+    await setSetting(db, SETTING_KEYS.selectedVehicleId, 'def');
+    expect(await getSetting(db, SETTING_KEYS.onboardingDone)).toBe(true);
+    expect(await getSetting(db, SETTING_KEYS.selectedVehicleId)).toBe('def');
+  });
+});

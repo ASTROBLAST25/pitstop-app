@@ -1,18 +1,88 @@
+/**
+ * Struttura principale dell'app (SPEC.md §6.1).
+ *
+ * Ordine: tema → database → stato dell'app → navigazione.
+ * Finché il primo avvio non è completato si vedono solo "benvenuto" e "primo-veicolo";
+ * dopo, solo le schede e le altre schermate (Stack.Protected).
+ */
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { useColorScheme, View } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { AppText } from '@/components/ui';
+import { DatabaseProvider } from '@/db/provider';
+import { AppStateProvider, useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const scheme = useColorScheme();
+  const palette = usePalette();
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: palette.primary,
+      background: palette.background,
+      card: palette.surface,
+      text: palette.text,
+      border: palette.border,
+    },
+  };
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={navigationTheme}>
+      <StatusBar style="auto" />
+      <DatabaseProvider>
+        <AppStateProvider>
+          <RootNavigator />
+        </AppStateProvider>
+      </DatabaseProvider>
     </ThemeProvider>
+  );
+}
+
+function RootNavigator() {
+  const { ready, loadError, onboardingDone } = useAppState();
+  const palette = usePalette();
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  if (loadError) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: SPACING.xl, gap: SPACING.md, backgroundColor: palette.background }}>
+        <AppText variant="title">Errore nel leggere i dati</AppText>
+        <AppText>{loadError}</AppText>
+      </View>
+    );
+  }
+
+  return (
+    <Stack screenOptions={{ contentStyle: { backgroundColor: palette.background } }}>
+      <Stack.Protected guard={!onboardingDone}>
+        <Stack.Screen name="benvenuto" options={{ headerShown: false }} />
+        <Stack.Screen name="primo-veicolo" options={{ title: 'Il tuo veicolo' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={onboardingDone}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="selettore-veicolo" options={{ title: 'Scegli il veicolo', presentation: 'modal' }} />
+        <Stack.Screen name="impostazioni/index" options={{ title: 'Impostazioni' }} />
+        <Stack.Screen name="impostazioni/informazioni" options={{ title: 'Informazioni' }} />
+        <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
+        <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
+        <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo' }} />
+        <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />
+      </Stack.Protected>
+    </Stack>
   );
 }

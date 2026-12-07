@@ -1,0 +1,49 @@
+/**
+ * Primo avvio, passo 1: benvenuto (SPEC.md §6.2, S0).
+ * I passi successivi (piani, scadenze, permesso notifiche) arriveranno con le fasi 3 e 4.
+ */
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppText, Button, Icon, type IconName } from '@/components/ui';
+import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+const POINTS: { icon: IconName; text: string }[] = [
+  { icon: 'build', text: 'Registra interventi, scadenze, rifornimenti e costi dei tuoi veicoli.' },
+  { icon: 'event', text: 'Ricevi un avviso prima di tagliandi, revisione, bollo e assicurazione.' },
+  { icon: 'lock', text: 'I dati restano solo su questo telefono: nessun account, nessun server.' },
+];
+
+export default function WelcomeScreen() {
+  const palette = usePalette();
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: palette.background }]}>
+      <View style={styles.hero}>
+        <Icon name="directions_car" size={72} color={palette.primary} />
+        <AppText variant="big" style={styles.center}>
+          Benvenuto in App Garage
+        </AppText>
+      </View>
+      <View style={styles.points}>
+        {POINTS.map((point) => (
+          <View key={point.icon} style={styles.point}>
+            <Icon name={point.icon} color={palette.primary} />
+            <AppText style={styles.pointText}>{point.text}</AppText>
+          </View>
+        ))}
+      </View>
+      <Button label="Aggiungi il tuo veicolo" icon="add" onPress={() => router.push('/primo-veicolo')} />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, padding: SPACING.xl, justifyContent: 'space-between' },
+  hero: { alignItems: 'center', gap: SPACING.lg, marginTop: SPACING.xxl },
+  center: { textAlign: 'center' },
+  points: { gap: SPACING.lg },
+  point: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },
+  pointText: { flex: 1 },
+});

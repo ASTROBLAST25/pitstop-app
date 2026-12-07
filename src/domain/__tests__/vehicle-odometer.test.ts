@@ -1,0 +1,130 @@
+/**
+ * Test: validazione del veicolo e coerenza delle letture km (SPEC.md §5.3, §7.1, CA-20).
+ */
+import { checkReading, currentKm, type Reading } from '../odometer';
+import { normalizePlate, validateVehicleDraft, type VehicleDraft } from '../vehicle';
+
+const TODAY = '2026-12-07';
+
+function draft(overrides: Partial<VehicleDraft> = {}): VehicleDraft {
+  return {
+    name: 'Punto',
+    make: 'Fiat',
+    model: 'Grande Punto 1.4 8V GPL',
+    yearText: '2011',
+    fuelType: 'benzina_gpl',
+    plateText: 'ab 123-cd',
+    registrationDate: '2011-03-15',
+    notes: '',
+    kmText: '193.000',
+    ...overrides,
+  };
+}
+
+describe('validateVehicleDraft', () => {
+  it('accetta un veicolo completo e normalizza i valori', () => {
+    const result = validateVehicleDraft(draft(), { requireKm: true, today: TODAY });
+    expect(result).toEqual({
+      ok: true,
+      km: 193000,
+      value: {
+        name: 'Punto',
+        make: 'Fiat',
+        model: 'Grande Punto 1.4 8V GPL',
+        year: 2011,
+        fuelType: 'benzina_gpl',
+        plate: 'AB123CD',
+        registrationDate: '2011-03-15',
+        notes: null,
+      },
+    });
+  });
+
+  it('segnala i campi obbligatori mancanti', () => {
+    const result = validateVehicleDraft(draft({ name: ' ', make: '', model: '', fuelType: null, kmText: '' }), {
+      requireKm: true,
+      today: TODAY,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(Object.keys(result.errors).sort()).toEqual(['fuelType', 'kmText', 'make', 'model', 'name']);
+    }
+  });
+
+  it('rifiuta immatricolazione nel futuro, anno fuori intervallo, targa con simboli', () => {
+    const result = validateVehicleDraft(
+      draft({ registrationDate: '2026-12-08', yearText: '1800', plateText: 'AB#12' }),
+      { requireKm: true, today: TODAY },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.registrationDate).toBeDefined();
+      expect(result.errors.yearText).toBeDefined();
+      expect(result.errors.plateText).toBeDefined();
+    }
+  });
+
+  it('non chiede i km quando non sono modificabili', () => {
+    const result = validateVehicleDraft(draft({ kmText: '' }), { requireKm: false, today: TODAY });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.km).toBeNull();
+  });
+
+  it('targa vuota → null', () => {
+    expect(normalizePlate('  ')).toBeNull();
+    expect(normalizePlate('ab 123-cd')).toBe('AB123CD');
+  });
+});
+
+describe('letture km', () => {
+  const readings: Reading[] = [
+    { id: 'a', date: '2026-11-01', km: 190000 },
+    { id: 'b', date: '2026-11-15', km: 191000 },
+    { id: 'c', date: '2026-12-01', km: 193000 },
+  ];
+
+  it('km attuali = i più alti, con la data dell\'ultima lettura', () => {
+    expect(currentKm(readings)).toEqual({ km: 193000, date: '2026-12-01' });
+    expect(currentKm([])).toBeNull();
+  });
+
+  it('CA-20: rifiuta 190.000 km dopo una lettura di 191.000 km', () => {
+    const result = checkReading(readings, { id: 'new', date: '2026-11-20', km: 190000 }, TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.reason).toBe('troppo-bassa');
+      expect(result.message).toBe('Il 15/11/2026 risultano 191.000 km: una lettura successiva non può avere 190.000 km.');
+    }
+  });
+
+  it('rifiuta una lettura passata più alta di una successiva', () => {
+    const result = checkReading(readings, { id: 'new', date: '2026-11-20', km: 195000 }, TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('troppo-alta');
+  });
+
+  it('accetta una lettura coerente, anche nello stesso giorno di un\'altra', () => {
+    expect(checkReading(readings, { id: 'new', date: '2026-12-01', km: 193000 }, TODAY)).toEqual({
+      ok: true,
+      suspicious: null,
+    });
+    expect(checkReading(readings, { id: 'new', date: '2026-11-20', km: 192000 }, TODAY).ok).toBe(true);
+  });
+
+  it('rifiuta le date nel futuro', () => {
+    const result = checkReading(readings, { id: 'new', date: '2026-12-08', km: 194000 }, TODAY);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('futuro');
+  });
+
+  it('chiede conferma oltre 1.500 km al giorno (es. 1.930.000 invece di 193.000)', () => {
+    const result = checkReading(readings, { id: 'new', date: '2026-12-07', km: 1930000 }, TODAY);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.suspicious?.previous.id).toBe('c');
+  });
+
+  it('esclude sé stessa quando si modifica una lettura esistente', () => {
+    const result = checkReading(readings, { id: 'c', date: '2026-12-01', km: 192500 }, TODAY);
+    expect(result.ok).toBe(true);
+  });
+});
