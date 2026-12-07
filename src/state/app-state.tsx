@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { listVehicles, type VehicleWithKm } from '@/db/vehicles';
+import { nowTimestamp } from '@/domain/clock';
 
 interface LoadedState {
   ready: boolean;
@@ -54,6 +55,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const selected = active.find((v) => v.id === savedId) ?? active[0] ?? null;
       if (selected && selected.id !== savedId) {
         await setSetting(db, SETTING_KEYS.selectedVehicleId, selected.id);
+      }
+      // Da qui si contano i 30 giorni del promemoria di backup se non c'è mai stato un backup
+      // (SPEC.md §7.5). Per chi aveva già finito il primo avvio prima della fase 5, conta da oggi.
+      if (onboardingDone === true && (await getSetting<string>(db, SETTING_KEYS.firstLaunchDoneAt)) === null) {
+        await setSetting(db, SETTING_KEYS.firstLaunchDoneAt, nowTimestamp());
       }
       setState((prev) => ({
         ready: true,

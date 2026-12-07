@@ -16,7 +16,8 @@
  * - km non aggiornati (veicoli con piani a km attivi e completi): ultima lettura + 30 giorni, poi ogni 30 (i prossimi 3);
  * - niente eventi nel passato; un evento di oggi solo se sono le 9:00 non sono ancora passate;
  * - entro 400 giorni, al massimo 60 notifiche (le più vicine);
- * - piani e scadenze "da completare", piani disattivati e veicoli archiviati: nessuna notifica.
+ * - piani e scadenze "da completare", piani disattivati e veicoli archiviati: nessuna notifica;
+ * - backup vecchio: 30 giorni dopo l'ultimo backup (o dalla fine del primo avvio), poi ogni 7 (i prossimi 4).
  * Con gli stessi dati e lo stesso istante il risultato è sempre identico.
  */
 import { APP_NAME } from './app-name';
@@ -42,6 +43,10 @@ export const OVERDUE_EVERY_DAYS = 7;
 export const OVERDUE_REMINDERS = 8;
 export const KM_REMINDER_EVERY_DAYS = 30;
 export const KM_REMINDERS = 3;
+export const BACKUP_REMINDER_AFTER_DAYS = 30;
+export const BACKUP_REMINDER_EVERY_DAYS = 7;
+export const BACKUP_REMINDERS = 4;
+export const BACKUP_REMINDER_TEXT = 'Fai un backup dei tuoi dati';
 const DATE_WARNINGS = [30, 7, 0] as const;
 
 export interface NotificationVehicle {
@@ -78,6 +83,16 @@ export interface PlannedNotification {
   lines: string[];
   /** Veicolo del primo avviso: toccando la notifica si apre la scheda Scadenze di quel veicolo. */
   vehicleId: string;
+  /** 'backup' se la notifica contiene solo il promemoria di backup: toccandola si apre Backup. */
+  kind: 'scadenze' | 'backup';
+}
+
+/** Dati per il promemoria di backup (SPEC.md §7.5). */
+export interface BackupReminderInput {
+  /** Ultimo backup riuscito di qualsiasi tipo (ISO 8601), o null se mai fatto. */
+  lastBackupAt: string | null;
+  /** Fine del primo avvio (ISO 8601): da qui si conta se non c'è mai stato un backup. */
+  firstLaunchDoneAt: string | null;
 }
 
 interface NotificationEvent {
@@ -116,6 +131,29 @@ function periodic(anchor: IsoDate, every: number, count: number, from: IsoDate):
     k += 1;
   }
   return dates;
+}
+
+/**
+ * Promemoria di backup: 30 giorni dopo l'ultimo backup, poi ogni 7, i prossimi 4 non nel passato.
+ * Senza backup si conta dalla fine del primo avvio. Stanno dopo gli avvisi dei veicoli.
+ */
+function backupEvents(input: BackupReminderInput, from: IsoDate): NotificationEvent[] {
+  const anchorIso = input.lastBackupAt ?? input.firstLaunchDoneAt;
+  if (!anchorIso) return [];
+  const anchorTime = new Date(anchorIso);
+  if (Number.isNaN(anchorTime.getTime())) return [];
+  let first = plusDays(toIsoDate(anchorTime), BACKUP_REMINDER_AFTER_DAYS);
+  if (first < from) {
+    const steps = Math.ceil(daysBetween(first, from) / BACKUP_REMINDER_EVERY_DAYS);
+    first = plusDays(first, steps * BACKUP_REMINDER_EVERY_DAYS);
+  }
+  return Array.from({ length: BACKUP_REMINDERS }, (_, k) => ({
+    date: plusDays(first, k * BACKUP_REMINDER_EVERY_DAYS),
+    vehicleIndex: Number.MAX_SAFE_INTEGER,
+    order: 0,
+    text: BACKUP_REMINDER_TEXT,
+    vehicleId: '',
+  }));
 }
 
 /** Avvisi "tra 30 giorni", "tra 7 giorni", "scade oggi" per una data di scadenza. */
@@ -202,13 +240,18 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
  * Le notifiche da programmare, una per giorno, ordinate per data.
  * @param now istante attuale secondo l'orologio VERO del telefono
  */
-export function planNotifications(vehicles: readonly NotificationVehicle[], now: Date): PlannedNotification[] {
+export function planNotifications(
+  vehicles: readonly NotificationVehicle[],
+  now: Date,
+  backup: BackupReminderInput | null = null,
+): PlannedNotification[] {
   const today = toIsoDate(now);
   const from = firstSchedulableDate(now);
   const until = plusDays(today, HORIZON_DAYS);
 
   const events = vehicles
     .flatMap((v, i) => (v.archived ? [] : vehicleEvents(v, i, today, from)))
+    .concat(backup ? backupEvents(backup, from) : [])
     .filter((e) => e.date >= from && e.date <= until)
     .sort(
       (a, b) =>
@@ -228,14 +271,16 @@ export function planNotifications(vehicles: readonly NotificationVehicle[], now:
   return [...byDay.entries()].slice(0, MAX_NOTIFICATIONS).map(([date, list]) => {
     const lines = list.map((e) => e.text);
     const single = lines.length === 1;
+    const kind = list[0].vehicleId === '' ? 'backup' : 'scadenze';
     return {
       id: `ag-${date}`,
       date,
       hour: NOTIFY_HOUR,
       title: single ? lines[0] : `${APP_NAME} · ${lines.length} avvisi`,
-      body: single ? 'Tocca per vedere le scadenze.' : lines.join('\n'),
+      body: single ? (kind === 'backup' ? 'Tocca per salvare i tuoi dati.' : 'Tocca per vedere le scadenze.') : lines.join('\n'),
       lines,
       vehicleId: list[0].vehicleId,
+      kind,
     };
   });
 }

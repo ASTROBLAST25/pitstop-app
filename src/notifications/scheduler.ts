@@ -14,14 +14,16 @@ import * as Notifications from 'expo-notifications';
 
 import type { Db } from '@/db/database';
 import { loadNotificationVehicles } from '@/db/notification-data';
+import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { fromIsoDate, now } from '@/domain/clock';
 import { planNotifications, type PlannedNotification } from '@/domain/notifications';
 
 import { CHANNEL_ID, ensureChannel, getPermission, TEST_NOTIFICATION_ID } from './system';
 
-/** Dati allegati a ogni notifica delle scadenze: servono quando la si tocca. */
+/** Dati allegati a ogni notifica: servono quando la si tocca. */
 export interface DueNotificationData {
-  kind: 'scadenze';
+  /** 'scadenze': apre le Scadenze del veicolo; 'backup': apre Backup e ripristino. */
+  kind: 'scadenze' | 'backup';
   vehicleId: string;
 }
 
@@ -52,12 +54,16 @@ async function rescheduleNow(db: Db): Promise<RescheduleResult> {
   if ((await getPermission()) !== 'concesso') return { permitted: false, scheduled: 0 };
 
   const instant = now();
-  const planned = planNotifications(await loadNotificationVehicles(db), instant);
+  const backup = {
+    lastBackupAt: await getSetting<string>(db, SETTING_KEYS.lastBackupAt),
+    firstLaunchDoneAt: await getSetting<string>(db, SETTING_KEYS.firstLaunchDoneAt),
+  };
+  const planned = planNotifications(await loadNotificationVehicles(db), instant, backup);
   let scheduled = 0;
   for (const n of planned) {
     const date = triggerDate(n);
     if (date.getTime() <= instant.getTime()) continue; // sicurezza: mai nel passato
-    const data: DueNotificationData = { kind: 'scadenze', vehicleId: n.vehicleId };
+    const data: DueNotificationData = { kind: n.kind, vehicleId: n.vehicleId };
     await Notifications.scheduleNotificationAsync({
       identifier: n.id,
       content: { title: n.title, body: n.body, data: { ...data } },

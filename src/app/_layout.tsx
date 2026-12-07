@@ -5,6 +5,7 @@
  * Finché il primo avvio non è completato si vedono solo "benvenuto" e "primo-veicolo";
  * dopo, solo le schede e le altre schermate (Stack.Protected). La procedura guidata
  * "configura" è fuori dai due gruppi: serve sia al primo avvio sia dalla scheda Scadenze.
+ * Anche Backup e Ripristina da Drive sono fuori: dal benvenuto si può ripristinare un backup.
  */
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { Stack } from 'expo-router/stack';
@@ -14,6 +15,7 @@ import { useEffect } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useAutoDriveBackup, useStartupNotice } from '@/backup/hooks';
 import { AppText } from '@/components/ui';
 import { DatabaseProvider } from '@/db/provider';
 import { useNotificationSync, useNotificationTap } from '@/notifications/hooks';
@@ -63,6 +65,8 @@ function RootNavigator() {
   // Notifiche delle scadenze: riprogrammazione e apertura della scheda Scadenze al tocco.
   useNotificationSync();
   useNotificationTap();
+  useAutoDriveBackup();
+  useStartupNotice();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -94,7 +98,8 @@ function RootNavigator() {
         <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
         <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
         <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
-        <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo' }} />
+        {/* presentation esplicita: si apre anche sopra il selettore dei veicoli, che è una finestra modale. */}
+        <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo', presentation: 'card' }} />
         <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />
         <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
         <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
@@ -112,7 +117,10 @@ function RootNavigator() {
         />
       </Stack.Protected>
       {/* Procedura guidata: fuori dai due gruppi, si usa sia al primo avvio sia dopo. */}
-      <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultime esecuzioni e scadenze' }} />
+      <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultime esecuzioni e scadenze', presentation: 'card' }} />
+      {/* Backup: fuori dai due gruppi, si usa sia dal benvenuto sia dalle Impostazioni. */}
+      <Stack.Screen name="impostazioni/backup" options={{ title: 'Backup e ripristino' }} />
+      <Stack.Screen name="impostazioni/backup-drive" options={{ title: 'Ripristina da Drive' }} />
     </Stack>
   );
 }

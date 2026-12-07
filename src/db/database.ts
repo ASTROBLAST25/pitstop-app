@@ -4,7 +4,7 @@
  * Il resto dell'app usa solo l'interfaccia `Db` definita qui, non expo-sqlite direttamente:
  * così gli stessi repository girano sul telefono (expo-sqlite) e nei test sul PC (node:sqlite).
  */
-import type { SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
 import { MIGRATIONS, type Migration } from './migrations';
 
@@ -35,15 +35,39 @@ export function wrapExpoDatabase(database: SQLiteDatabase): Db {
 
   return {
     ...wrap(database),
-    // Transazione esclusiva: nessun'altra scrittura può infilarsi a metà.
-    transaction: (task) =>
-      database.withExclusiveTransactionAsync(async (txn) => {
+    // Transazione esclusiva, su una connessione sua: nessun'altra scrittura può infilarsi a metà.
+    // Come withExclusiveTransactionAsync di expo-sqlite, ma con le chiavi esterne attive:
+    // una connessione nuova le ha spente, e dopo BEGIN non si possono più accendere.
+    // Senza, le cancellazioni a cascata (veicolo → interventi, km, piani, scadenze) non avverrebbero.
+    transaction: async (task) => {
+      const slash = database.databasePath.lastIndexOf('/');
+      const connection = await openDatabaseAsync(
+        database.databasePath.slice(slash + 1),
+        { ...database.options, useNewConnection: true },
+        database.databasePath.slice(0, slash),
+      );
+      try {
+        await connection.execAsync('PRAGMA foreign_keys = ON;');
+        await connection.execAsync('BEGIN');
         const tx: Db = {
-          ...wrap(txn),
+          ...wrap(connection),
           transaction: () => Promise.reject(new Error('Transazioni annidate non supportate')),
         };
-        await task(tx);
-      }),
+        try {
+          await task(tx);
+          await connection.execAsync('COMMIT');
+        } catch (error) {
+          try {
+            await connection.execAsync('ROLLBACK');
+          } catch {
+            // SQLite potrebbe aver già annullato da solo: conta l'errore originale.
+          }
+          throw error;
+        }
+      } finally {
+        await connection.closeAsync();
+      }
+    },
   };
 }
 
@@ -55,6 +79,9 @@ export async function getSchemaVersion(db: Db): Promise<number> {
 
 /**
  * Applica in ordine le migrazioni mancanti, ognuna nella sua transazione.
+ * Attenzione: le transazioni hanno le chiavi esterne attive. Una migrazione futura che ricrea
+ * una tabella (crea la nuova, copia, DROP della vecchia) cancellerebbe a cascata le righe collegate:
+ * in quel caso va eseguita con le chiavi esterne spente (procedura "12 passi" di SQLite).
  * @param beforeMigrate chiamata prima di migrare un database che contiene già dati
  *        (versione > 0): l'app ne fa una copia di sicurezza.
  */

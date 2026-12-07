@@ -36,7 +36,11 @@ export default function WelcomeScreen() {
           </View>
         ))}
       </View>
-      <Button label="Aggiungi il tuo veicolo" icon="add" onPress={() => router.push('/primo-veicolo')} />
+      <View style={styles.actions}>
+        <Button label="Aggiungi il tuo veicolo" icon="add" onPress={() => router.push('/primo-veicolo')} />
+        {/* Dopo una reinstallazione o su un telefono nuovo: si recupera tutto senza creare un veicolo. */}
+        <Button label="Ho già un backup" icon="restore" variant="ghost" onPress={() => router.push('/impostazioni/backup')} />
+      </View>
     </SafeAreaView>
   );
 }
@@ -48,4 +52,5 @@ const styles = StyleSheet.create({
   points: { gap: SPACING.lg },
   point: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },
   pointText: { flex: 1 },
+  actions: { gap: SPACING.sm },
 });

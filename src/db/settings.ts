@@ -13,9 +13,49 @@ export const SETTING_KEYS = {
   onboardingDone: 'onboarding_done',
   /** true quando la schermata che spiega le notifiche è già stata mostrata (SPEC.md §6.3). */
   notificationIntroShown: 'notification_intro_shown',
+  /** Istante della fine del primo avvio: da qui si contano i giorni senza backup (SPEC.md §7.5). */
+  firstLaunchDoneAt: 'first_launch_done_at',
+  /** Istante dell'ultimo backup riuscito di qualsiasi tipo, e il tipo ('file' o 'drive'). */
+  lastBackupAt: 'last_backup_at',
+  lastBackupKind: 'last_backup_kind',
+  /** Google Drive (SPEC.md §9.4): account collegato e cartella dei backup. */
+  driveAccountEmail: 'drive_account_email',
+  driveFolderId: 'drive_folder_id',
+  /** Ultimo backup su Drive riuscito e "impronta" dei dati in quel momento. */
+  lastDriveBackupAt: 'last_drive_backup_at',
+  driveBackupFingerprint: 'drive_backup_fingerprint',
+  /** Backup automatici su Drive falliti di fila e ultimo messaggio d'errore. */
+  driveFailures: 'drive_failures',
+  driveLastError: 'drive_last_error',
+  /** Interruttori del backup automatico (predefiniti: attivi). */
+  driveAutoBackup: 'drive_auto_backup',
+  driveWifiOnly: 'drive_wifi_only',
+  /** Cartella del telefono scelta per "Salva sul telefono" (indirizzo content:// di Android). */
+  backupFolderUri: 'backup_folder_uri',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
+
+/**
+ * Impostazioni di QUESTO telefono: non vanno nei backup e un ripristino non le cambia.
+ * Così ripristinare da Drive non scollega Drive, e su un telefono nuovo la spiegazione
+ * delle notifiche compare comunque. Tutte le altre impostazioni viaggiano con i dati.
+ */
+export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
+  SETTING_KEYS.notificationIntroShown,
+  SETTING_KEYS.firstLaunchDoneAt,
+  SETTING_KEYS.lastBackupAt,
+  SETTING_KEYS.lastBackupKind,
+  SETTING_KEYS.driveAccountEmail,
+  SETTING_KEYS.driveFolderId,
+  SETTING_KEYS.lastDriveBackupAt,
+  SETTING_KEYS.driveBackupFingerprint,
+  SETTING_KEYS.driveFailures,
+  SETTING_KEYS.driveLastError,
+  SETTING_KEYS.driveAutoBackup,
+  SETTING_KEYS.driveWifiOnly,
+  SETTING_KEYS.backupFolderUri,
+]);
 
 export async function getSetting<T>(db: Db, key: SettingKey): Promise<T | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);

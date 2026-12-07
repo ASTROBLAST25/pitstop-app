@@ -26,7 +26,7 @@ const config: ExpoConfig = {
   android: {
     package: IS_DEV ? 'it.miogarage.app.dev' : 'it.miogarage.app',
     // +1 a ogni aggiornamento installato sul telefono (SPEC.md §14.8).
-    versionCode: 2,
+    versionCode: 3,
     // Backup automatico di Android disattivato: valgono solo i backup espliciti dell'app (SPEC.md §5.1).
     allowBackup: false,
     // Icona "auto con campanella": disegni in assets/icon-source, immagini create da scripts/render-icons.js.
@@ -98,6 +98,13 @@ const config: ExpoConfig = {
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
+  },
+  extra: {
+    // ID client "Applicazione web" del progetto Google Cloud "PitStop" (SPEC.md §14.6): non è un segreto.
+    // Vuoto = Google Drive "Non configurato" (il resto dell'app funziona comunque).
+    googleWebClientId: '824917985242-6sl581hfdmioj4dgkrsl96qb2m872p4v.apps.googleusercontent.com',
+    // Variante: decide la cartella su Drive ("PitStop Backup" o "PitStop Backup (dev)").
+    appVariant: IS_DEV ? 'development' : 'production',
   },
 };
 

@@ -2,17 +2,20 @@
  * Strumenti sviluppatore (SPEC.md §10.3) — solo nella versione di prova (__DEV__).
  * - Data simulata: fa credere all'app che oggi sia un altro giorno (resta finché l'app non si riavvia).
  * - Notifica di prova tra 2 o 5 minuti (prova M-05: arriva ad app chiusa e dopo il riavvio?).
+ * - Backup: simula un ripristino interrotto (M-09), un backup vecchio di 31 giorni,
+ *   un backup su Drive di 8 giorni fa (per far partire il backup automatico).
  * - Ripeti primo avvio.
  * - Cancella tutti i dati.
  */
 import { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { DevSettings, Linking, View } from 'react-native';
 
+import { simulateInterruptedRestore } from '@/backup/device-files';
 import { confirm, notify } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { useDb } from '@/db/provider';
-import { deleteSetting, SETTING_KEYS } from '@/db/settings';
+import { deleteSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { deleteAllData } from '@/db/vehicles';
 import { getSimulatedToday, setSimulatedToday, today, type IsoDate } from '@/domain/clock';
 import { formatDate } from '@/domain/format';
@@ -126,6 +129,38 @@ export default function DeveloperScreen() {
     await setOnboardingDone(false);
   };
 
+  const interruptRestore = async () => {
+    const ok = await confirm(
+      'Simulare un ripristino interrotto?',
+      'L\'app salva una copia di sicurezza, cancella i veicoli come un ripristino a metà e si riavvia. ' +
+        'Al riavvio deve rimettere tutti i dati com\'erano, con un messaggio.',
+      { confirmLabel: 'Simula', destructive: true },
+    );
+    if (!ok) return;
+    try {
+      await simulateInterruptedRestore(db);
+      DevSettings.reload();
+    } catch (error) {
+      notify('Operazione non riuscita', error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+  const oldBackup = async () => {
+    await setSetting(db, SETTING_KEYS.lastBackupAt, daysAgo(31));
+    await setSetting(db, SETTING_KEYS.lastBackupKind, 'file');
+    await requestReschedule(db);
+    await refresh();
+    notify('Fatto', 'Ultimo backup: 31 giorni fa. In Home compare l\'avviso; il promemoria è tra le notifiche programmate.');
+  };
+
+  const oldDriveBackup = async () => {
+    await setSetting(db, SETTING_KEYS.lastDriveBackupAt, daysAgo(8));
+    await setSetting(db, SETTING_KEYS.driveBackupFingerprint, 'dati-diversi');
+    notify('Fatto', 'Ultimo backup su Drive: 8 giorni fa. Esci dall\'app e rientra: deve partire il backup automatico.');
+  };
+
   const wipe = async () => {
     const ok = await confirm(
       'Cancellare tutti i dati?',
@@ -209,6 +244,13 @@ export default function DeveloperScreen() {
           ))
         )}
         <Button label="Riprogramma adesso" icon="sync" variant="secondary" onPress={rescheduleAndList} />
+      </Card>
+
+      <Card style={{ gap: SPACING.md }}>
+        <AppText variant="subtitle">Backup</AppText>
+        <Button label="Simula interruzione del ripristino" icon="sync_problem" variant="secondary" onPress={interruptRestore} />
+        <Button label="Ultimo backup 31 giorni fa" icon="history" variant="secondary" onPress={oldBackup} />
+        <Button label="Ultimo backup su Drive 8 giorni fa" icon="cloud_sync" variant="secondary" onPress={oldDriveBackup} />
       </Card>
 
       <View style={{ gap: SPACING.sm }}>

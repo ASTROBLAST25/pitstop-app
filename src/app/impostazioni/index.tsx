@@ -20,7 +20,12 @@ export default function SettingsScreen() {
           subtitle={`${vehicles.length} ${vehicles.length === 1 ? 'veicolo' : 'veicoli'} · aggiungi, modifica, archivia`}
           onPress={() => router.push('/veicoli')}
         />
-        <ListRow icon="backup" title="Backup e ripristino" subtitle="Disponibile dalla fase 5" disabled />
+        <ListRow
+          icon="backup"
+          title="Backup e ripristino"
+          subtitle="File ZIP con dati e foto, Google Drive"
+          onPress={() => router.push('/impostazioni/backup')}
+        />
       </View>
 
       <View>
@@ -48,7 +53,7 @@ export default function SettingsScreen() {
         ) : null}
       </View>
 
-      <AppText variant="caption">I dati restano solo su questo telefono.</AppText>
+      <AppText variant="caption">I dati restano solo su questo telefono: fai un backup ogni tanto.</AppText>
     </Screen>
   );
 }

@@ -3,6 +3,7 @@
  * "Adesso" è il 07/12/2026: alle 10:30 se non indicato diversamente.
  */
 import {
+  BACKUP_REMINDER_TEXT,
   HORIZON_DAYS,
   MAX_NOTIFICATIONS,
   planNotifications,
@@ -315,5 +316,46 @@ describe('CA-16 e limiti', () => {
     // La prima: 30 giorni prima del 10/01/2027. L'ultimo promemoria dell'ultima scadenza (19/04/2027 + 56 giorni) resta fuori.
     expect(list[0].date).toBe('2026-12-11');
     expect(list[list.length - 1].date < '2027-06-14').toBe(true);
+  });
+});
+
+describe('promemoria di backup', () => {
+  const at = (iso: string) => iso;
+  const dates = (list: PlannedNotification[]) => list.map((n) => n.date);
+
+  test('30 giorni dopo l’ultimo backup, poi ogni 7 giorni (i prossimi 4)', () => {
+    const list = planNotifications([], NOW, { lastBackupAt: at('2026-12-01T18:30:00Z'), firstLaunchDoneAt: at('2026-11-01T10:00:00Z') });
+    expect(dates(list)).toEqual(['2026-12-31', '2027-01-07', '2027-01-14', '2027-01-21']);
+    expect(list[0].title).toBe(BACKUP_REMINDER_TEXT);
+    expect(list[0].body).toBe('Tocca per salvare i tuoi dati.');
+    expect(list[0].kind).toBe('backup');
+  });
+
+  test('senza backup si conta dalla fine del primo avvio; se è già passato, i prossimi promemoria settimanali', () => {
+    // Primo avvio il 01/10/2026: 31/10, 07/11, … oggi è il 07/12 alle 10:30 → dal 12/12.
+    const list = planNotifications([], NOW, { lastBackupAt: null, firstLaunchDoneAt: at('2026-10-01T10:00:00Z') });
+    expect(dates(list)).toEqual(['2026-12-12', '2026-12-19', '2026-12-26', '2027-01-02']);
+  });
+
+  test('il promemoria di oggi solo prima delle 9:00', () => {
+    const input = { lastBackupAt: at('2026-11-07T10:00:00Z'), firstLaunchDoneAt: null };
+    expect(dates(planNotifications([], EARLY, input))[0]).toBe('2026-12-07');
+    expect(dates(planNotifications([], NOW, input))[0]).toBe('2026-12-14');
+  });
+
+  test('stesso giorno di un avviso di un veicolo: una sola notifica, il veicolo per primo', () => {
+    const v = vehicle({
+      deadlines: [{ id: 'd1', type: 'bollo', title: 'Bollo', dueDate: '2027-01-30', isEstimated: false }],
+    });
+    // Bollo: avviso 30 giorni prima = 31/12/2026, stesso giorno del promemoria di backup.
+    const list = planNotifications([v], NOW, { lastBackupAt: at('2026-12-01T18:30:00Z'), firstLaunchDoneAt: null });
+    const day = list.find((n) => n.date === '2026-12-31')!;
+    expect(day.lines).toEqual(['Punto · Bollo tra 30 giorni (30/01/2027)', BACKUP_REMINDER_TEXT]);
+    expect(day.kind).toBe('scadenze');
+    expect(day.vehicleId).toBe('v1');
+  });
+
+  test('senza date (primo avvio non finito): nessun promemoria', () => {
+    expect(planNotifications([], NOW, { lastBackupAt: null, firstLaunchDoneAt: null })).toEqual([]);
   });
 });

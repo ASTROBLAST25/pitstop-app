@@ -4,18 +4,21 @@
  * e gli altri veicoli con il numero di scadenze urgenti.
  * Se le notifiche non sono consentite c'è un avviso fisso con "Attiva" (SPEC.md §6.3).
  * Alla prima apertura dopo il primo avvio si mostra, una volta sola, la spiegazione delle notifiche.
- * L'avviso sul backup arriverà con la fase 5.
+ * Avvisi del backup (SPEC.md §9.4, S1): nessun backup da più di 30 giorni, backup automatico su
+ * Drive che non riesce da 3 volte; mentre il backup automatico lavora, una riga discreta lo dice.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
+import { useBackupActivity } from '@/backup/service';
 import { DueRow } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
 import { countUrgent } from '@/db/dues';
 import { useDb } from '@/db/provider';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
-import { today } from '@/domain/clock';
+import { now, today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { describeRate } from '@/domain/schedule';
 import { findTemplate } from '@/domain/templates';
@@ -35,6 +38,32 @@ export default function HomeScreen() {
   const { dues } = useVehicleDues(vehicleId);
   const [urgentByVehicle, setUrgentByVehicle] = useState<Record<string, number>>({});
   const { permission, activate } = useNotificationPermission();
+  const backupActivity = useBackupActivity();
+  const [backupWarning, setBackupWarning] = useState<{ old: boolean; failures: number; error: string | null }>({
+    old: false,
+    failures: 0,
+    error: null,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const [lastBackupAt, firstLaunchDoneAt, failures, error] = await Promise.all([
+          getSetting<string>(db, SETTING_KEYS.lastBackupAt),
+          getSetting<string>(db, SETTING_KEYS.firstLaunchDoneAt),
+          getSetting<number>(db, SETTING_KEYS.driveFailures),
+          getSetting<string>(db, SETTING_KEYS.driveLastError),
+        ]);
+        if (active) setBackupWarning({ old: isBackupOld(lastBackupAt, firstLaunchDoneAt, now()), failures: failures ?? 0, error });
+      })().catch(() => undefined);
+      return () => {
+        active = false;
+      };
+      // dataVersion e backupActivity: si rilegge dopo un ripristino e alla fine di un backup automatico.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, dataVersion, backupActivity]),
+  );
 
   // Fine del primo avvio: spiegazione delle notifiche e richiesta del permesso, una volta sola.
   useFocusEffect(
@@ -132,6 +161,29 @@ export default function HomeScreen() {
           text="Notifiche disattivate: vedi le scadenze solo aprendo l'app."
           action="Attiva"
           onPress={activate}
+        />
+      ) : null}
+      {backupActivity === 'auto' ? (
+        <View style={styles.backupRunning}>
+          <ActivityIndicator size="small" color={palette.textSecondary} />
+          <AppText variant="caption">Backup su Google Drive in corso…</AppText>
+        </View>
+      ) : null}
+      {backupWarning.failures >= AUTO_BACKUP_WARN_AFTER_FAILURES ? (
+        <Warning
+          icon="cloud_off"
+          color={palette.warning}
+          text={`Il backup automatico su Google Drive non riesce da ${backupWarning.failures} tentativi.${backupWarning.error ? ` ${backupWarning.error}` : ''}`}
+          action="Apri Backup"
+          onPress={() => router.push('/impostazioni/backup')}
+        />
+      ) : backupWarning.old ? (
+        <Warning
+          icon="backup"
+          color={palette.warning}
+          text="Nessun backup da più di 30 giorni: se il telefono si rompe o disinstalli l'app, i dati si perdono."
+          action="Fai un backup"
+          onPress={() => router.push('/impostazioni/backup')}
         />
       ) : null}
       {noPlansYet ? (
@@ -248,6 +300,7 @@ function Badge({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  backupRunning: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, justifyContent: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm },
