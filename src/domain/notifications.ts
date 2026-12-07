@@ -1,0 +1,241 @@
+/**
+ * Calcolo delle notifiche da programmare (SPEC.md §7.5). Solo calcoli: la programmazione vera
+ * con expo-notifications è in src/notifications/.
+ *
+ * IMPORTANTE: qui "adesso" è SEMPRE l'orologio vero del telefono, mai la data simulata degli
+ * strumenti sviluppatore. La data simulata cambia solo ciò che si vede nell'app; le notifiche
+ * sono allarmi reali e devono partire dalla data reale.
+ *
+ * Regole principali:
+ * - tutti gli avvisi alle 9:00 ora locale; al massimo UNA notifica al giorno, che raggruppa
+ *   gli avvisi di tutti i veicoli;
+ * - scadenze a data: 30 giorni prima, 7 giorni prima, il giorno stesso;
+ * - piani a km: alle date stimate D_kpre ("mancano circa 2.000 km") e D_k ("probabilmente raggiunti");
+ * - per un piano solo gli eventi con data ≤ D_eff, più i promemoria dopo D_eff;
+ * - scadenze superate o probabilmente raggiunte: ogni 7 giorni (i prossimi 8);
+ * - km non aggiornati (veicoli con piani a km attivi e completi): ultima lettura + 30 giorni, poi ogni 30 (i prossimi 3);
+ * - niente eventi nel passato; un evento di oggi solo se sono le 9:00 non sono ancora passate;
+ * - entro 400 giorni, al massimo 60 notifiche (le più vicine);
+ * - piani e scadenze "da completare", piani disattivati e veicoli archiviati: nessuna notifica.
+ * Con gli stessi dati e lo stesso istante il risultato è sempre identico.
+ */
+import { APP_NAME } from './app-name';
+import { toIsoDate, type IsoDate } from './clock';
+import { formatDate, groupThousands } from './format';
+import { sortReadings, type Reading } from './odometer';
+import {
+  computePlanSchedule,
+  daysBetween,
+  KM_WARNING,
+  kmContextFrom,
+  minusDays,
+  plusDays,
+  type AdminType,
+  type PlanBase,
+  type PlanRule,
+} from './schedule';
+
+export const NOTIFY_HOUR = 9;
+export const HORIZON_DAYS = 400;
+export const MAX_NOTIFICATIONS = 60;
+export const OVERDUE_EVERY_DAYS = 7;
+export const OVERDUE_REMINDERS = 8;
+export const KM_REMINDER_EVERY_DAYS = 30;
+export const KM_REMINDERS = 3;
+const DATE_WARNINGS = [30, 7, 0] as const;
+
+export interface NotificationVehicle {
+  id: string;
+  name: string;
+  archived: boolean;
+  readings: readonly Reading[];
+  plans: readonly {
+    id: string;
+    name: string;
+    active: boolean;
+    rule: PlanRule;
+    /** Base già scelta (ultima esecuzione o ultimo intervento collegato). */
+    base: PlanBase | null;
+  }[];
+  /** Solo le scadenze amministrative aperte. */
+  deadlines: readonly {
+    id: string;
+    type: AdminType;
+    title: string;
+    dueDate: IsoDate | null;
+    isEstimated: boolean;
+  }[];
+}
+
+export interface PlannedNotification {
+  /** Identificativo stabile: uno per giorno ("ag-2027-03-01"). */
+  id: string;
+  date: IsoDate;
+  hour: number;
+  title: string;
+  body: string;
+  /** Una riga per avviso. */
+  lines: string[];
+  /** Veicolo del primo avviso: toccando la notifica si apre la scheda Scadenze di quel veicolo. */
+  vehicleId: string;
+}
+
+interface NotificationEvent {
+  date: IsoDate;
+  vehicleIndex: number;
+  /** Ordine dentro il veicolo: piani, poi scadenze, poi promemoria km. */
+  order: number;
+  text: string;
+  vehicleId: string;
+}
+
+function daysText(days: number): string {
+  return days === 1 ? '1 giorno' : `${days} giorni`;
+}
+
+/** "Revisione scaduta", "Bollo scaduto"; per "altro" il titolo è libero, quindi una frase neutra. */
+function overdueDeadlineText(prefix: string, type: AdminType, days: number): string {
+  if (type === 'altro') return `${prefix}: scadenza superata da ${daysText(days)}`;
+  const word = type === 'bollo' || type === 'serbatoio_gpl' ? 'scaduto' : 'scaduta';
+  return `${prefix} ${word} da ${daysText(days)}`;
+}
+
+/** Prima data in cui si può ancora programmare un avviso alle 9:00. */
+function firstSchedulableDate(now: Date): IsoDate {
+  const today = toIsoDate(now);
+  return now.getHours() < NOTIFY_HOUR ? today : plusDays(today, 1);
+}
+
+/** Promemoria periodici anchor + every·k (k ≥ 1): i primi `count` non nel passato. */
+function periodic(anchor: IsoDate, every: number, count: number, from: IsoDate): IsoDate[] {
+  const gap = daysBetween(anchor, from);
+  let k = Math.max(1, Math.ceil(gap / every));
+  const dates: IsoDate[] = [];
+  while (dates.length < count) {
+    dates.push(plusDays(anchor, every * k));
+    k += 1;
+  }
+  return dates;
+}
+
+/** Avvisi "tra 30 giorni", "tra 7 giorni", "scade oggi" per una data di scadenza. */
+function dateWarnings(prefix: string, dueDate: IsoDate, estimated: boolean): { date: IsoDate; text: string }[] {
+  const when = `${formatDate(dueDate)}${estimated ? ', data stimata' : ''}`;
+  return DATE_WARNINGS.map((before) => ({
+    date: minusDays(dueDate, before),
+    text: before === 0 ? `${prefix} scade oggi (${when})` : `${prefix} tra ${before} giorni (${when})`,
+  }));
+}
+
+function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today: IsoDate, from: IsoDate): NotificationEvent[] {
+  const events: NotificationEvent[] = [];
+  let order = 0;
+  const push = (date: IsoDate, text: string, itemOrder: number) =>
+    events.push({ date, vehicleIndex, order: itemOrder, text, vehicleId: vehicle.id });
+
+  const km = kmContextFrom(vehicle.readings);
+  const sorted = sortReadings(vehicle.readings);
+
+  let hasKmPlans = false;
+  for (const plan of vehicle.plans) {
+    const itemOrder = order++;
+    if (!plan.active) continue;
+    const s = computePlanSchedule(plan.rule, plan.base, km, today);
+    if (s.status === 'da_completare') continue;
+    if (plan.rule.intervalKm !== null) hasKmPlans = true;
+    const prefix = `${vehicle.name} · ${plan.name}`;
+
+    // Giorno in cui una lettura reale ha raggiunto i km della scadenza (in quel caso D_k non esiste più).
+    const dueKm = s.dueKm;
+    const baseDate = s.base?.date ?? '';
+    const reached =
+      dueKm !== null ? (sorted.find((r) => r.date >= baseDate && r.km >= dueKm)?.date ?? null) : null;
+    let effective = s.effectiveDate;
+    if (reached !== null && (effective === null || reached < effective)) effective = reached;
+    if (effective === null) continue; // piano solo a km, senza stima e non ancora raggiunto
+
+    if (s.dueDate !== null) {
+      for (const w of dateWarnings(prefix, s.dueDate, false)) if (w.date <= effective) push(w.date, w.text, itemOrder);
+    }
+    if (s.estWarnDate !== null && s.estWarnDate <= effective) {
+      push(s.estWarnDate, `${prefix}: mancano circa ${groupThousands(KM_WARNING)} km`, itemOrder);
+    }
+    if (s.estDueDate !== null && s.estDueDate <= effective && s.estDueDate !== s.dueDate) {
+      push(s.estDueDate, `${prefix}: probabilmente hai raggiunto i km previsti, aggiorna i km`, itemOrder);
+    }
+
+    // Promemoria dopo D_eff, finché il piano non viene fatto.
+    const anchor = effective;
+    // "Probabilmente raggiunto": la scadenza effettiva è la data stimata per i km, non confermata da una lettura.
+    const fromEstimate = reached === null && anchor === s.estDueDate && anchor !== s.dueDate;
+    for (const date of periodic(anchor, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
+      if (fromEstimate && (s.dueDate === null || date <= s.dueDate)) {
+        push(date, `${prefix}: probabilmente raggiunto da ${daysText(daysBetween(anchor, date))}, aggiorna i km`, itemOrder);
+      } else {
+        const since = fromEstimate ? (s.dueDate as IsoDate) : anchor;
+        push(date, `${prefix} scaduto da ${daysText(daysBetween(since, date))}`, itemOrder);
+      }
+    }
+  }
+
+  for (const deadline of vehicle.deadlines) {
+    const itemOrder = order++;
+    if (deadline.dueDate === null) continue;
+    const prefix = `${vehicle.name} · ${deadline.title}`;
+    for (const w of dateWarnings(prefix, deadline.dueDate, deadline.isEstimated)) push(w.date, w.text, itemOrder);
+    for (const date of periodic(deadline.dueDate, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
+      push(date, overdueDeadlineText(prefix, deadline.type, daysBetween(deadline.dueDate, date)), itemOrder);
+    }
+  }
+
+  // Km non aggiornati: solo se il veicolo ha piani a km attivi e completi.
+  if (hasKmPlans && km.last) {
+    const itemOrder = order++;
+    const text = `${vehicle.name} · Aggiorna i km: ultimo dato del ${formatDate(km.last.date)}`;
+    for (const date of periodic(km.last.date, KM_REMINDER_EVERY_DAYS, KM_REMINDERS, from)) push(date, text, itemOrder);
+  }
+
+  return events;
+}
+
+/**
+ * Le notifiche da programmare, una per giorno, ordinate per data.
+ * @param now istante attuale secondo l'orologio VERO del telefono
+ */
+export function planNotifications(vehicles: readonly NotificationVehicle[], now: Date): PlannedNotification[] {
+  const today = toIsoDate(now);
+  const from = firstSchedulableDate(now);
+  const until = plusDays(today, HORIZON_DAYS);
+
+  const events = vehicles
+    .flatMap((v, i) => (v.archived ? [] : vehicleEvents(v, i, today, from)))
+    .filter((e) => e.date >= from && e.date <= until)
+    .sort(
+      (a, b) =>
+        (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
+        a.vehicleIndex - b.vehicleIndex ||
+        a.order - b.order ||
+        (a.text < b.text ? -1 : a.text > b.text ? 1 : 0),
+    );
+
+  const byDay = new Map<IsoDate, NotificationEvent[]>();
+  for (const event of events) {
+    const list = byDay.get(event.date);
+    if (!list) byDay.set(event.date, [event]);
+    else if (!list.some((e) => e.text === event.text)) list.push(event);
+  }
+
+  return [...byDay.entries()].slice(0, MAX_NOTIFICATIONS).map(([date, list]) => {
+    const lines = list.map((e) => e.text);
+    const single = lines.length === 1;
+    return {
+      id: `ag-${date}`,
+      date,
+      hour: NOTIFY_HOUR,
+      title: single ? lines[0] : `${APP_NAME} · ${lines.length} avvisi`,
+      body: single ? 'Tocca per vedere le scadenze.' : lines.join('\n'),
+      lines,
+      vehicleId: list[0].vehicleId,
+    };
+  });
+}

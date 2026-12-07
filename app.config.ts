@@ -2,19 +2,21 @@
  * Configurazione dell'app (sostituisce app.json).
  *
  * La variabile d'ambiente APP_VARIANT sceglie quale variante costruire (SPEC.md §3.4):
- *  - "development" → "App Garage (dev)", identificativo it.appgarage.app.dev (prove, dati finti)
- *  - non impostata → "App Garage", identificativo it.appgarage.app (uso reale)
+ *  - "development" → "PitStop (dev)", identificativo it.miogarage.app.dev (prove, dati finti)
+ *  - non impostata → "PitStop", identificativo it.miogarage.app (uso reale)
+ *
+ * Il nome visibile ("PitStop") si può cambiare quando si vuole; l'identificativo no.
  * Le due varianti possono stare insieme sul telefono, ognuna con i suoi dati.
  *
- * L'identificativo definitivo va confermato prima della prima installazione (SPEC.md §12, P1).
- * Con Expo Go (fasi 1–3) l'identificativo non conta.
+ * L'identificativo it.miogarage.app è stato scelto dall'utente (SPEC.md §12, P1) e dopo la prima
+ * installazione dell'app vera NON va più cambiato: Android la tratterebbe come un'altra app.
  */
 import type { ExpoConfig } from 'expo/config';
 
 const IS_DEV = process.env.APP_VARIANT === 'development';
 
 const config: ExpoConfig = {
-  name: IS_DEV ? 'App Garage (dev)' : 'App Garage',
+  name: IS_DEV ? 'PitStop (dev)' : 'PitStop',
   slug: 'app-garage',
   version: '1.0.0',
   orientation: 'portrait',
@@ -22,17 +24,48 @@ const config: ExpoConfig = {
   scheme: IS_DEV ? 'appgarage-dev' : 'appgarage',
   userInterfaceStyle: 'automatic',
   android: {
-    package: IS_DEV ? 'it.appgarage.app.dev' : 'it.appgarage.app',
-    versionCode: 1,
+    package: IS_DEV ? 'it.miogarage.app.dev' : 'it.miogarage.app',
+    // +1 a ogni aggiornamento installato sul telefono (SPEC.md §14.8).
+    versionCode: 2,
     // Backup automatico di Android disattivato: valgono solo i backup espliciti dell'app (SPEC.md §5.1).
     allowBackup: false,
+    // Icona "auto con campanella": disegni in assets/icon-source, immagini create da scripts/render-icons.js.
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#1F5FAF',
       foregroundImage: './assets/images/android-icon-foreground.png',
-      backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // App vera: si tolgono i permessi aggiunti dalle librerie ma non usati (SPEC.md §8).
+    // Restano: internet, stato della rete (Drive, fase 5), fotocamera, notifiche, avvio con il telefono,
+    // vibrazione, wake lock. La variante di prova li tiene tutti (servono agli strumenti di sviluppo).
+    blockedPermissions: IS_DEV
+      ? []
+      : [
+          'android.permission.SYSTEM_ALERT_WINDOW',
+          'android.permission.READ_EXTERNAL_STORAGE',
+          'android.permission.WRITE_EXTERNAL_STORAGE',
+          // Notifiche push di Firebase: l'app usa solo notifiche locali.
+          'com.google.android.c2dm.permission.RECEIVE',
+          'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+          // Contatori sull'icona dei launcher di vari produttori: non usati.
+          'android.permission.READ_APP_BADGE',
+          'com.sec.android.provider.badge.permission.READ',
+          'com.sec.android.provider.badge.permission.WRITE',
+          'com.htc.launcher.permission.READ_SETTINGS',
+          'com.htc.launcher.permission.UPDATE_SHORTCUT',
+          'com.sonyericsson.home.permission.BROADCAST_BADGE',
+          'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+          'com.anddoes.launcher.permission.UPDATE_COUNT',
+          'com.majeur.launcher.permission.UPDATE_BADGE',
+          'com.huawei.android.launcher.permission.CHANGE_BADGE',
+          'com.huawei.android.launcher.permission.READ_SETTINGS',
+          'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+          'com.oppo.launcher.permission.READ_SETTINGS',
+          'com.oppo.launcher.permission.WRITE_SETTINGS',
+          'me.everything.badger.permission.BADGE_COUNT_READ',
+          'me.everything.badger.permission.BADGE_COUNT_WRITE',
+        ],
   },
   plugins: [
     'expo-router',
@@ -41,13 +74,26 @@ const config: ExpoConfig = {
       {
         backgroundColor: '#1F5FAF',
         image: './assets/images/splash-icon.png',
-        imageWidth: 76,
+        imageWidth: 120,
       },
     ],
     'expo-sqlite',
     '@react-native-community/datetimepicker',
     // Fotocamera sì, microfono no: l'app non registra video (SPEC.md §8).
     ['expo-image-picker', { microphonePermission: false }],
+    // Notifiche locali delle scadenze (SPEC.md §7.5): icona monocromatica, canale "Scadenze".
+    [
+      'expo-notifications',
+      {
+        icon: './assets/images/android-icon-monochrome.png',
+        color: '#1F5FAF',
+        defaultChannel: 'scadenze',
+      },
+    ],
+    // Windows: CMake recente per i percorsi più lunghi di 260 caratteri (vedi il file del plugin).
+    './plugins/with-cmake-version',
+    // App vera firmata con la chiave personale; le password restano fuori dal progetto (SPEC.md §14.5).
+    './plugins/with-release-signing',
   ],
   experiments: {
     typedRoutes: true,

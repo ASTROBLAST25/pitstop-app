@@ -1,0 +1,95 @@
+/**
+ * Riprogrammazione completa delle notifiche delle scadenze (SPEC.md §7.5, regola 6).
+ *
+ * Si cancellano le notifiche dell'app e si programmano di nuovo, calcolate da zero:
+ * all'avvio, a ogni ritorno in primo piano, dopo ogni modifica dei dati e quando
+ * l'utente concede il permesso. Con gli stessi dati e la stessa data il risultato è identico.
+ *
+ * Una sola riprogrammazione alla volta: se ne arriva una richiesta mentre un'altra è in corso,
+ * se ne fa ancora UNA alla fine, con i dati più recenti.
+ *
+ * "Adesso" è l'orologio vero del telefono (now()), mai la data simulata degli strumenti sviluppatore.
+ */
+import * as Notifications from 'expo-notifications';
+
+import type { Db } from '@/db/database';
+import { loadNotificationVehicles } from '@/db/notification-data';
+import { fromIsoDate, now } from '@/domain/clock';
+import { planNotifications, type PlannedNotification } from '@/domain/notifications';
+
+import { CHANNEL_ID, ensureChannel, getPermission, TEST_NOTIFICATION_ID } from './system';
+
+/** Dati allegati a ogni notifica delle scadenze: servono quando la si tocca. */
+export interface DueNotificationData {
+  kind: 'scadenze';
+  vehicleId: string;
+}
+
+export interface RescheduleResult {
+  /** false se le notifiche non sono consentite: in quel caso non si programma nulla. */
+  permitted: boolean;
+  scheduled: number;
+}
+
+function triggerDate(n: PlannedNotification): Date {
+  const day = fromIsoDate(n.date);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), n.hour, 0, 0, 0);
+}
+
+/** Cancella le notifiche delle scadenze già programmate (la notifica di prova resta). */
+async function cancelDueNotifications(): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((s) => s.identifier !== TEST_NOTIFICATION_ID)
+      .map((s) => Notifications.cancelScheduledNotificationAsync(s.identifier)),
+  );
+}
+
+async function rescheduleNow(db: Db): Promise<RescheduleResult> {
+  await ensureChannel();
+  await cancelDueNotifications();
+  if ((await getPermission()) !== 'concesso') return { permitted: false, scheduled: 0 };
+
+  const instant = now();
+  const planned = planNotifications(await loadNotificationVehicles(db), instant);
+  let scheduled = 0;
+  for (const n of planned) {
+    const date = triggerDate(n);
+    if (date.getTime() <= instant.getTime()) continue; // sicurezza: mai nel passato
+    const data: DueNotificationData = { kind: 'scadenze', vehicleId: n.vehicleId };
+    await Notifications.scheduleNotificationAsync({
+      identifier: n.id,
+      content: { title: n.title, body: n.body, data: { ...data } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL_ID },
+    });
+    scheduled += 1;
+  }
+  return { permitted: true, scheduled };
+}
+
+let running: Promise<RescheduleResult> | null = null;
+let again = false;
+
+/**
+ * Chiede una riprogrammazione completa. Le richieste che arrivano mentre una è in corso
+ * vengono unite in un'unica riprogrammazione successiva.
+ */
+export function requestReschedule(db: Db): Promise<RescheduleResult> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  const run = async (): Promise<RescheduleResult> => {
+    let result: RescheduleResult;
+    do {
+      again = false;
+      result = await rescheduleNow(db);
+    } while (again);
+    return result;
+  };
+  running = run().finally(() => {
+    running = null;
+  });
+  return running;
+}

@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Button, Icon, type IconName } from '@/components/ui';
+import { APP_NAME } from '@/domain/app-name';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -24,7 +25,7 @@ export default function WelcomeScreen() {
       <View style={styles.hero}>
         <Icon name="directions_car" size={72} color={palette.primary} />
         <AppText variant="big" style={styles.center}>
-          Benvenuto in App Garage
+          {`Benvenuto in ${APP_NAME}`}
         </AppText>
       </View>
       <View style={styles.points}>

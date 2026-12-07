@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/ui';
 import { DatabaseProvider } from '@/db/provider';
+import { useNotificationSync, useNotificationTap } from '@/notifications/hooks';
 import { AppStateProvider, useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -59,6 +60,9 @@ const styles = StyleSheet.create({
 function RootNavigator() {
   const { ready, loadError, onboardingDone } = useAppState();
   const palette = usePalette();
+  // Notifiche delle scadenze: riprogrammazione e apertura della scheda Scadenze al tocco.
+  useNotificationSync();
+  useNotificationTap();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -87,6 +91,8 @@ function RootNavigator() {
         <Stack.Screen name="impostazioni/index" options={{ title: 'Impostazioni' }} />
         <Stack.Screen name="impostazioni/informazioni" options={{ title: 'Informazioni' }} />
         <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
+        <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
+        <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
         <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
         <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo' }} />
         <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />

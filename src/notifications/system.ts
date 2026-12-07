@@ -1,0 +1,117 @@
+/**
+ * Collegamento con il sistema di notifiche di Android (expo-notifications), SPEC.md §7.5.
+ * Qui c'è solo il "lavoro con il telefono": canale, permesso, programmazione.
+ * Quali avvisi mandare e in quali giorni lo decide domain/notifications.ts.
+ *
+ * Niente allarmi esatti: Android può consegnare con qualche minuto di ritardo ("verso le 9:00").
+ */
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import { Platform } from 'react-native';
+
+import { APP_NAME } from '@/domain/app-name';
+
+/** Canale Android "Scadenze", a importanza alta. */
+export const CHANNEL_ID = 'scadenze';
+/** Identificativo della notifica di prova (le notifiche delle scadenze sono "ag-AAAA-MM-GG"). */
+export const TEST_NOTIFICATION_ID = 'ag-prova';
+
+// Anche con l'app aperta la notifica compare in alto e nell'elenco.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+/** Crea (o aggiorna) il canale. Va fatto prima di chiedere il permesso e prima di programmare. */
+export async function ensureChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name: 'Scadenze',
+    description: 'Scadenze, manutenzioni e promemoria dei km',
+    importance: AndroidImportance.HIGH,
+  });
+}
+
+/** concesso; da_chiedere = si può mostrare la richiesta; negato = solo dalle impostazioni di Android. */
+export type PermissionState = 'concesso' | 'da_chiedere' | 'negato';
+
+function toState(p: Notifications.NotificationPermissionsStatus): PermissionState {
+  if (p.granted) return 'concesso';
+  return p.canAskAgain ? 'da_chiedere' : 'negato';
+}
+
+export async function getPermission(): Promise<PermissionState> {
+  return toState(await Notifications.getPermissionsAsync());
+}
+
+export async function requestPermission(): Promise<PermissionState> {
+  await ensureChannel();
+  return toState(await Notifications.requestPermissionsAsync());
+}
+
+function hhmm(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Notifica di prova tra `minutes` minuti, con lo stesso meccanismo delle notifiche vere
+ * (data e ora precise, canale "Scadenze"). Serve a verificare che arrivi anche ad app chiusa
+ * e dopo il riavvio del telefono. Restituisce l'orario previsto.
+ */
+export async function scheduleTestNotification(minutes: number, dueForVehicle?: { id: string; name: string }): Promise<Date> {
+  await ensureChannel();
+  const at = new Date(Date.now() + minutes * 60_000);
+  await Notifications.scheduleNotificationAsync({
+    identifier: TEST_NOTIFICATION_ID,
+    content: dueForVehicle
+      ? {
+          // Come una notifica vera delle scadenze: toccandola si apre la scheda Scadenze del veicolo.
+          title: `${dueForVehicle.name} · Scadenza di prova`,
+          body: `Era programmata per le ${hhmm(at)}. Toccala: deve aprirsi la scheda Scadenze di ${dueForVehicle.name}.`,
+          data: { kind: 'scadenze', vehicleId: dueForVehicle.id },
+        }
+      : {
+          title: `${APP_NAME} · notifica di prova`,
+          body: `Era programmata per le ${hhmm(at)}. Se la vedi, le notifiche funzionano.`,
+          data: { kind: 'prova' },
+        },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL_ID },
+  });
+  return at;
+}
+
+/** "Invia notifica di prova" (schermata Notifiche): arriva subito, sul canale "Scadenze". */
+export async function sendTestNotificationNow(): Promise<void> {
+  await ensureChannel();
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: `${APP_NAME} · notifica di prova`,
+      body: 'Le notifiche funzionano: gli avvisi delle scadenze arriveranno verso le 9:00.',
+      data: { kind: 'prova' },
+    },
+    trigger: { channelId: CHANNEL_ID },
+  });
+}
+
+export interface ScheduledInfo {
+  id: string;
+  /** "AAAA-MM-GG" per le notifiche delle scadenze, null per la notifica di prova. */
+  date: string | null;
+  title: string;
+  body: string;
+}
+
+/** Le notifiche programmate adesso nel telefono, in ordine di data (la prova per prima). */
+export async function listScheduled(): Promise<ScheduledInfo[]> {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  return all
+    .map((r) => {
+      const match = /^ag-(\d{4}-\d{2}-\d{2})$/.exec(r.identifier);
+      return { id: r.identifier, date: match ? match[1] : null, title: r.content.title ?? '', body: r.content.body ?? '' };
+    })
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- PitStop: versione a un colore (icone a tema di Android e icona delle notifiche). Conta solo la trasparenza. -->
+  <defs>
+    <mask id="m">
+      <rect width="108" height="108" fill="black"/>
+      <path d="M37 54 L43 41 Q44 39 46 39 H62 Q64 39 65 41 L71 54 Z" fill="white"/>
+      <rect x="31" y="52" width="46" height="17" rx="5" fill="white"/>
+      <rect x="35" y="67" width="9" height="8" rx="2" fill="white"/>
+      <rect x="64" y="67" width="9" height="8" rx="2" fill="white"/>
+      <path d="M42 53 L46.5 43.5 H61.5 L66 53 Z" fill="black"/>
+      <circle cx="39" cy="60" r="3.2" fill="black"/>
+      <circle cx="69" cy="60" r="3.2" fill="black"/>
+      <rect x="47" y="59" width="14" height="3" rx="1.5" fill="black"/>
+      <circle cx="71" cy="39" r="11.75" fill="black"/>
+      <circle cx="71" cy="39" r="10" fill="white"/>
+      <path d="M71 33.5 c-2.8 0 -4.6 2.1 -4.6 4.8 v3.2 l-1.6 1.8 h12.4 l-1.6 -1.8 v-3.2 c0 -2.7 -1.8 -4.8 -4.6 -4.8 z" fill="black"/>
+      <circle cx="71" cy="45" r="1.4" fill="black"/>
+    </mask>
+  </defs>
+  <rect width="108" height="108" fill="#FFFFFF" mask="url(#m)"/>
+</svg>

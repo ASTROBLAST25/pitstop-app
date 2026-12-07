@@ -1,0 +1,70 @@
+/**
+ * Collegamenti tra le notifiche e il resto dell'app (SPEC.md §7.5), usati nella struttura principale.
+ *
+ * - useNotificationSync: riprogramma tutto all'avvio, dopo ogni modifica dei dati (dataVersion)
+ *   e a ogni ritorno in primo piano (così cambia anche il giorno di "oggi").
+ * - useNotificationTap: toccando una notifica delle scadenze si apre la scheda Scadenze
+ *   del veicolo del primo avviso.
+ */
+import * as Notifications from 'expo-notifications';
+import { router, useRootNavigationState } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
+
+import { useDb } from '@/db/provider';
+import { useAppState } from '@/state/app-state';
+
+import { requestReschedule, type DueNotificationData } from './scheduler';
+
+function reschedule(db: Parameters<typeof requestReschedule>[0]) {
+  requestReschedule(db).catch((error) => console.warn('Notifiche non riprogrammate:', error));
+}
+
+export function useNotificationSync(): void {
+  const db = useDb();
+  const { ready, dataVersion } = useAppState();
+
+  // All'avvio e dopo ogni modifica dei dati.
+  useEffect(() => {
+    if (ready) reschedule(db);
+  }, [db, ready, dataVersion]);
+
+  // A ogni ritorno in primo piano.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') reschedule(db);
+    });
+    return () => subscription.remove();
+  }, [db]);
+}
+
+function isDueData(data: unknown): data is DueNotificationData {
+  return typeof data === 'object' && data !== null && (data as { kind?: unknown }).kind === 'scadenze';
+}
+
+export function useNotificationTap(): void {
+  const response = Notifications.useLastNotificationResponse();
+  const { ready, onboardingDone, selectVehicle } = useAppState();
+  const navigationReady = Boolean(useRootNavigationState()?.key);
+  const handled = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!response || !ready || !onboardingDone || !navigationReady) return;
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const key = `${response.notification.request.identifier}@${response.notification.date}`;
+    if (handled.current === key) return;
+    handled.current = key;
+    Notifications.clearLastNotificationResponse();
+
+    const data = response.notification.request.content.data;
+    if (!isDueData(data)) return; // la notifica di prova apre solo l'app
+    (async () => {
+      try {
+        await selectVehicle(data.vehicleId);
+      } catch {
+        // veicolo non più presente: resta quello selezionato
+      }
+      router.navigate('/scadenze');
+    })();
+  }, [response, ready, onboardingDone, navigationReady, selectVehicle]);
+}

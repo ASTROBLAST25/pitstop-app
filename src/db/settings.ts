@@ -11,6 +11,8 @@ export const SETTING_KEYS = {
   selectedVehicleId: 'selected_vehicle_id',
   /** true quando il primo avvio guidato è completato. */
   onboardingDone: 'onboarding_done',
+  /** true quando la schermata che spiega le notifiche è già stata mostrata (SPEC.md §6.3). */
+  notificationIntroShown: 'notification_intro_shown',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];

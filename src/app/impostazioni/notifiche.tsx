@@ -1,0 +1,147 @@
+/**
+ * Notifiche (SPEC.md §6.2 S14, §7.5): stato del permesso, ora degli avvisi, preavvisi in uso,
+ * consigli sul risparmio batteria e sull'arresto forzato.
+ * Azioni: "Invia notifica di prova", "Apri impostazioni di sistema".
+ */
+import Constants from 'expo-constants';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+
+import { notify } from '@/components/confirm';
+import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
+import { APP_NAME } from '@/domain/app-name';
+import { formatDate } from '@/domain/format';
+import { listScheduled, sendTestNotificationNow, TEST_NOTIFICATION_ID } from '@/notifications/system';
+import { useNotificationPermission } from '@/notifications/use-permission';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+const RULES = [
+  'Scadenze a data (revisione, assicurazione, bollo, piani a tempo): 30 giorni prima, 7 giorni prima e il giorno stesso.',
+  'Piani a km: quando mancano circa 2.000 km e quando probabilmente li hai raggiunti, secondo la tua media.',
+  'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
+  'Km non aggiornati da 30 giorni: un promemoria, poi ogni 30 giorni.',
+  'Al massimo una notifica al giorno: se gli avvisi sono più di uno, arrivano tutti insieme.',
+];
+
+export default function NotificationsScreen() {
+  // Nome come compare nell'elenco delle app di Android ("PitStop" o "PitStop (dev)").
+  const label = Constants.expoConfig?.name ?? APP_NAME;
+  const palette = usePalette();
+  const { dataVersion } = useAppState();
+  const { permission, activate } = useNotificationPermission();
+  const [upcoming, setUpcoming] = useState<{ count: number; next: string | null } | null>(null);
+
+  const loadUpcoming = useCallback(async () => {
+    try {
+      const list = (await listScheduled()).filter((n) => n.id !== TEST_NOTIFICATION_ID && n.date !== null);
+      setUpcoming({ count: list.length, next: list[0]?.date ?? null });
+    } catch {
+      setUpcoming(null);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUpcoming();
+      // dataVersion: dopo ogni modifica le notifiche vengono riprogrammate
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loadUpcoming, dataVersion]),
+  );
+
+  const enable = async () => {
+    await activate();
+    await loadUpcoming();
+  };
+
+  const sendTest = async () => {
+    try {
+      const p = permission === 'concesso' ? permission : await activate();
+      if (p !== 'concesso') return;
+      await sendTestNotificationNow();
+    } catch (e) {
+      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const status =
+    permission === 'concesso'
+      ? { icon: 'notifications_active' as const, color: palette.success, title: 'Notifiche attive' }
+      : permission === 'negato'
+        ? { icon: 'notifications_off' as const, color: palette.danger, title: 'Notifiche disattivate' }
+        : { icon: 'notifications' as const, color: palette.warning, title: 'Notifiche non ancora attivate' };
+
+  return (
+    <Screen>
+      <Card style={{ gap: SPACING.sm }}>
+        <View style={styles.row}>
+          <Icon name={status.icon} color={status.color} />
+          <AppText variant="subtitle" style={styles.flex}>
+            {permission === null ? 'Controllo in corso…' : status.title}
+          </AppText>
+        </View>
+        {permission === 'concesso' ? (
+          <>
+            <AppText>Gli avvisi arrivano verso le 9:00. Android può consegnarli con qualche minuto di ritardo.</AppText>
+            {upcoming ? (
+              <AppText variant="caption">
+                {upcoming.count === 0
+                  ? 'Per ora non ci sono avvisi da programmare.'
+                  : `Avvisi programmati: ${upcoming.count}${upcoming.next ? `. Il prossimo: ${formatDate(upcoming.next)} verso le 9:00.` : '.'}`}
+              </AppText>
+            ) : null}
+          </>
+        ) : permission === 'negato' ? (
+          <AppText>
+            Vedi le scadenze solo aprendo l&apos;app. Le notifiche si possono riattivare solo dalle impostazioni di Android: App →
+            {label} → Notifiche.
+          </AppText>
+        ) : permission === 'da_chiedere' ? (
+          <AppText>Consenti le notifiche per ricevere gli avvisi delle scadenze anche ad app chiusa.</AppText>
+        ) : null}
+        {permission === 'da_chiedere' ? <Button label="Consenti le notifiche" icon="notifications" onPress={enable} /> : null}
+        {permission === 'negato' ? (
+          <Button label="Apri impostazioni di sistema" icon="settings" onPress={() => Linking.openSettings()} />
+        ) : null}
+      </Card>
+
+      <Button label="Invia notifica di prova" icon="send" variant="secondary" onPress={sendTest} />
+
+      <Card style={{ gap: SPACING.sm }}>
+        <AppText variant="subtitle">Quando arrivano gli avvisi</AppText>
+        {RULES.map((rule) => (
+          <View key={rule} style={styles.bullet}>
+            <AppText color={palette.textSecondary}>•</AppText>
+            <AppText style={styles.flex}>{rule}</AppText>
+          </View>
+        ))}
+        <AppText variant="caption">Piani e scadenze &quot;da completare&quot; non mandano avvisi: compaiono solo nell&apos;app.</AppText>
+      </Card>
+
+      <Card style={{ gap: SPACING.sm }}>
+        <AppText variant="subtitle">Se le notifiche non arrivano</AppText>
+        <AppText>
+          Risparmio batteria: in Impostazioni → Batteria → Limiti di utilizzo in background, {label} non deve essere tra le
+          app &quot;in sospensione&quot; o &quot;in sospensione profonda&quot;. Puoi aggiungerla alle app &quot;mai in
+          sospensione&quot;.
+        </AppText>
+        <AppText>
+          Arresto forzato: se fermi l&apos;app da Impostazioni → App → {label} → Arresta, Android cancella gli avvisi
+          programmati. Tornano appena riapri {label}.
+        </AppText>
+        <AppText variant="caption">Dopo il riavvio del telefono gli avvisi restano: non serve aprire l&apos;app.</AppText>
+        {permission !== 'negato' ? (
+          <Button label="Apri impostazioni di sistema" icon="settings" variant="ghost" onPress={() => Linking.openSettings()} />
+        ) : null}
+      </Card>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  bullet: { flexDirection: 'row', gap: SPACING.sm },
+  flex: { flex: 1 },
+});

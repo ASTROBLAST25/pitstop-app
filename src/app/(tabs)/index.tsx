@@ -2,7 +2,9 @@
  * Home (SPEC.md §6.2, S1): scheda del veicolo (km attuali, data dell'ultima lettura, media km/giorno),
  * avvisi (dati da completare, km vecchi, media non disponibile), le 5 scadenze più urgenti
  * e gli altri veicoli con il numero di scadenze urgenti.
- * Gli avvisi su notifiche e backup arriveranno con le fasi 4 e 5.
+ * Se le notifiche non sono consentite c'è un avviso fisso con "Attiva" (SPEC.md §6.3).
+ * Alla prima apertura dopo il primo avvio si mostra, una volta sola, la spiegazione delle notifiche.
+ * L'avviso sul backup arriverà con la fase 5.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -12,11 +14,14 @@ import { DueRow } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
 import { countUrgent } from '@/db/dues';
 import { useDb } from '@/db/provider';
+import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { describeRate } from '@/domain/schedule';
 import { findTemplate } from '@/domain/templates';
 import { FUEL_LABELS, vehicleDescription } from '@/domain/vehicle';
+import { getPermission } from '@/notifications/system';
+import { useNotificationPermission } from '@/notifications/use-permission';
 import { useAppState } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
 import { RADIUS, SPACING } from '@/theme/colors';
@@ -29,6 +34,21 @@ export default function HomeScreen() {
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues } = useVehicleDues(vehicleId);
   const [urgentByVehicle, setUrgentByVehicle] = useState<Record<string, number>>({});
+  const { permission, activate } = useNotificationPermission();
+
+  // Fine del primo avvio: spiegazione delle notifiche e richiesta del permesso, una volta sola.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const [shown, current] = await Promise.all([getSetting<boolean>(db, SETTING_KEYS.notificationIntroShown), getPermission()]);
+        if (active && shown !== true && current === 'da_chiedere') router.push('/notifiche-intro');
+      })().catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, [db]),
+  );
 
   const otherIds = activeVehicles.filter((v) => v.id !== vehicleId).map((v) => v.id).join(',');
   useFocusEffect(
@@ -105,6 +125,15 @@ export default function HomeScreen() {
         />
       </Card>
 
+      {permission !== null && permission !== 'concesso' ? (
+        <Warning
+          icon="notifications_off"
+          color={palette.warning}
+          text="Notifiche disattivate: vedi le scadenze solo aprendo l'app."
+          action="Attiva"
+          onPress={activate}
+        />
+      ) : null}
       {noPlansYet ? (
         <Warning
           icon="playlist_add"

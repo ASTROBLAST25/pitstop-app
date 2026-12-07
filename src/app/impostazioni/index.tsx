@@ -1,5 +1,5 @@
 /**
- * Impostazioni (SPEC.md §6.2, S10) — versione della fase 1.
+ * Impostazioni (SPEC.md §6.2, S12).
  * Le voci delle fasi successive sono visibili ma disattivate, con la fase in cui arrivano.
  */
 import { router } from 'expo-router';
@@ -25,7 +25,12 @@ export default function SettingsScreen() {
 
       <View>
         <SectionTitle>Preferenze</SectionTitle>
-        <ListRow icon="notifications" title="Notifiche" subtitle="Disponibile dalla fase 4" disabled />
+        <ListRow
+          icon="notifications"
+          title="Notifiche"
+          subtitle="Avvisi delle scadenze verso le 9:00"
+          onPress={() => router.push('/impostazioni/notifiche')}
+        />
         <ListRow icon="lock" title="Blocco con impronta o PIN" subtitle="Disponibile dalla fase 8" disabled />
         <ListRow icon="dark_mode" title="Tema" subtitle="Automatico: segue il tema chiaro o scuro del telefono" />
       </View>

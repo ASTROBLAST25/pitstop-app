@@ -10,6 +10,7 @@ import { AppText, Card, Screen } from '@/components/ui';
 import { getSchemaVersion } from '@/db/database';
 import { useDb } from '@/db/provider';
 import { getDataStats } from '@/db/services';
+import { APP_NAME } from '@/domain/app-name';
 import { groupThousands } from '@/domain/format';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -58,7 +59,7 @@ export default function AboutScreen() {
   return (
     <Screen>
       <Card>
-        <AppText variant="title">{Constants.expoConfig?.name ?? 'App Garage'}</AppText>
+        <AppText variant="title">{Constants.expoConfig?.name ?? APP_NAME}</AppText>
         <AppText color={palette.textSecondary}>{`Versione ${version}`}</AppText>
         <AppText variant="caption">{`Versione del database: ${info?.schema ?? '…'}`}</AppText>
         {__DEV__ ? <AppText variant="caption">Versione di prova (sviluppo)</AppText> : null}

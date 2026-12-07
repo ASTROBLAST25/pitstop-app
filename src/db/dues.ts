@@ -19,6 +19,7 @@ import {
   type AdminSchedule,
   type DueStatus,
   type KmRate,
+  type PlanBase,
   type PlanSchedule,
 } from '@/domain/schedule';
 
@@ -76,6 +77,12 @@ export interface VehicleDues {
 
 export const URGENT: readonly DueStatus[] = ['scaduto', 'probabile', 'in_arrivo'];
 
+/** Base del piano: la più recente tra l'ultima esecuzione inserita a mano e l'ultimo intervento collegato. */
+export function planBase(plan: PlanWithLastService): PlanBase | null {
+  const service = plan.lastService ? { date: plan.lastService.date, km: plan.lastService.km, source: 'intervento' as const } : null;
+  return chooseBase(manualBase(plan), service);
+}
+
 export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate): Promise<VehicleDues> {
   const [readings, allPlans, open] = await Promise.all([
     listReadings(db, vehicleId),
@@ -87,8 +94,7 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
   const plans: PlanDue[] = allPlans
     .filter((p) => p.active)
     .map((plan) => {
-      const service = plan.lastService ? { date: plan.lastService.date, km: plan.lastService.km, source: 'intervento' as const } : null;
-      const schedule = computePlanSchedule(plan, chooseBase(manualBase(plan), service), km, today);
+      const schedule = computePlanSchedule(plan, planBase(plan), km, today);
       return {
         kind: 'piano' as const,
         id: plan.id,
