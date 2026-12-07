@@ -1,0 +1,58 @@
+/** Modifica di un intervento (SPEC.md §6.2, S3). */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+
+import { ServiceForm } from '@/components/service-form';
+import { AppText, Screen } from '@/components/ui';
+import { useDb } from '@/db/provider';
+import { getServiceRecord, listAttachments, type Attachment } from '@/db/services';
+import type { ServiceRecord } from '@/domain/service';
+import { useAppState } from '@/state/app-state';
+
+export default function EditServiceScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useDb();
+  const { refresh } = useAppState();
+  const [loaded, setLoaded] = useState<{ record: ServiceRecord; attachments: Attachment[] } | null>(null);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const record = await getServiceRecord(db, id);
+      if (!active) return;
+      if (!record) {
+        setMissing(true);
+        return;
+      }
+      const attachments = await listAttachments(db, id);
+      if (active) setLoaded({ record, attachments });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [db, id]);
+
+  if (missing) {
+    return (
+      <Screen>
+        <AppText>Questo intervento non esiste più.</AppText>
+      </Screen>
+    );
+  }
+  if (!loaded) return <Screen>{null}</Screen>;
+
+  return (
+    <Screen>
+      <ServiceForm
+        mode="edit"
+        record={loaded.record}
+        attachments={loaded.attachments}
+        onSaved={async () => {
+          await refresh();
+          router.back();
+        }}
+      />
+    </Screen>
+  );
+}

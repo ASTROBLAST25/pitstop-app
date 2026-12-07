@@ -1,0 +1,266 @@
+/**
+ * Interventi e foto nel database (SPEC.md §5.3, tabelle service_records e attachments; §7.1).
+ *
+ * - Ogni intervento ha una lettura dei km collegata (source 'intervento', source_id = id
+ *   dell'intervento): si crea, si aggiorna e si cancella insieme all'intervento.
+ * - Qui si salvano solo i NOMI dei file delle foto. Copiare e cancellare i file è compito di
+ *   src/storage/photos.ts: le funzioni che tolgono foto restituiscono i nomi dei file da
+ *   cancellare DOPO che la transazione è andata a buon fine.
+ */
+import type { IsoDate } from '@/domain/clock';
+import { checkReading, type ReadingCheck } from '@/domain/odometer';
+import { MAX_PHOTOS, type ServiceCategory, type ServiceInput, type ServiceRecord } from '@/domain/service';
+import { nowTimestamp } from '@/domain/clock';
+
+import type { Db } from './database';
+import { newId } from './ids';
+import { listReadings } from './odometer';
+
+interface ServiceRow {
+  id: string;
+  vehicle_id: string;
+  date: string;
+  km: number;
+  category: ServiceCategory;
+  title: string;
+  workshop: string | null;
+  cost_cents: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function toServiceRecord(row: ServiceRow): ServiceRecord {
+  return {
+    id: row.id,
+    vehicleId: row.vehicle_id,
+    date: row.date,
+    km: row.km,
+    category: row.category,
+    title: row.title,
+    workshop: row.workshop,
+    costCents: row.cost_cents,
+    notes: row.notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export interface ServiceListItem extends ServiceRecord {
+  photoCount: number;
+}
+
+export interface Attachment {
+  id: string;
+  serviceRecordId: string;
+  fileName: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  position: number;
+}
+
+/** Foto già copiata in allegati/, da registrare nel database. */
+export interface NewAttachment {
+  fileName: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
+/** Interventi del veicolo, dal più recente, con il numero di foto. */
+export async function listServiceRecords(db: Db, vehicleId: string): Promise<ServiceListItem[]> {
+  const rows = await db.getAllAsync<ServiceRow & { photo_count: number }>(
+    `SELECT s.*, (SELECT COUNT(*) FROM attachments a WHERE a.service_record_id = s.id) AS photo_count
+     FROM service_records s
+     WHERE s.vehicle_id = ?
+     ORDER BY s.date DESC, s.km DESC, s.created_at DESC`,
+    [vehicleId],
+  );
+  return rows.map((row) => ({ ...toServiceRecord(row), photoCount: row.photo_count }));
+}
+
+export async function getServiceRecord(db: Db, id: string): Promise<ServiceRecord | null> {
+  const row = await db.getFirstAsync<ServiceRow>('SELECT * FROM service_records WHERE id = ?', [id]);
+  return row ? toServiceRecord(row) : null;
+}
+
+export async function listAttachments(db: Db, serviceRecordId: string): Promise<Attachment[]> {
+  const rows = await db.getAllAsync<{
+    id: string;
+    service_record_id: string;
+    file_name: string;
+    width: number;
+    height: number;
+    size_bytes: number;
+    position: number;
+  }>('SELECT * FROM attachments WHERE service_record_id = ? ORDER BY position, created_at', [serviceRecordId]);
+  return rows.map((r) => ({
+    id: r.id,
+    serviceRecordId: r.service_record_id,
+    fileName: r.file_name,
+    width: r.width,
+    height: r.height,
+    sizeBytes: r.size_bytes,
+    position: r.position,
+  }));
+}
+
+/** Officine già usate (tutti i veicoli), dalla più recente: per i suggerimenti del modulo. */
+export async function listWorkshops(db: Db): Promise<string[]> {
+  const rows = await db.getAllAsync<{ workshop: string }>(
+    `SELECT workshop FROM service_records
+     WHERE workshop IS NOT NULL
+     GROUP BY workshop COLLATE NOCASE
+     ORDER BY MAX(date) DESC
+     LIMIT 50`,
+  );
+  return rows.map((r) => r.workshop);
+}
+
+/**
+ * Controlla i km dell'intervento rispetto alle altre letture del veicolo (§7.1).
+ * In modifica, la lettura già collegata all'intervento viene esclusa dal confronto.
+ */
+export async function checkServiceKm(
+  db: Db,
+  vehicleId: string,
+  candidate: { date: IsoDate; km: number },
+  serviceId: string | null,
+  today: IsoDate,
+): Promise<ReadingCheck> {
+  const readings = await listReadings(db, vehicleId);
+  const linked = serviceId ? readings.find((r) => r.source === 'intervento' && r.sourceId === serviceId) : undefined;
+  return checkReading(readings, { id: linked?.id ?? '', date: candidate.date, km: candidate.km }, today);
+}
+
+export interface SaveServiceParams {
+  /** null = nuovo intervento. */
+  id: string | null;
+  vehicleId: string;
+  input: ServiceInput;
+  addPhotos: readonly NewAttachment[];
+  removeAttachmentIds: readonly string[];
+}
+
+/**
+ * Salva l'intervento, la sua lettura dei km e le foto, tutto in una transazione.
+ * Restituisce l'id e i nomi dei file delle foto tolte, da cancellare dal disco dopo il salvataggio.
+ */
+export async function saveServiceRecord(
+  db: Db,
+  params: SaveServiceParams,
+): Promise<{ id: string; removedFileNames: string[] }> {
+  const { input } = params;
+  const id = params.id ?? newId();
+  const stamp = nowTimestamp();
+  const removedFileNames: string[] = [];
+
+  await db.transaction(async (tx) => {
+    if (params.id === null) {
+      await tx.runAsync(
+        `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, params.vehicleId, input.date, input.km, input.category, input.title, input.workshop, input.costCents, input.notes, stamp, stamp],
+      );
+    } else {
+      const result = await tx.runAsync(
+        `UPDATE service_records SET date = ?, km = ?, category = ?, title = ?, workshop = ?, cost_cents = ?, notes = ?, updated_at = ?
+         WHERE id = ?`,
+        [input.date, input.km, input.category, input.title, input.workshop, input.costCents, input.notes, stamp, id],
+      );
+      if (result.changes === 0) throw new Error('Questo intervento non esiste più.');
+    }
+
+    // Lettura dei km collegata: aggiornata se c'è, altrimenti creata.
+    const updated = await tx.runAsync(
+      `UPDATE odometer_readings SET date = ?, km = ?, updated_at = ?
+       WHERE source = 'intervento' AND source_id = ?`,
+      [input.date, input.km, stamp, id],
+    );
+    if (updated.changes === 0) {
+      await tx.runAsync(
+        `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'intervento', ?, ?, ?)`,
+        [newId(), params.vehicleId, input.date, input.km, id, stamp, stamp],
+      );
+    }
+
+    for (const attachmentId of params.removeAttachmentIds) {
+      const row = await tx.getFirstAsync<{ file_name: string }>(
+        'SELECT file_name FROM attachments WHERE id = ? AND service_record_id = ?',
+        [attachmentId, id],
+      );
+      if (row) {
+        removedFileNames.push(row.file_name);
+        await tx.runAsync('DELETE FROM attachments WHERE id = ?', [attachmentId]);
+      }
+    }
+
+    const position = await tx.getFirstAsync<{ next: number }>(
+      'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM attachments WHERE service_record_id = ?',
+      [id],
+    );
+    let next = position?.next ?? 0;
+    for (const photo of params.addPhotos) {
+      await tx.runAsync(
+        `INSERT INTO attachments (id, service_record_id, file_name, width, height, size_bytes, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId(), id, photo.fileName, photo.width, photo.height, photo.sizeBytes, next++, stamp, stamp],
+      );
+    }
+
+    const count = await tx.getFirstAsync<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM attachments WHERE service_record_id = ?',
+      [id],
+    );
+    if ((count?.n ?? 0) > MAX_PHOTOS) {
+      throw new Error(`Al massimo ${MAX_PHOTOS} foto per intervento.`);
+    }
+  });
+
+  return { id, removedFileNames };
+}
+
+/**
+ * Elimina l'intervento, le sue foto (righe) e la lettura dei km collegata.
+ * Restituisce i nomi dei file delle foto, da cancellare dal disco.
+ */
+export async function deleteServiceRecord(db: Db, id: string): Promise<string[]> {
+  let fileNames: string[] = [];
+  await db.transaction(async (tx) => {
+    const rows = await tx.getAllAsync<{ file_name: string }>(
+      'SELECT file_name FROM attachments WHERE service_record_id = ?',
+      [id],
+    );
+    fileNames = rows.map((r) => r.file_name);
+    await tx.runAsync("DELETE FROM odometer_readings WHERE source = 'intervento' AND source_id = ?", [id]);
+    await tx.runAsync('DELETE FROM service_records WHERE id = ?', [id]);
+  });
+  return fileNames;
+}
+
+/** Conteggi per la schermata Informazioni. */
+export async function getDataStats(
+  db: Db,
+): Promise<{ vehicles: number; services: number; photos: number; photoBytes: number }> {
+  const row = await db.getFirstAsync<{ vehicles: number; services: number; photos: number; photo_bytes: number }>(
+    `SELECT
+       (SELECT COUNT(*) FROM vehicles) AS vehicles,
+       (SELECT COUNT(*) FROM service_records) AS services,
+       (SELECT COUNT(*) FROM attachments) AS photos,
+       (SELECT COALESCE(SUM(size_bytes), 0) FROM attachments) AS photo_bytes`,
+  );
+  return {
+    vehicles: row?.vehicles ?? 0,
+    services: row?.services ?? 0,
+    photos: row?.photos ?? 0,
+    photoBytes: row?.photo_bytes ?? 0,
+  };
+}
+
+/** Tutti i nomi dei file delle foto (per cancellare i file orfani o tutto, negli strumenti sviluppatore). */
+export async function listAllPhotoFileNames(db: Db): Promise<string[]> {
+  const rows = await db.getAllAsync<{ file_name: string }>('SELECT file_name FROM attachments');
+  return rows.map((r) => r.file_name);
+}

@@ -81,6 +81,7 @@ export default function HomeScreen() {
             {km ? <AppText variant="caption">{`Ultimo dato del ${formatDate(km.date)}`}</AppText> : null}
           </View>
         </View>
+        <Button label="Intervento" icon="add" onPress={() => router.push('/intervento/nuovo')} />
         <Button
           label="Modifica veicolo"
           icon="edit"

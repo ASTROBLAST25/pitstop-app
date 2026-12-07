@@ -21,6 +21,7 @@ import {
 import type { IsoDate } from '@/domain/clock';
 import type { Vehicle } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
+import { deletePhotoFiles } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -88,15 +89,19 @@ export default function EditVehicleScreen() {
   const remove = async () => {
     try {
       const summary = await getDeletionSummary(db, vehicle.id);
+      const parts = [
+        `${summary.services} ${summary.services === 1 ? 'intervento' : 'interventi'}`,
+        `${summary.photos} foto`,
+        `${summary.readings} ${summary.readings === 1 ? 'lettura dei km' : 'letture dei km'}`,
+      ];
       const ok = await confirm(
         'Eliminare il veicolo?',
-        `Verranno cancellati "${vehicle.name}" e tutti i suoi dati: ${summary.readings} ${
-          summary.readings === 1 ? 'lettura dei km' : 'letture dei km'
-        }. L'operazione non si può annullare.\n\nSe l'hai venduto, puoi invece archiviarlo e conservare lo storico.`,
+        `Verranno cancellati "${vehicle.name}" e tutti i suoi dati: ${parts.join(', ')}. L'operazione non si può annullare.\n\nSe l'hai venduto, puoi invece archiviarlo e conservare lo storico.`,
         { confirmLabel: 'Elimina', destructive: true },
       );
       if (!ok) return;
-      await deleteVehicle(db, vehicle.id);
+      const files = await deleteVehicle(db, vehicle.id);
+      deletePhotoFiles(files);
       await refresh();
       router.back();
     } catch (error) {

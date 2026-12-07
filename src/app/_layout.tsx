@@ -10,7 +10,8 @@ import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme, View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/ui';
 import { DatabaseProvider } from '@/db/provider';
@@ -37,16 +38,22 @@ export default function RootLayout() {
   };
 
   return (
-    <ThemeProvider value={navigationTheme}>
-      <StatusBar style="auto" />
-      <DatabaseProvider>
-        <AppStateProvider>
-          <RootNavigator />
-        </AppStateProvider>
-      </DatabaseProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style="auto" />
+        <DatabaseProvider>
+          <AppStateProvider>
+            <RootNavigator />
+          </AppStateProvider>
+        </DatabaseProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
 
 function RootNavigator() {
   const { ready, loadError, onboardingDone } = useAppState();
@@ -82,6 +89,13 @@ function RootNavigator() {
         <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
         <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo' }} />
         <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />
+        <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
+        <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
+        <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
+        <Stack.Screen
+          name="foto"
+          options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}
+        />
       </Stack.Protected>
     </Stack>
   );

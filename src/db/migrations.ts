@@ -6,8 +6,8 @@
  * - ogni migrazione gira in una transazione insieme all'aggiornamento di PRAGMA user_version.
  *
  * Versione 1 (fase 1): veicoli, letture del contachilometri, impostazioni.
- * Le tabelle delle fasi successive (interventi, piani, scadenze, rifornimenti…) arriveranno
- * con nuove migrazioni.
+ * Versione 2 (fase 2): interventi e foto delle fatture.
+ * Le tabelle delle fasi successive (piani, scadenze, rifornimenti…) arriveranno con nuove migrazioni.
  */
 export interface Migration {
   version: number;
@@ -53,6 +53,41 @@ export const MIGRATIONS: readonly Migration[] = [
         value TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+    `,
+  },
+  {
+    version: 2,
+    name: 'Interventi e foto',
+    // La categoria non ha un CHECK: l'elenco è controllato dal codice (src/domain/service.ts),
+    // così una categoria nuova in una v1.x non richiede di ricostruire la tabella.
+    sql: `
+      CREATE TABLE service_records (
+        id TEXT PRIMARY KEY NOT NULL,
+        vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        km INTEGER NOT NULL CHECK (km >= 0),
+        category TEXT NOT NULL,
+        title TEXT NOT NULL,
+        workshop TEXT,
+        cost_cents INTEGER CHECK (cost_cents IS NULL OR cost_cents >= 0),
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_service_records_vehicle_date ON service_records (vehicle_id, date);
+
+      CREATE TABLE attachments (
+        id TEXT PRIMARY KEY NOT NULL,
+        service_record_id TEXT NOT NULL REFERENCES service_records(id) ON DELETE CASCADE,
+        file_name TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_attachments_service_record ON attachments (service_record_id);
     `,
   },
 ];

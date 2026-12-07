@@ -25,6 +25,43 @@ export function formatDate(value: IsoDate): string {
   return format(fromIsoDate(value), 'dd/MM/yyyy');
 }
 
+/** 123450 centesimi → "1.234,50 €". */
+export function formatEuro(cents: number): string {
+  const sign = cents < 0 ? '-' : '';
+  const abs = Math.abs(Math.round(cents));
+  const euros = Math.trunc(abs / 100);
+  const rest = String(abs % 100).padStart(2, '0');
+  return `${sign}${groupThousands(euros)},${rest} €`;
+}
+
+/**
+ * Legge un importo in euro scritto dall'utente e lo restituisce in centesimi (SPEC.md §5.2, §11).
+ * Accetta "45", "45,5", "45,50", "45.50", "1.234,50", "1.500" (= 1500 €), "€ 12" e spazi.
+ * Regola per il punto da solo: se è seguito da esattamente 3 cifre separa le migliaia, altrimenti
+ * è la virgola dei decimali ("1.5" = 1,50 €).
+ * Restituisce null se il testo non è un importo valido (al massimo 2 decimali).
+ */
+export function parseEuroInput(text: string): number | null {
+  let cleaned = text.replace(/[\s€]/g, '');
+  if (!cleaned) return null;
+
+  const hasComma = cleaned.includes(',');
+  const dots = (cleaned.match(/\./g) ?? []).length;
+  if (hasComma) {
+    // La virgola è il separatore dei decimali; i punti, se ci sono, separano le migliaia.
+    if (dots > 0 && !/^\d{1,3}(\.\d{3})+,/.test(cleaned)) return null;
+    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+  } else if (dots > 1 || /^\d+\.\d{3}$/.test(cleaned)) {
+    if (!/^\d{1,3}(\.\d{3})+$/.test(cleaned)) return null;
+    cleaned = cleaned.replace(/\./g, '');
+  }
+
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);
+  if (!match) return null;
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 /**
  * Legge un numero intero scritto dall'utente (km, anno).
  * Accetta spazi e punti delle migliaia ("193.000"); rifiuta virgole, lettere e decimali.

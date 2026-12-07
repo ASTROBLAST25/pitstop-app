@@ -1,30 +1,72 @@
-/** Informazioni: versione dell'app e del database, dove stanno i dati. */
+/**
+ * Informazioni (SPEC.md §6.2, S17): versione dell'app e del database, quanti dati ci sono,
+ * spazio occupato dalle foto, dove stanno i dati.
+ */
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 
 import { AppText, Card, Screen } from '@/components/ui';
 import { getSchemaVersion } from '@/db/database';
 import { useDb } from '@/db/provider';
+import { getDataStats } from '@/db/services';
+import { groupThousands } from '@/domain/format';
+import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+
+interface Info {
+  schema: number;
+  vehicles: number;
+  services: number;
+  photos: number;
+  photoBytes: number;
+}
+
+function formatMegabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
 
 export default function AboutScreen() {
   const db = useDb();
   const palette = usePalette();
-  const [schema, setSchema] = useState<number | null>(null);
+  const [info, setInfo] = useState<Info | null>(null);
 
   useEffect(() => {
-    getSchemaVersion(db).then(setSchema);
+    let active = true;
+    Promise.all([getSchemaVersion(db), getDataStats(db)]).then(([schema, stats]) => {
+      if (active) setInfo({ schema, ...stats });
+    });
+    return () => {
+      active = false;
+    };
   }, [db]);
 
   const version = Constants.expoConfig?.version ?? '—';
+  const rows: [string, string][] = info
+    ? [
+        ['Veicoli', groupThousands(info.vehicles)],
+        ['Interventi', groupThousands(info.services)],
+        ['Foto', groupThousands(info.photos)],
+        ['Spazio delle foto', formatMegabytes(info.photoBytes)],
+      ]
+    : [];
 
   return (
     <Screen>
       <Card>
         <AppText variant="title">{Constants.expoConfig?.name ?? 'App Garage'}</AppText>
         <AppText color={palette.textSecondary}>{`Versione ${version}`}</AppText>
-        <AppText variant="caption">{`Versione del database: ${schema ?? '…'}`}</AppText>
+        <AppText variant="caption">{`Versione del database: ${info?.schema ?? '…'}`}</AppText>
         {__DEV__ ? <AppText variant="caption">Versione di prova (sviluppo)</AppText> : null}
+      </Card>
+      <Card>
+        <AppText variant="subtitle">Dati salvati</AppText>
+        {rows.map(([label, value]) => (
+          <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md }}>
+            <AppText color={palette.textSecondary}>{label}</AppText>
+            <AppText>{value}</AppText>
+          </View>
+        ))}
       </Card>
       <Card>
         <AppText variant="subtitle">I tuoi dati</AppText>

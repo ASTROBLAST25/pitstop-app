@@ -43,35 +43,57 @@ async function freshDb(): Promise<Db> {
   return db;
 }
 
+const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
+
 describe('migrazioni', () => {
   it('portano un database vuoto all\'ultima versione', async () => {
     const db = createTestDb();
     const result = await runMigrations(db);
-    expect(result).toEqual({ from: 0, to: MIGRATIONS[MIGRATIONS.length - 1].version });
+    expect(result).toEqual({ from: 0, to: LATEST });
     expect(await getSchemaVersion(db)).toBe(result.to);
   });
 
   it('non rifanno nulla se il database è aggiornato e non chiamano la copia di sicurezza', async () => {
     const db = await freshDb();
     const backup = jest.fn();
-    expect(await runMigrations(db, MIGRATIONS, backup)).toEqual({ from: 1, to: 1 });
+    expect(await runMigrations(db, MIGRATIONS, backup)).toEqual({ from: LATEST, to: LATEST });
     expect(backup).not.toHaveBeenCalled();
   });
 
   it('chiamano la copia di sicurezza prima di migrare un database con dati', async () => {
     const db = await freshDb();
     const backup = jest.fn(async () => undefined);
-    const next = [...MIGRATIONS, { version: 2, name: 'prova', sql: 'CREATE TABLE prova (id TEXT);' }];
-    expect(await runMigrations(db, next, backup)).toEqual({ from: 1, to: 2 });
-    expect(backup).toHaveBeenCalledWith(1);
+    const next = [...MIGRATIONS, { version: LATEST + 1, name: 'prova', sql: 'CREATE TABLE prova (id TEXT);' }];
+    expect(await runMigrations(db, next, backup)).toEqual({ from: LATEST, to: LATEST + 1 });
+    expect(backup).toHaveBeenCalledWith(LATEST);
   });
 
   it('una migrazione fallita non lascia modifiche a metà', async () => {
     const db = await freshDb();
-    const broken = [...MIGRATIONS, { version: 2, name: 'rotta', sql: 'CREATE TABLE ok (id TEXT); SELECT * FROM non_esiste;' }];
+    const broken = [
+      ...MIGRATIONS,
+      { version: LATEST + 1, name: 'rotta', sql: 'CREATE TABLE ok (id TEXT); SELECT * FROM non_esiste;' },
+    ];
     await expect(runMigrations(db, broken)).rejects.toThrow();
-    expect(await getSchemaVersion(db)).toBe(1);
+    expect(await getSchemaVersion(db)).toBe(LATEST);
     expect(await db.getFirstAsync("SELECT name FROM sqlite_master WHERE name = 'ok'")).toBeNull();
+  });
+
+  it('dalla versione 1 alla 2 conservano veicoli e letture e aggiungono interventi e foto', async () => {
+    const db = createTestDb();
+    await db.execAsync('PRAGMA foreign_keys = ON');
+    await runMigrations(db, MIGRATIONS.slice(0, 1));
+    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: null });
+
+    const backup = jest.fn(async () => undefined);
+    expect(await runMigrations(db, MIGRATIONS.slice(0, 2), backup)).toEqual({ from: 1, to: 2 });
+    expect(backup).toHaveBeenCalledWith(1);
+    expect(await getVehicle(db, id)).toMatchObject({ name: 'Punto' });
+    expect(await getCurrentKm(db, id)).toEqual({ km: 193000, date: '2026-12-07' });
+    const tables = await db.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('service_records', 'attachments') ORDER BY name",
+    );
+    expect(tables.map((t) => t.name)).toEqual(['attachments', 'service_records']);
   });
 
   it('rifiutano un database creato da una versione più nuova', async () => {
@@ -106,8 +128,8 @@ describe('veicoli', () => {
   it('eliminare un veicolo cancella a cascata le sue letture km', async () => {
     const db = await freshDb();
     const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: null });
-    expect(await getDeletionSummary(db, id)).toEqual({ readings: 1 });
-    await deleteVehicle(db, id);
+    expect(await getDeletionSummary(db, id)).toEqual({ readings: 1, services: 0, photos: 0 });
+    expect(await deleteVehicle(db, id)).toEqual([]);
     expect(await getVehicle(db, id)).toBeNull();
     const orphans = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM odometer_readings');
     expect(orphans?.n).toBe(0);

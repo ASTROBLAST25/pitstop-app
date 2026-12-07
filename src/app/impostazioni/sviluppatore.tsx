@@ -15,6 +15,7 @@ import { deleteAllData } from '@/db/vehicles';
 import { getSimulatedToday, setSimulatedToday, today, type IsoDate } from '@/domain/clock';
 import { formatDate } from '@/domain/format';
 import { useAppState } from '@/state/app-state';
+import { deleteAllPhotos } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 
 export default function DeveloperScreen() {
@@ -44,12 +45,13 @@ export default function DeveloperScreen() {
   const wipe = async () => {
     const ok = await confirm(
       'Cancellare tutti i dati?',
-      'Veicoli, letture dei km e impostazioni verranno cancellati. Non si può annullare.',
+      'Veicoli, interventi, foto, letture dei km e impostazioni verranno cancellati. Non si può annullare.',
       { confirmLabel: 'Cancella tutto', destructive: true },
     );
     if (!ok) return;
     try {
       await deleteAllData(db);
+      deleteAllPhotos();
       await refresh();
     } catch (error) {
       notify('Operazione non riuscita', error instanceof Error ? error.message : String(error));

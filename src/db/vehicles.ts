@@ -131,19 +131,38 @@ export async function setVehicleArchived(db: Db, id: string, archived: boolean):
 /** Cosa verrebbe cancellato eliminando il veicolo (per il messaggio di conferma). */
 export interface DeletionSummary {
   readings: number;
+  services: number;
+  photos: number;
 }
 
 export async function getDeletionSummary(db: Db, id: string): Promise<DeletionSummary> {
-  const row = await db.getFirstAsync<{ readings: number }>(
-    'SELECT COUNT(*) AS readings FROM odometer_readings WHERE vehicle_id = ?',
+  const row = await db.getFirstAsync<DeletionSummary>(
+    `SELECT
+       (SELECT COUNT(*) FROM odometer_readings WHERE vehicle_id = ?1) AS readings,
+       (SELECT COUNT(*) FROM service_records WHERE vehicle_id = ?1) AS services,
+       (SELECT COUNT(*) FROM attachments a JOIN service_records s ON s.id = a.service_record_id
+        WHERE s.vehicle_id = ?1) AS photos`,
     [id],
   );
-  return { readings: row?.readings ?? 0 };
+  return { readings: row?.readings ?? 0, services: row?.services ?? 0, photos: row?.photos ?? 0 };
 }
 
-/** Elimina il veicolo e, a cascata, tutti i suoi dati. */
-export async function deleteVehicle(db: Db, id: string): Promise<void> {
-  await db.runAsync('DELETE FROM vehicles WHERE id = ?', [id]);
+/**
+ * Elimina il veicolo e, a cascata, tutti i suoi dati.
+ * Restituisce i nomi dei file delle sue foto, da cancellare dal disco dopo l'eliminazione.
+ */
+export async function deleteVehicle(db: Db, id: string): Promise<string[]> {
+  let fileNames: string[] = [];
+  await db.transaction(async (tx) => {
+    const rows = await tx.getAllAsync<{ file_name: string }>(
+      `SELECT a.file_name FROM attachments a JOIN service_records s ON s.id = a.service_record_id
+       WHERE s.vehicle_id = ?`,
+      [id],
+    );
+    fileNames = rows.map((r) => r.file_name);
+    await tx.runAsync('DELETE FROM vehicles WHERE id = ?', [id]);
+  });
+  return fileNames;
 }
 
 /** Altri veicoli con la stessa targa (per l'avviso: il salvataggio resta consentito). */
@@ -188,7 +207,10 @@ export async function updateVehicleAndInitialKm(
   });
 }
 
-/** Solo strumenti sviluppatore: cancella tutti i veicoli e le impostazioni. */
+/**
+ * Solo strumenti sviluppatore: cancella tutti i veicoli (con interventi e foto, a cascata)
+ * e le impostazioni. I file delle foto vanno cancellati a parte (storage/photos.ts).
+ */
 export async function deleteAllData(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execAsync('DELETE FROM vehicles; DELETE FROM settings;');

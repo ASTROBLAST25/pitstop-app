@@ -46,6 +46,8 @@ const config: ExpoConfig = {
     ],
     'expo-sqlite',
     '@react-native-community/datetimepicker',
+    // Fotocamera sì, microfono no: l'app non registra video (SPEC.md §8).
+    ['expo-image-picker', { microphonePermission: false }],
   ],
   experiments: {
     typedRoutes: true,
