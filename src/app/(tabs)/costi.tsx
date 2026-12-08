@@ -30,7 +30,7 @@ import {
   type CostEntry,
 } from '@/domain/costs';
 import { formatEuro } from '@/domain/format';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -187,7 +187,8 @@ function ArrowButton({
 /** Una categoria: icona, nome, importo, barra lunga in proporzione alla categoria più cara, %. */
 function CategoryRow({ total, maxCents, onPress }: { total: CategoryTotal; maxCents: number; onPress: () => void }) {
   const palette = usePalette();
-  const label = costCategoryLabel(total.category);
+  const categoryOf = useCategoryInfo();
+  const label = costCategoryLabel(total.category, (key) => categoryOf(key).label);
   const share = maxCents > 0 ? (total.cents / maxCents) * 100 : 0;
   return (
     <Pressable

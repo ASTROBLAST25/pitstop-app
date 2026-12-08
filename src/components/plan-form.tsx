@@ -11,7 +11,8 @@ import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
-import { SERVICE_CATEGORIES, type ServiceCategory } from '@/domain/service';
+import type { ServiceCategory } from '@/domain/service';
+import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 
 import { notify } from './confirm';
@@ -21,8 +22,6 @@ import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 type Props =
   | { mode: 'create'; vehicleId: string; onSaved: (id: string) => void }
   | { mode: 'edit'; plan: MaintenancePlan; lastService: { date: string; km: number } | null; onSaved: (id: string) => void };
-
-const CATEGORY_OPTIONS = SERVICE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }));
 
 function initialDraft(props: Props): PlanDraft {
   if (props.mode === 'create') {
@@ -50,6 +49,8 @@ function initialDraft(props: Props): PlanDraft {
 
 export function PlanForm(props: Props) {
   const db = useDb();
+  const { categories } = useAppState();
+  const categoryOptions = categories.map((c) => ({ value: c.key, label: c.label }));
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.plan.vehicleId;
   const [draft, setDraft] = useState<PlanDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
@@ -101,11 +102,11 @@ export function PlanForm(props: Props) {
         <ChoiceField<ServiceCategory>
           label="Categoria"
           required
-          options={CATEGORY_OPTIONS}
+          options={categoryOptions}
           value={draft.category}
           onChange={(v) => update('category', v)}
           error={errors.category}
-          hint="Quando registri un intervento di questa categoria, il piano viene proposto tra i lavori fatti."
+          hint="Quando registri un intervento di questa categoria, il piano viene proposto tra i lavori fatti. Mancano le tue? Aggiungile in Impostazioni → Categorie."
         />
         <TextField
           label="Ogni quanti km"

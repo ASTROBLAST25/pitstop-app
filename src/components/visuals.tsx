@@ -10,6 +10,7 @@ import type { CostCategory } from '@/domain/costs';
 import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
 import { categoryIcon } from '@/domain/service';
+import { useCategoryInfo } from '@/state/app-state';
 import type { AccentName, Palette } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -82,8 +83,11 @@ export function adminColor(type: AdminType, palette: Palette): string {
 }
 
 /** Icona del piano: quella della sua voce del modello, altrimenti quella della categoria. */
-export function planIcon(plan: { category: string; templateItemKey: string | null }): IconName {
-  return (plan.templateItemKey && PLAN_ITEM_ICONS[plan.templateItemKey]) || categoryIcon(plan.category);
+export function planIcon(
+  plan: { category: string; templateItemKey: string | null },
+  iconOf: (category: string) => IconName = categoryIcon,
+): IconName {
+  return (plan.templateItemKey && PLAN_ITEM_ICONS[plan.templateItemKey]) || iconOf(plan.category);
 }
 
 /** Icona dentro un cerchio colorato tenue, dello stesso colore dell'icona. */
@@ -111,7 +115,9 @@ export function CategoryBubble({
   size?: number;
 }) {
   const palette = usePalette();
-  return <IconBubble icon={planIcon({ category, templateItemKey })} color={categoryColor(category, palette)} size={size} />;
+  const categoryOf = useCategoryInfo();
+  const icon = planIcon({ category, templateItemKey }, (key) => categoryOf(key).icon);
+  return <IconBubble icon={icon} color={categoryColor(category, palette)} size={size} />;
 }
 
 /** Cerchio con l'icona e il colore di un tipo di scadenza amministrativa. */

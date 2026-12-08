@@ -26,7 +26,6 @@ import { formatDate, formatKm, groupThousands } from '@/domain/format';
 import {
   filterWorkshopSuggestions,
   MAX_PHOTOS,
-  SERVICE_CATEGORIES,
   validateServiceDraft,
   type ServiceCategory,
   type ServiceDraft,
@@ -42,6 +41,7 @@ import {
   preparePhoto,
   type PendingPhoto,
 } from '@/storage/photos';
+import { useAppState } from '@/state/app-state';
 import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -60,8 +60,6 @@ type Props =
       linkedPlanIds: string[];
       onSaved: (id: string) => void;
     };
-
-const CATEGORY_OPTIONS = SERVICE_CATEGORIES.map((c) => ({ value: c.key, label: c.label }));
 
 function initialDraft(props: Props): ServiceDraft {
   if (props.mode === 'create') {
@@ -94,6 +92,8 @@ function errorMessage(error: unknown): string {
 export function ServiceForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
+  const { categories } = useAppState();
+  const categoryOptions = categories.map((c) => ({ value: c.key, label: c.label }));
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
   const recordId = props.mode === 'edit' ? props.record.id : null;
 
@@ -273,10 +273,11 @@ export function ServiceForm(props: Props) {
         <ChoiceField<ServiceCategory>
           label="Categoria"
           required
-          options={CATEGORY_OPTIONS}
+          options={categoryOptions}
           value={draft.category}
           onChange={(v) => update('category', v)}
           error={errors.category}
+          hint="Mancano le tue? Aggiungile in Impostazioni → Categorie."
         />
         <TextField
           label="Descrizione"

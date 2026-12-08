@@ -14,9 +14,8 @@ import { useDb } from '@/db/provider';
 import { applyTemplateToVehicle } from '@/db/vehicles';
 import { today } from '@/domain/clock';
 import { describeInterval } from '@/domain/plan';
-import { categoryIcon } from '@/domain/service';
 import { findTemplate } from '@/domain/templates';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -25,6 +24,7 @@ export default function DeadlinesScreen() {
   const db = useDb();
   const palette = usePalette();
   const { selectedVehicle, activeVehicles, refresh } = useAppState();
+  const categoryOf = useCategoryInfo();
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues, error } = useVehicleDues(vehicleId);
   const [creating, setCreating] = useState(false);
@@ -160,7 +160,7 @@ export default function DeadlinesScreen() {
           {dues.inactivePlans.map((plan) => (
             <ListRow
               key={plan.id}
-              icon={categoryIcon(plan.category)}
+              icon={categoryOf(plan.category).icon}
               title={plan.name}
               subtitle={`${describeInterval(plan)} · disattivato`}
               onPress={() => router.push({ pathname: '/piano/[id]', params: { id: plan.id } })}

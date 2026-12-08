@@ -27,6 +27,12 @@ export default function SettingsScreen() {
           onPress={() => router.push('/veicoli')}
         />
         <ListRow
+          icon="category"
+          title="Categorie"
+          subtitle="Categorie di interventi e piani: aggiungi le tue"
+          onPress={() => router.push('/impostazioni/categorie')}
+        />
+        <ListRow
           icon="backup"
           title="Backup e ripristino"
           subtitle="File ZIP con dati e foto, Google Drive"

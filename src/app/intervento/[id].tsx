@@ -14,8 +14,8 @@ import { listServicePlans } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { deleteServiceRecord, getServiceRecord, listAttachments, type Attachment } from '@/db/services';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
-import { categoryLabel, type ServiceRecord } from '@/domain/service';
-import { useAppState } from '@/state/app-state';
+import type { ServiceRecord } from '@/domain/service';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { deletePhotoFiles, photoExists, photoUri } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 
@@ -23,6 +23,7 @@ export default function ServiceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const { refresh, dataVersion } = useAppState();
+  const categoryOf = useCategoryInfo();
   const [record, setRecord] = useState<ServiceRecord | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [planNames, setPlanNames] = useState<string[]>([]);
@@ -83,7 +84,7 @@ export default function ServiceDetailScreen() {
   const rows: [string, string][] = [
     ['Data', formatDate(record.date)],
     ['Km', formatKm(record.km)],
-    ['Categoria', categoryLabel(record.category)],
+    ['Categoria', categoryOf(record.category).label],
     ['Officina', record.workshop ?? '—'],
     ['Costo', record.costCents !== null ? formatEuro(record.costCents) : 'Non indicato'],
   ];

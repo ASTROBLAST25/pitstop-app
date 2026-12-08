@@ -10,6 +10,7 @@
  * Versione 3 (fase 3): piani di manutenzione, collegamenti intervento-piano, scadenze amministrative.
  * Versione 4 (fase 6): rifornimenti.
  * Versione 5 (v1.1): scadenze del cambio gomme (tipi gomme_invernali e gomme_estive).
+ * Versione 6 (v1.1): categorie dell'utente per interventi e piani.
  */
 export interface Migration {
   version: number;
@@ -208,6 +209,22 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_admin_deadlines_vehicle ON admin_deadlines (vehicle_id, status);
       CREATE UNIQUE INDEX idx_admin_deadlines_one_open ON admin_deadlines (vehicle_id, type)
         WHERE status = 'aperta' AND type <> 'altro';
+    `,
+  },
+  {
+    version: 6,
+    name: "Categorie dell'utente",
+    // Solo una tabella nuova: interventi e piani salvano già la categoria come testo libero.
+    // L'id è anche la chiave della categoria (comincia con "c_"). Nessuna chiave esterna verso
+    // questa tabella: eliminando una categoria il codice sposta prima interventi e piani in "Altro".
+    sql: `
+      CREATE TABLE custom_categories (
+        id TEXT PRIMARY KEY NOT NULL CHECK (substr(id, 1, 2) = 'c_' AND length(id) > 2),
+        name TEXT NOT NULL CHECK (name <> ''),
+        icon TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
     `,
   },
 ];

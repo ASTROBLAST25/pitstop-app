@@ -12,8 +12,8 @@ import { CategoryBubble } from '@/components/visuals';
 import { useDb } from '@/db/provider';
 import { listServiceRecords, type ServiceListItem } from '@/db/services';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
-import { categoryLabel, groupByYear } from '@/domain/service';
-import { useAppState } from '@/state/app-state';
+import { groupByYear } from '@/domain/service';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -21,6 +21,7 @@ export default function InterventionsScreen() {
   const db = useDb();
   const palette = usePalette();
   const { selectedVehicle, dataVersion } = useAppState();
+  const categoryOf = useCategoryInfo();
   const [records, setRecords] = useState<ServiceListItem[] | null>(null);
   const [year, setYear] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export default function InterventionsScreen() {
               />
               <FilterRow
                 label="Categoria"
-                options={categories.map((c) => ({ value: c, label: categoryLabel(c) }))}
+                options={categories.map((c) => ({ value: c, label: categoryOf(c).label }))}
                 value={activeCategory}
                 onChange={setCategory}
                 allLabel="Tutte"

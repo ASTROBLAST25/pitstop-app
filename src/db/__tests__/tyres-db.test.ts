@@ -71,7 +71,7 @@ describe('migrazione dalla versione 4 alla 5', () => {
     const before = await db.getAllAsync('SELECT * FROM admin_deadlines ORDER BY id');
 
     const backup = jest.fn(async () => undefined);
-    expect(await runMigrations(db, MIGRATIONS, backup)).toEqual({ from: 4, to: 5 });
+    expect(await runMigrations(db, MIGRATIONS.slice(0, 5), backup)).toEqual({ from: 4, to: 5 });
     expect(backup).toHaveBeenCalledWith(4);
 
     expect(await db.getAllAsync('SELECT * FROM admin_deadlines ORDER BY id')).toEqual(before);

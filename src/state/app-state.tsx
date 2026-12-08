@@ -1,15 +1,19 @@
 /**
- * Stato condiviso dell'app: elenco veicoli, veicolo selezionato, primo avvio completato.
+ * Stato condiviso dell'app: elenco veicoli, veicolo selezionato, primo avvio completato,
+ * categorie di interventi e piani (comprese quelle dell'utente, v1.1).
  *
  * Dopo ogni modifica ai dati le schermate chiamano refresh(): l'elenco viene riletto dal
  * database e `dataVersion` aumenta, così chi mostra dati calcolati sa che deve ricaricarli.
  */
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { listCustomCategories } from '@/db/categories';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { listVehicles, type VehicleWithKm } from '@/db/vehicles';
+import { isCustomCategoryIcon } from '@/domain/categories';
 import { nowTimestamp } from '@/domain/clock';
+import { allCategories, categoryInfo, setCustomCategories, type CategoryInfo } from '@/domain/service';
 
 interface LoadedState {
   ready: boolean;
@@ -17,6 +21,8 @@ interface LoadedState {
   onboardingDone: boolean;
   vehicles: VehicleWithKm[];
   selectedVehicleId: string | null;
+  /** Tutte le categorie per i moduli: già pronte, dell'utente, "Altro" per ultima. */
+  categories: readonly CategoryInfo[];
   dataVersion: number;
 }
 
@@ -36,6 +42,7 @@ const INITIAL: LoadedState = {
   onboardingDone: false,
   vehicles: [],
   selectedVehicleId: null,
+  categories: allCategories(),
   dataVersion: 0,
 };
 
@@ -45,11 +52,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [vehicles, onboardingDone, savedId] = await Promise.all([
+      const [vehicles, onboardingDone, savedId, customCategories] = await Promise.all([
         listVehicles(db),
         getSetting<boolean>(db, SETTING_KEYS.onboardingDone),
         getSetting<string>(db, SETTING_KEYS.selectedVehicleId),
+        listCustomCategories(db),
       ]);
+      // Prima di tutto il resto: nomi e icone delle categorie servono a tutte le schermate.
+      setCustomCategories(customCategories, isCustomCategoryIcon);
       // Se il veicolo selezionato non c'è più (eliminato o archiviato), si passa al primo attivo.
       const active = vehicles.filter((v) => !v.archived);
       const selected = active.find((v) => v.id === savedId) ?? active[0] ?? null;
@@ -67,6 +77,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         onboardingDone: onboardingDone === true,
         vehicles,
         selectedVehicleId: selected?.id ?? null,
+        categories: allCategories(),
         dataVersion: prev.dataVersion + 1,
       }));
     } catch (error) {
@@ -109,4 +120,17 @@ export function useAppState(): AppState {
   const value = useContext(AppStateContext);
   if (!value) throw new Error('useAppState() va usato dentro <AppStateProvider>');
   return value;
+}
+
+/**
+ * Nome e icona di una categoria (anche delle tue), letti dallo stato dell'app. Le schermate
+ * devono usare questo e non `categoryLabel`/`categoryIcon`: il React Compiler ricorda ciò che
+ * una schermata ha calcolato finché i suoi ingressi non cambiano, e l'elenco in memoria di
+ * `domain/service` non è un ingresso. Così le schermate rimaste aperte (Costi, Interventi…)
+ * mostrano subito il nome o l'icona nuovi. Una chiave sconosciuta vale "Altro".
+ */
+export function useCategoryInfo(): (key: string) => CategoryInfo {
+  const { categories } = useAppState();
+  const byKey = new Map<string, CategoryInfo>(categories.map((c) => [c.key, c]));
+  return (key) => byKey.get(key) ?? categoryInfo(key);
 }

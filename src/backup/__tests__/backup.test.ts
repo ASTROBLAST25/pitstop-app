@@ -6,6 +6,7 @@
 import { unzipSync } from 'fflate';
 
 import { createTestDb } from '@/test-utils/node-db';
+import { createCustomCategory, listCustomCategories } from '@/db/categories';
 import { getSchemaVersion, prepareDatabase, runMigrations, type Db } from '@/db/database';
 import { markDeadlineDone, listOpenDeadlines } from '@/db/deadlines';
 import { MIGRATIONS } from '@/db/migrations';
@@ -371,6 +372,54 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
       { id: 'd2', status: 'aperta', previous_id: 'd1' },
     ]);
     expect(await getSchemaVersion(target)).toBe(LATEST_SCHEMA_VERSION);
+  });
+
+  test('un backup con struttura 5 (prima delle categorie tue) si ripristina senza categorie tue', async () => {
+    const old = createTestDb();
+    await old.execAsync('PRAGMA foreign_keys = ON;');
+    await runMigrations(old, MIGRATIONS.filter((m) => m.version <= 5));
+    const vehicleId = await createVehicle(old, VEHICLE, { initialKm: 150000, today: '2025-05-01', templateKey: null });
+    await old.runAsync(
+      `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, created_at, updated_at)
+       VALUES ('s1', ?, '2025-06-01', 151000, 'gomme', 'Gomme nuove', NULL, 40000, NULL, 'x', 'x')`,
+      [vehicleId],
+    );
+    const data = await exportData(old);
+    expect(Object.keys(data.tables)).not.toContain('custom_categories');
+
+    // Il telefono ha già una categoria sua: il ripristino sostituisce tutto, anche quella.
+    const target = await populatedDb();
+    await createCustomCategory(target, { name: 'Lavaggio', icon: 'local_car_wash' });
+    await replaceAllData(target, data, { schemaVersion: 5 }, openScratch);
+
+    expect(await listCustomCategories(target)).toEqual([]);
+    expect(await target.getAllAsync('SELECT category FROM service_records')).toEqual([{ category: 'gomme' }]);
+    expect(await getSchemaVersion(target)).toBe(LATEST_SCHEMA_VERSION);
+  });
+});
+
+describe('categorie tue nel backup (v1.1)', () => {
+  test('viaggiano con i dati: categoria e interventi che la usano', async () => {
+    const source = await populatedDb();
+    const key = await createCustomCategory(source, { name: 'Lavaggio', icon: 'local_car_wash' });
+    const vehicle = await source.getFirstAsync<{ id: string }>('SELECT id FROM vehicles');
+    await saveServiceRecord(source, {
+      id: null,
+      vehicleId: vehicle?.id ?? '',
+      input: { date: '2026-12-03', km: 193700, category: key, title: 'Lavaggio a mano', workshop: null, costCents: 1500, notes: null },
+      addPhotos: [],
+      removeAttachmentIds: [],
+      planIds: [],
+    });
+    const data = await exportData(source);
+    expect(data.tables.custom_categories).toHaveLength(1);
+
+    const target = await newDb();
+    await replaceAllData(target, data, { schemaVersion: LATEST_SCHEMA_VERSION }, openScratch);
+    expect((await listCustomCategories(target)).map((c) => [c.id, c.name, c.icon])).toEqual([[key, 'Lavaggio', 'local_car_wash']]);
+    expect(await target.getAllAsync('SELECT title FROM service_records WHERE category = ?', [key])).toEqual([
+      { title: 'Lavaggio a mano' },
+    ]);
   });
 });
 

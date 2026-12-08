@@ -20,9 +20,8 @@ import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { describeInterval } from '@/domain/plan';
 import { explainPlan, type PlanBase } from '@/domain/schedule';
-import { categoryLabel } from '@/domain/service';
 import { addToCalendar } from '@/export/calendar';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -46,6 +45,7 @@ export default function PlanScreen() {
   const db = useDb();
   const palette = usePalette();
   const { refresh, dataVersion, vehicles } = useAppState();
+  const categoryOf = useCategoryInfo();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -125,7 +125,7 @@ export default function PlanScreen() {
             {plan.name}
           </AppText>
         </View>
-        <AppText color={palette.textSecondary}>{`${categoryLabel(plan.category)} · ${describeInterval(plan)}`}</AppText>
+        <AppText color={palette.textSecondary}>{`${categoryOf(plan.category).label} · ${describeInterval(plan)}`}</AppText>
         {due ? (
           <>
             <View style={styles.statusRow}>

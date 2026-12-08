@@ -31,7 +31,10 @@ export interface CostEntry {
   label: string;
 }
 
-/** Ordine fisso delle categorie, usato solo a parità di importo. */
+/**
+ * Ordine fisso delle categorie, usato solo a parità di importo. Le categorie dell'utente (v1.1)
+ * vengono dopo, in ordine di nome.
+ */
 export const COST_CATEGORIES: readonly CostCategory[] = [
   'carburante',
   'assicurazione',
@@ -48,14 +51,15 @@ const EXTRA_LABELS: Record<'carburante' | 'assicurazione' | 'bollo' | 'revisione
 };
 
 export function isCostCategory(value: string): value is CostCategory {
-  return (COST_CATEGORIES as readonly string[]).includes(value);
+  return value in EXTRA_LABELS || isServiceCategory(value);
 }
 
-export function costCategoryLabel(category: CostCategory): string {
-  return category in EXTRA_LABELS ? EXTRA_LABELS[category as keyof typeof EXTRA_LABELS] : categoryLabel(category);
+/** Nome di una categoria dei costi. Le schermate passano `labelOf` da `useCategoryInfo`. */
+export function costCategoryLabel(category: CostCategory, labelOf: (key: string) => string = categoryLabel): string {
+  return category in EXTRA_LABELS ? EXTRA_LABELS[category as keyof typeof EXTRA_LABELS] : labelOf(category);
 }
 
-/** Categoria di un intervento: la sua; una sconosciuta (da una versione futura) va in Altro. */
+/** Categoria di un intervento: la sua; una sconosciuta (eliminata o di una versione futura) va in Altro. */
 export function serviceCostCategory(category: string): CostCategory {
   return isServiceCategory(category) ? category : 'altro';
 }
@@ -125,10 +129,18 @@ export function yearCosts(entries: readonly CostEntry[], year: number): YearCost
     totalCents += entry.cents;
     count += 1;
   }
-  const order = (c: CostCategory) => COST_CATEGORIES.indexOf(c);
+  const order = (c: CostCategory) => {
+    const index = COST_CATEGORIES.indexOf(c);
+    return index >= 0 ? index : COST_CATEGORIES.length;
+  };
   const categories = [...byCategory.entries()]
     .map(([category, t]) => ({ category, cents: t.cents, count: t.count, percentTenths: percentTenths(t.cents, totalCents) }))
-    .sort((a, b) => b.cents - a.cents || order(a.category) - order(b.category));
+    .sort(
+      (a, b) =>
+        b.cents - a.cents ||
+        order(a.category) - order(b.category) ||
+        costCategoryLabel(a.category).localeCompare(costCategoryLabel(b.category), 'it'),
+    );
   return { year, totalCents, count, categories };
 }
 

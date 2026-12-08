@@ -21,7 +21,7 @@ import {
   type CostEntry,
 } from '@/domain/costs';
 import { formatDate, formatEuro } from '@/domain/format';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -36,6 +36,7 @@ export default function CostCategoryScreen() {
   const db = useDb();
   const palette = usePalette();
   const { vehicles, dataVersion } = useAppState();
+  const categoryOf = useCategoryInfo();
   const params = useLocalSearchParams<{ categoria: string; anno: string; veicolo: string }>();
   const [entries, setEntries] = useState<CostEntry[] | null>(null);
 
@@ -65,7 +66,7 @@ export default function CostCategoryScreen() {
       </Screen>
     );
   }
-  const title = `${costCategoryLabel(category)} ${year}`;
+  const title = `${costCategoryLabel(category, (key) => categoryOf(key).label)} ${year}`;
   if (entries === null) {
     return (
       <View style={{ flex: 1, backgroundColor: palette.background }}>
