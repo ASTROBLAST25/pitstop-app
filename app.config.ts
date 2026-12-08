@@ -38,34 +38,41 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: false,
     // App vera: si tolgono i permessi aggiunti dalle librerie ma non usati (SPEC.md §8).
     // Restano: internet, stato della rete (Drive, fase 5), fotocamera, notifiche, avvio con il telefono,
-    // vibrazione, wake lock. La variante di prova li tiene tutti (servono agli strumenti di sviluppo).
-    blockedPermissions: IS_DEV
-      ? []
-      : [
-          'android.permission.SYSTEM_ALERT_WINDOW',
-          'android.permission.READ_EXTERNAL_STORAGE',
-          'android.permission.WRITE_EXTERNAL_STORAGE',
-          // Notifiche push di Firebase: l'app usa solo notifiche locali.
-          'com.google.android.c2dm.permission.RECEIVE',
-          'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
-          // Contatori sull'icona dei launcher di vari produttori: non usati.
-          'android.permission.READ_APP_BADGE',
-          'com.sec.android.provider.badge.permission.READ',
-          'com.sec.android.provider.badge.permission.WRITE',
-          'com.htc.launcher.permission.READ_SETTINGS',
-          'com.htc.launcher.permission.UPDATE_SHORTCUT',
-          'com.sonyericsson.home.permission.BROADCAST_BADGE',
-          'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
-          'com.anddoes.launcher.permission.UPDATE_COUNT',
-          'com.majeur.launcher.permission.UPDATE_BADGE',
-          'com.huawei.android.launcher.permission.CHANGE_BADGE',
-          'com.huawei.android.launcher.permission.READ_SETTINGS',
-          'com.huawei.android.launcher.permission.WRITE_SETTINGS',
-          'com.oppo.launcher.permission.READ_SETTINGS',
-          'com.oppo.launcher.permission.WRITE_SETTINGS',
-          'me.everything.badger.permission.BADGE_COUNT_READ',
-          'me.everything.badger.permission.BADGE_COUNT_WRITE',
-        ],
+    // vibrazione, wake lock. La variante di prova li tiene tutti (servono agli strumenti di sviluppo),
+    // tranne il calendario.
+    blockedPermissions: [
+      // "Aggiungi al calendario" (v1.1, SPEC.md §9.6) apre il calendario del telefono: nessun permesso.
+      // Expo aggiunge da solo i permessi della libreria expo-calendar; qui si tolgono in entrambe le varianti.
+      'android.permission.READ_CALENDAR',
+      'android.permission.WRITE_CALENDAR',
+      ...(IS_DEV
+        ? []
+        : [
+            'android.permission.SYSTEM_ALERT_WINDOW',
+            'android.permission.READ_EXTERNAL_STORAGE',
+            'android.permission.WRITE_EXTERNAL_STORAGE',
+            // Notifiche push di Firebase: l'app usa solo notifiche locali.
+            'com.google.android.c2dm.permission.RECEIVE',
+            'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+            // Contatori sull'icona dei launcher di vari produttori: non usati.
+            'android.permission.READ_APP_BADGE',
+            'com.sec.android.provider.badge.permission.READ',
+            'com.sec.android.provider.badge.permission.WRITE',
+            'com.htc.launcher.permission.READ_SETTINGS',
+            'com.htc.launcher.permission.UPDATE_SHORTCUT',
+            'com.sonyericsson.home.permission.BROADCAST_BADGE',
+            'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+            'com.anddoes.launcher.permission.UPDATE_COUNT',
+            'com.majeur.launcher.permission.UPDATE_BADGE',
+            'com.huawei.android.launcher.permission.CHANGE_BADGE',
+            'com.huawei.android.launcher.permission.READ_SETTINGS',
+            'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+            'com.oppo.launcher.permission.READ_SETTINGS',
+            'com.oppo.launcher.permission.WRITE_SETTINGS',
+            'me.everything.badger.permission.BADGE_COUNT_READ',
+            'me.everything.badger.permission.BADGE_COUNT_WRITE',
+        ]),
+    ],
   },
   plugins: [
     'expo-router',

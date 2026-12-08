@@ -1,7 +1,7 @@
 /**
  * Piano di manutenzione: dettaglio e modifica (SPEC.md §6.2, S6).
  * Stato e spiegazione del calcolo ("Scade il 15/03/2027 o a 212.000 km; stima per i km: 18/08/2029"),
- * storico degli interventi collegati, modulo, Disattiva/Attiva, Elimina.
+ * "Aggiungi al calendario" (v1.1, §9.6), storico degli interventi collegati, modulo, Disattiva/Attiva, Elimina.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -15,11 +15,13 @@ import { CategoryBubble } from '@/components/visuals';
 import { loadVehicleDues, type PlanDue } from '@/db/dues';
 import { deletePlan, getPlan, listPlanServices, setPlanActive, type LinkedService, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
-import { today } from '@/domain/clock';
+import { planCalendarEvent } from '@/domain/calendar';
+import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { describeInterval } from '@/domain/plan';
 import { explainPlan, type PlanBase } from '@/domain/schedule';
 import { categoryLabel } from '@/domain/service';
+import { addToCalendar } from '@/export/calendar';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -28,6 +30,7 @@ interface Loaded {
   plan: PlanWithLastService;
   due: PlanDue | null;
   history: LinkedService[];
+  today: IsoDate;
 }
 
 function describeBase(base: PlanBase | null): string {
@@ -42,7 +45,7 @@ export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const palette = usePalette();
-  const { refresh, dataVersion } = useAppState();
+  const { refresh, dataVersion, vehicles } = useAppState();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -56,8 +59,9 @@ export default function PlanScreen() {
           setMissing(true);
           return;
         }
-        const [dues, history] = await Promise.all([loadVehicleDues(db, plan.vehicleId, today()), listPlanServices(db, id)]);
-        if (active) setLoaded({ plan, due: dues.plans.find((p) => p.id === id) ?? null, history });
+        const day = today();
+        const [dues, history] = await Promise.all([loadVehicleDues(db, plan.vehicleId, day), listPlanServices(db, id)]);
+        if (active) setLoaded({ plan, due: dues.plans.find((p) => p.id === id) ?? null, history, today: day });
       })();
       return () => {
         active = false;
@@ -76,6 +80,8 @@ export default function PlanScreen() {
   }
   if (!loaded) return <Screen>{null}</Screen>;
   const { plan, due, history } = loaded;
+  const vehicleName = vehicles.find((v) => v.id === plan.vehicleId)?.name ?? 'Veicolo';
+  const calendarEvent = due ? planCalendarEvent(plan, due.schedule, vehicleName, loaded.today) : null;
 
   const toggleActive = async () => {
     if (plan.active) {
@@ -132,6 +138,14 @@ export default function PlanScreen() {
           <AppText color={palette.textSecondary}>Piano disattivato: nessuno stato e nessun avviso.</AppText>
         )}
       </Card>
+      {calendarEvent ? (
+        <Button
+          label="Aggiungi al calendario"
+          icon="calendar_add_on"
+          variant="secondary"
+          onPress={() => addToCalendar(calendarEvent)}
+        />
+      ) : null}
 
       <Card style={{ gap: SPACING.xs }}>
         <AppText variant="subtitle">{`Interventi collegati (${history.length})`}</AppText>

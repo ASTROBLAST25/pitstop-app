@@ -1,7 +1,7 @@
 /**
  * Scadenza amministrativa: dettaglio e modifica (SPEC.md §6.2, S7).
  * Stato, data (stimata o confermata), ricorrenza, storico dei pagamenti;
- * "Segna come pagata/fatta", Modifica, Elimina.
+ * "Segna come pagata/fatta", "Aggiungi al calendario" (v1.1, §9.6), Modifica, Elimina.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -14,6 +14,7 @@ import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
 import { AdminBubble } from '@/components/visuals';
 import { deleteDeadline, getDeadline, listDeadlineHistory, setDeadlineDueDate } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
+import { deadlineCalendarEvent } from '@/domain/calendar';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
 import { formatDate, formatEuro } from '@/domain/format';
@@ -24,6 +25,7 @@ import {
   gplTankTestDate,
   type AdminSchedule,
 } from '@/domain/schedule';
+import { addToCalendar } from '@/export/calendar';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -39,7 +41,7 @@ export default function DeadlineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const palette = usePalette();
-  const { refresh, dataVersion } = useAppState();
+  const { refresh, dataVersion, vehicles } = useAppState();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -76,6 +78,8 @@ export default function DeadlineScreen() {
   const { deadline: d, schedule, history } = loaded;
   const verb = doneVerb(d.type);
   const isOpen = d.status === 'aperta';
+  const vehicleName = vehicles.find((v) => v.id === d.vehicleId)?.name ?? 'Veicolo';
+  const calendarEvent = isOpen ? deadlineCalendarEvent(d, vehicleName, loaded.today) : null;
 
   const confirmDate = async () => {
     try {
@@ -163,6 +167,14 @@ export default function DeadlineScreen() {
           label={verb.action}
           icon="task_alt"
           onPress={() => router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })}
+        />
+      ) : null}
+      {calendarEvent ? (
+        <Button
+          label="Aggiungi al calendario"
+          icon="calendar_add_on"
+          variant="secondary"
+          onPress={() => addToCalendar(calendarEvent)}
         />
       ) : null}
 
