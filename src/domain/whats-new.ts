@@ -53,6 +53,12 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         text: 'Negli Interventi e nei Rifornimenti cerca una parola (officina, distributore, note) e filtra per periodo, anno, categoria o carburante.',
       },
       {
+        icon: 'chat_bubble',
+        accent: 'pink',
+        title: 'Finestre nuove',
+        text: 'Le richieste di conferma e i messaggi hanno lo stile di PitStop, con un\'icona chiara. Quando va tutto bene, un avviso in basso sparisce da solo.',
+      },
+      {
         icon: 'widgets',
         accent: 'blue',
         title: 'Widget "Prossime scadenze"',

@@ -94,6 +94,7 @@ export default function CopyPlansScreen() {
       notify(
         'Piani copiati',
         `${count} ${count === 1 ? 'piano copiato' : 'piani copiati'}. Ora indica quando sono stati fatti l'ultima volta (tocca "Completa ora" nella scheda Scadenze).`,
+        'success',
       );
       router.back();
     } catch (e) {

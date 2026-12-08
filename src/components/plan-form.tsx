@@ -102,7 +102,7 @@ export function PlanForm(props: Props) {
       const result = validatePlanDraft(draft, { today: today(), readings });
       if (!result.ok) {
         setErrors(result.errors);
-        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.');
+        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
         return;
       }
       if (props.mode === 'create') {

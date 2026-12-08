@@ -9,7 +9,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { confirm, notify } from '@/components/confirm';
+import { confirm, notify, toast } from '@/components/confirm';
 import { AppText, Button, Card, CheckRow, Icon, Screen } from '@/components/ui';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
@@ -89,6 +89,7 @@ export default function BackupScreen() {
           'Backup salvato',
           `Il file ${saved.fileName} è nella cartella ${saved.folder}: lo trovi con l'app dei file del telefono (Archivio). ` +
             'Se il telefono si rompe o lo perdi, questo backup si perde con lui: tienine una copia anche su Google Drive.',
+            'success',
         );
       } catch (error) {
         notify('Backup non riuscito', errorMessage(error));
@@ -141,7 +142,7 @@ export default function BackupScreen() {
     run('Carico il backup su Drive…', async () => {
       try {
         await backupToDriveNow(db);
-        notify('Backup su Drive', `Backup salvato nella cartella "${driveFolderName()}" del tuo Google Drive.`);
+        toast(`Backup salvato su Google Drive, nella cartella "${driveFolderName()}".`);
       } catch (error) {
         notify('Backup su Drive non riuscito', errorMessage(error));
       }
@@ -151,7 +152,7 @@ export default function BackupScreen() {
     const ok = await confirm(
       'Scollegare Google Drive?',
       'L\'app non farà più backup su Drive. I backup già salvati su Drive restano dove sono.',
-      { confirmLabel: 'Scollega', destructive: true },
+      { confirmLabel: 'Scollega', destructive: true, icon: 'link_off' },
     );
     if (ok) await run('Scollego…', () => disconnect(db));
   };

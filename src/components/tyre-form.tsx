@@ -59,7 +59,7 @@ export function TyreSection({
     const result = validateTyreDraft(draft, missing);
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.');
+      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
     setSaving(true);

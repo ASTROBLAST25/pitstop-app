@@ -75,7 +75,7 @@ export default function UpdateKmScreen() {
     if (saving) return;
     const value = parseIntegerInput(kmText);
     if (!date) {
-      notify('Manca la data', 'Scegli la data della lettura.');
+      notify('Manca la data', 'Scegli la data della lettura.', 'warning');
       return;
     }
     if (value === null || value > MAX_KM) {
@@ -87,7 +87,7 @@ export default function UpdateKmScreen() {
       const check = await checkNewReading(db, selectedVehicle.id, { date, km: value }, today());
       if (!check.ok) {
         setError(check.message);
-        notify('Km non coerenti', check.message);
+        notify('Km non coerenti', check.message, 'warning');
         return;
       }
       if (check.suspicious) {
@@ -95,7 +95,7 @@ export default function UpdateKmScreen() {
         const proceed = await confirm(
           'Sei sicuro dei km?',
           `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti' },
+          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
         );
         if (!proceed) return;
       }

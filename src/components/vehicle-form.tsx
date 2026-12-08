@@ -123,7 +123,7 @@ export function VehicleForm(props: Props) {
     const result = validateVehicleDraft(draft, { requireKm: kmEditable, today: today() });
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.');
+      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
     setSaving(true);
@@ -135,7 +135,7 @@ export function VehicleForm(props: Props) {
           const proceed = await confirm(
             'Targa già presente',
             `Anche il veicolo "${same[0].name}" ha la targa ${result.value.plate}. Vuoi salvare comunque?`,
-            { confirmLabel: 'Salva comunque' },
+            { confirmLabel: 'Salva comunque', tone: 'warning' },
           );
           if (!proceed) return;
         }

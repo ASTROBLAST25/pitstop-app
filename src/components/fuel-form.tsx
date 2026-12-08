@@ -133,7 +133,7 @@ export function FuelForm(props: Props) {
     const result = validateFuelDraft(draft, { today: today(), allowedFuels });
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.');
+      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
     const input = result.value;
@@ -142,7 +142,7 @@ export function FuelForm(props: Props) {
       const check = await checkFuelKm(db, vehicleId, { date: input.date, km: input.km }, entryId, today());
       if (!check.ok) {
         setErrors({ kmText: check.message });
-        notify('Km non coerenti', check.message);
+        notify('Km non coerenti', check.message, 'warning');
         return;
       }
       if (check.suspicious) {
@@ -150,7 +150,7 @@ export function FuelForm(props: Props) {
         const proceed = await confirm(
           'Sei sicuro dei km?',
           `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti' },
+          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
         );
         if (!proceed) return;
       }
@@ -158,7 +158,7 @@ export function FuelForm(props: Props) {
         const proceed = await confirm(
           'Sei sicuro di litri e importo?',
           `Il prezzo risulta ${formatPricePerLiter(input.totalCents, input.litersCl)}, un valore insolito. Controlla di non aver scambiato i litri con l'importo o scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti' },
+          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
         );
         if (!proceed) return;
       }

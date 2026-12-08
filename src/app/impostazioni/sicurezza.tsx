@@ -31,9 +31,10 @@ export default function SecurityScreen() {
         notify(
           'Imposta prima un blocco schermo',
           'Per usare il blocco di PitStop il telefono deve avere un PIN, una sequenza o una password. Si imposta dalle Impostazioni di Android, alla voce Schermata di blocco.',
+          'warning',
         );
       } else if (result === 'not_confirmed') {
-        notify('Blocco non attivato', 'Lo sblocco di prova non è andato a buon fine. Riprova quando vuoi.');
+        notify('Blocco non attivato', 'Lo sblocco di prova non è andato a buon fine. Riprova quando vuoi.', 'warning');
       }
     } catch (error) {
       notify('Operazione non riuscita', error instanceof Error ? error.message : String(error));

@@ -71,7 +71,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const turnOffForMissingScreenLock = useCallback(async () => {
     await setSetting(db, SETTING_KEYS.lockEnabled, false);
     setStatus((s) => ({ ...s, enabled: false, locked: false }));
-    notify('Blocco disattivato', NO_SCREEN_LOCK_MESSAGE);
+    notify('Blocco disattivato', NO_SCREEN_LOCK_MESSAGE, 'warning');
   }, [db]);
 
   /** Richiesta di impronta, volto o PIN del telefono. */
@@ -117,7 +117,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         setStatus({ loaded: true, enabled: false, delaySeconds, locked: false });
         await setSetting(db, SETTING_KEYS.lockEnabled, false);
-        notify('Blocco disattivato', NO_SCREEN_LOCK_MESSAGE);
+        notify('Blocco disattivato', NO_SCREEN_LOCK_MESSAGE, 'warning');
         return;
       }
       if (!active) return;

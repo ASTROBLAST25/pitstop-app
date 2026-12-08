@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { DevSettings, Linking, View } from 'react-native';
 
 import { simulateInterruptedRestore } from '@/backup/device-files';
-import { confirm, notify } from '@/components/confirm';
+import { confirm, notify, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { useDb } from '@/db/provider';
@@ -102,7 +102,7 @@ export default function DeveloperScreen() {
       }
       setPermission(p);
       if (p !== 'concesso') {
-        notify('Notifiche non consentite', "Consenti le notifiche a PitStop (dev), poi riprova.");
+        notify('Notifiche non consentite', "Consenti le notifiche a PitStop (dev), poi riprova.", 'warning');
         return;
       }
       setTestAt(await scheduleTestNotification(minutes, dueForVehicle));
@@ -152,13 +152,13 @@ export default function DeveloperScreen() {
     await setSetting(db, SETTING_KEYS.lastBackupKind, 'file');
     await requestReschedule(db);
     await refresh();
-    notify('Fatto', 'Ultimo backup: 31 giorni fa. In Home compare l\'avviso; il promemoria è tra le notifiche programmate.');
+    toast('Ultimo backup: 31 giorni fa. In Home compare l\'avviso; il promemoria è tra le notifiche programmate.');
   };
 
   const oldDriveBackup = async () => {
     await setSetting(db, SETTING_KEYS.lastDriveBackupAt, daysAgo(8));
     await setSetting(db, SETTING_KEYS.driveBackupFingerprint, 'dati-diversi');
-    notify('Fatto', 'Ultimo backup su Drive: 8 giorni fa. Esci dall\'app e rientra: deve partire il backup automatico.');
+    toast('Ultimo backup su Drive: 8 giorni fa. Esci dall\'app e rientra: deve partire il backup automatico.');
   };
 
   const wipe = async () => {

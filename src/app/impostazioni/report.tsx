@@ -75,6 +75,7 @@ export default function ReportScreen() {
         notify(
           'Report salvato',
           `Il file ${saved.fileName} è nella cartella ${saved.folder}: lo trovi con l'app dei file del telefono (Archivio).`,
+          'success',
         );
       }
     } catch (error) {

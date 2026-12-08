@@ -17,6 +17,7 @@ import { StyleSheet, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useAutoDriveBackup, useStartupNotice } from '@/backup/hooks';
+import { DialogHost } from '@/components/dialog-host';
 import { LockScreen } from '@/components/lock-screen';
 import { AppText } from '@/components/ui';
 import { DatabaseProvider } from '@/db/provider';
@@ -150,6 +151,7 @@ function RootNavigator() {
         </Stack>
       </View>
       <LockScreen />
+      <DialogHost />
     </View>
   );
 }

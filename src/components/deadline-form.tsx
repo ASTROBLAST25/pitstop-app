@@ -122,7 +122,7 @@ export function DeadlineForm(props: Props) {
     const result = validateDeadlineDraft(draft, { today: today() });
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.');
+      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
     setSaving(true);
