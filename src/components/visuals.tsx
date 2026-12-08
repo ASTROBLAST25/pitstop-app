@@ -50,7 +50,7 @@ export const ADMIN_ICONS: Record<AdminType, IconName> = {
   altro: 'event',
 };
 
-/** Icone dei singoli piani del modello Fiat (template_item_key), per distinguerli tra loro. */
+/** Icone dei singoli piani dei modelli (template_item_key), per distinguerli tra loro. */
 const PLAN_ITEM_ICONS: Record<string, IconName> = {
   tagliando: 'build',
   olio: 'oil_barrel',
@@ -61,6 +61,8 @@ const PLAN_ITEM_ICONS: Record<string, IconName> = {
   punterie: 'tune',
   'liquido-freni': 'water_drop',
   distribuzione: 'settings',
+  'cinghia-servizi': 'settings',
+  'liquido-refrigerante': 'thermostat',
 };
 
 export function categoryColor(category: string, palette: Palette): string {

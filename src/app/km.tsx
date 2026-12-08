@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
-import { AppText, Button, Card, ListRow, Screen, TextField } from '@/components/ui';
+import { AppText, Button, Card, ListRow, Screen, TextField, type IconName } from '@/components/ui';
 import { addManualReading, checkNewReading, deleteManualReading, listReadings, type StoredReading } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
@@ -25,6 +25,13 @@ const SOURCE_LABELS: Record<ReadingSource, string> = {
   manuale: 'Aggiornamento manuale',
   intervento: 'Da un intervento',
   rifornimento: 'Da un rifornimento',
+};
+
+const SOURCE_ICONS: Record<ReadingSource, IconName> = {
+  iniziale: 'flag',
+  manuale: 'speed',
+  intervento: 'build',
+  rifornimento: 'local_gas_station',
 };
 
 export default function UpdateKmScreen() {
@@ -147,7 +154,7 @@ export default function UpdateKmScreen() {
         {recent.map((r) => (
           <ListRow
             key={r.id}
-            icon={r.source === 'manuale' ? 'speed' : r.source === 'intervento' ? 'build' : 'flag'}
+            icon={SOURCE_ICONS[r.source]}
             title={`${formatKm(r.km)} · ${formatDate(r.date)}`}
             subtitle={r.source === 'manuale' ? `${SOURCE_LABELS.manuale} · tocca per eliminarla` : SOURCE_LABELS[r.source]}
             onPress={r.source === 'manuale' ? () => remove(r) : undefined}

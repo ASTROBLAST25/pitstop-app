@@ -4,7 +4,7 @@
  */
 import { createTestDb } from '@/test-utils/node-db';
 import type { ServiceInput } from '@/domain/service';
-import { FIAT_GRANDE_PUNTO_GPL } from '@/domain/templates';
+import { FIAT_GRANDE_PUNTO_GPL, KIA_RIO_IV_GPL } from '@/domain/templates';
 import type { VehicleInput } from '@/domain/vehicle';
 
 import { prepareDatabase, runMigrations, type Db } from '../database';
@@ -97,6 +97,23 @@ describe('migrazione dalla versione 2 alla 3', () => {
     // Una seconda volta non duplica nulla.
     expect(await applyTemplateToVehicle(db, 'v1', '2026-12-07')).toBe(false);
     expect(await listPlans(db, 'v1')).toHaveLength(9);
+  });
+});
+
+describe('modello Kia Rio IV 1.2 Eco GPL (§5.6)', () => {
+  it('crea 9 piani da completare e le 4 scadenze', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(
+      db,
+      { ...VEHICLE, name: 'Rio', make: 'Kia', model: 'Rio 1.2 Eco GPL', year: 2017, registrationDate: null },
+      { initialKm: 60_000, today: '2026-12-08', templateKey: KIA_RIO_IV_GPL.key },
+    );
+    const plans = await listPlans(db, id);
+    expect(plans.map((p) => p.templateItemKey)).toEqual(KIA_RIO_IV_GPL.plans.map((p) => p.key));
+    expect(plans.every((p) => p.baselineDate === null && p.active)).toBe(true);
+    expect(plans.find((p) => p.templateItemKey === 'candele')).toMatchObject({ intervalKm: 150_000, intervalMonths: null });
+    const deadlines = await listOpenDeadlines(db, id);
+    expect(deadlines.map((d) => d.type).sort()).toEqual(['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl']);
   });
 });
 

@@ -2,9 +2,9 @@
  * Modulo del veicolo, usato per crearne uno nuovo (anche al primo avvio) e per modificarlo
  * (SPEC.md §4.1 fase 1, §5.3 tabella vehicles).
  *
- * - Alla creazione si può scegliere il modello "Fiat Grande Punto 1.4 8V GPL": precompila
- *   marca, modello e alimentazione; al salvataggio crea anche i 9 piani di manutenzione e le
- *   4 scadenze del modello (SPEC.md §5.5), tutti "da completare".
+ * - Alla creazione si può scegliere un modello ("Fiat Grande Punto 1.4 8V GPL", "Kia Rio IV 1.2 Eco GPL"):
+ *   precompila nome breve, marca, modello e alimentazione; al salvataggio crea anche i piani di
+ *   manutenzione e le scadenze del modello (SPEC.md §5.5, §5.6), tutti "da completare".
  * - I km sono obbligatori alla creazione; in modifica si possono correggere solo finché
  *   il veicolo ha la sola lettura iniziale.
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
@@ -14,7 +14,7 @@ import { View } from 'react-native';
 
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
-import { FIAT_GRANDE_PUNTO_GPL, VEHICLE_TEMPLATES } from '@/domain/templates';
+import { describeTemplate, VEHICLE_TEMPLATES } from '@/domain/templates';
 import {
   FUEL_LABELS,
   FUEL_TYPES,
@@ -100,7 +100,8 @@ export function VehicleForm(props: Props) {
     if (template) {
       setDraft((prev) => ({
         ...prev,
-        name: prev.name || 'Grande Punto',
+        // Il nome proposto segue il modello, ma non si tocca un nome scritto dall'utente.
+        name: !prev.name.trim() || VEHICLE_TEMPLATES.some((t) => t.shortName === prev.name) ? template.shortName : prev.name,
         make: template.vehicle.make,
         model: template.vehicle.model,
         fuelType: template.vehicle.fuelType,
@@ -165,11 +166,7 @@ export function VehicleForm(props: Props) {
             options={TEMPLATE_OPTIONS}
             value={templateKey}
             onChange={chooseTemplate}
-            hint={
-              templateKey === FIAT_GRANDE_PUNTO_GPL.key
-                ? `Compila marca, modello e alimentazione e crea ${FIAT_GRANDE_PUNTO_GPL.plans.length} piani di manutenzione e le scadenze di assicurazione, bollo, revisione e serbatoio GPL. Dopo ti chiedo quando sono stati fatti l'ultima volta.`
-                : 'Con un modello, marca, modello e piani di manutenzione sono già pronti.'
-            }
+            hint={describeTemplate(VEHICLE_TEMPLATES.find((t) => t.key === templateKey) ?? null)}
           />
         </Card>
       ) : null}
