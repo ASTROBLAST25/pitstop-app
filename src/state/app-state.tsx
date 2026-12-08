@@ -14,6 +14,7 @@ import { listVehicles, type VehicleWithKm } from '@/db/vehicles';
 import { isCustomCategoryIcon } from '@/domain/categories';
 import { nowTimestamp } from '@/domain/clock';
 import { allCategories, categoryInfo, setCustomCategories, type CategoryInfo } from '@/domain/service';
+import { updateScadenzeWidget } from '@/widget/task-handler';
 
 interface LoadedState {
   ready: boolean;
@@ -80,6 +81,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         categories: allCategories(),
         dataVersion: prev.dataVersion + 1,
       }));
+      // Il widget mostra gli stessi dati: si ridisegna dopo ogni modifica e cambio di veicolo.
+      void updateScadenzeWidget(db);
     } catch (error) {
       setState((prev) => ({ ...prev, ready: true, loadError: error instanceof Error ? error.message : String(error) }));
     }

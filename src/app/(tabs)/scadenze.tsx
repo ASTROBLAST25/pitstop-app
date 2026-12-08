@@ -2,9 +2,11 @@
  * Scheda Scadenze (SPEC.md §6.2, S5): due sezioni, Manutenzione e Amministrative.
  * Ordine: Scaduta → Probabilmente raggiunta → In arrivo → Da completare → OK; a parità, la data più vicina.
  * I piani disattivati sono in fondo, senza stato.
+ * Dal widget "Prossime scadenze" (§9.7) arriva qui con "?apri=piano-<id>" o "?apri=scadenza-<id>":
+ * il dettaglio si apre sopra questa scheda, così "Indietro" torna all'elenco.
  */
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
@@ -19,6 +21,7 @@ import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { parseWidgetTarget } from '@/widget/link';
 
 export default function DeadlinesScreen() {
   const db = useDb();
@@ -28,6 +31,16 @@ export default function DeadlinesScreen() {
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues, error } = useVehicleDues(vehicleId);
   const [creating, setCreating] = useState(false);
+  const { apri } = useLocalSearchParams<{ apri?: string }>();
+
+  useEffect(() => {
+    const target = parseWidgetTarget(apri);
+    if (!target) return;
+    // Tolto subito, per non riaprire il dettaglio tornando su questa scheda.
+    router.setParams({ apri: undefined });
+    if (target.kind === 'piano') router.push({ pathname: '/piano/[id]', params: { id: target.id } });
+    else router.push({ pathname: '/scadenza/[id]', params: { id: target.id } });
+  }, [apri]);
 
   if (!selectedVehicle) {
     return (

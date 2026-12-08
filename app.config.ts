@@ -99,6 +99,31 @@ const config: ExpoConfig = {
     ],
     // Windows: CMake recente per i percorsi più lunghi di 260 caratteri (vedi il file del plugin).
     './plugins/with-cmake-version',
+    // Widget "Prossime scadenze" dell'auto selezionata (v1.1, SPEC.md §9.7, P37). Solo sulla schermata
+    // Home del telefono, non su quella di blocco. Si aggiorna ogni 3 ore e a ogni modifica fatta nell'app.
+    [
+      'react-native-android-widget',
+      {
+        widgets: [
+          {
+            name: 'Scadenze',
+            label: 'Prossime scadenze',
+            description: "Le prossime scadenze dell'auto selezionata",
+            minWidth: '250dp',
+            minHeight: '110dp',
+            targetCellWidth: 4,
+            targetCellHeight: 2,
+            resizeMode: 'horizontal|vertical',
+            widgetCategory: 'home_screen',
+            updatePeriodMillis: 3 * 60 * 60 * 1000,
+          },
+        ],
+        // Le icone dell'app (Material Symbols, circa 1 MB): ad app chiusa il widget le disegna da qui.
+        fonts: ['./node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.ttf'],
+      },
+    ],
+    // Il tocco sul widget apre Scadenze anche se Android ha chiuso l'app (vedi il file del plugin).
+    './plugins/with-new-intent',
     // App vera firmata con la chiave personale; le password restano fuori dal progetto (SPEC.md §14.5).
     './plugins/with-release-signing',
   ],
