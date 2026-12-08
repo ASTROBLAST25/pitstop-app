@@ -52,7 +52,7 @@ export default function SecurityScreen() {
           onToggle={toggle}
         />
         <AppText color={palette.textSecondary}>
-          {`Quando è attivo, PitStop chiede l'impronta o il volto, oppure il PIN, la sequenza o la password del telefono: all'apertura e quando ci torni dopo almeno ${lockDelayLabel(lock.delaySeconds)} passato in un'altra app.`}
+          {`Quando è attivo, PitStop chiede l'impronta o il volto, oppure il PIN, la sequenza o la password del telefono: all'apertura e quando ci torni dopo almeno ${lockDelayLabel(lock.delaySeconds)} passato in un'altra app. Inoltre, nell'elenco delle app aperte non si vede il contenuto di PitStop.`}
         </AppText>
       </Card>
 

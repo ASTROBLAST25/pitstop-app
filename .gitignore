@@ -45,3 +45,7 @@ example
 # chiavi di firma Android (mai nel repository)
 *.keystore
 
+
+# moduli nativi locali: file generati dalla build
+modules/*/android/build/
+modules/*/android/.gradle/

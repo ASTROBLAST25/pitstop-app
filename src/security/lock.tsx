@@ -11,6 +11,7 @@
  * - Se il telefono non ha più un blocco schermo, il blocco dell'app si disattiva e lo dice,
  *   per non lasciare l'utente chiuso fuori.
  * - Le impostazioni del blocco sono di questo telefono: non vanno nei backup.
+ * - Finché il blocco è attivo, l'anteprima di PitStop nelle app recenti è nascosta (P29).
  */
 import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,6 +21,8 @@ import { notify } from '@/components/confirm';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { normalizeLockDelay, shouldLockOnResume } from '@/domain/lock';
+
+import { setRecentsPreviewHidden } from './recents-privacy';
 
 interface LockStatus {
   /** false finché le impostazioni non sono lette (la schermata iniziale resta visibile). */
@@ -129,6 +132,11 @@ export function LockProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [db, unlock]);
+
+  // Anteprima nelle app recenti nascosta finché il blocco è attivo.
+  useEffect(() => {
+    if (status.loaded) setRecentsPreviewHidden(status.enabled);
+  }, [status.loaded, status.enabled]);
 
   // Uscita e ritorno nell'app.
   useEffect(() => {
