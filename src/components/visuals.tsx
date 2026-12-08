@@ -33,6 +33,9 @@ const ADMIN_ACCENTS: Record<AdminType, AccentName | null> = {
   bollo: 'olive',
   revisione: 'purple',
   serbatoio_gpl: 'sky',
+  // Come la categoria Gomme degli interventi: il colore è dell'ambito.
+  gomme_invernali: 'slate',
+  gomme_estive: 'slate',
   altro: 'slate',
 };
 
@@ -48,6 +51,8 @@ export const ADMIN_ICONS: Record<AdminType, IconName> = {
   bollo: 'payments',
   revisione: 'fact_check',
   serbatoio_gpl: 'propane_tank',
+  gomme_invernali: 'ac_unit',
+  gomme_estive: 'sunny',
   altro: 'event',
 };
 

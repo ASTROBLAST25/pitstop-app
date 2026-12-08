@@ -8,8 +8,10 @@ import {
   ADMIN_DEFAULT_RECURRENCE,
   ADMIN_LABELS,
   gplTankDue,
+  isTyreType,
   MAX_RECURRENCE_MONTHS,
   type AdminType,
+  type TyreType,
 } from './schedule';
 import { MAX_COST_CENTS } from './service';
 
@@ -47,11 +49,11 @@ export function deadlineTitle(d: Pick<AdminDeadline, 'type' | 'title'>): string 
   return d.type === 'altro' ? (d.title ?? ADMIN_LABELS.altro) : ADMIN_LABELS[d.type];
 }
 
-/** Verbo per il pulsante e lo storico: l'assicurazione e il bollo si pagano, il resto si fa. */
+/** Verbo per il pulsante e lo storico: assicurazione e bollo si pagano, le gomme si montano, il resto si fa. */
 export function doneVerb(type: AdminType): { action: string; past: string } {
-  return type === 'assicurazione' || type === 'bollo'
-    ? { action: 'Segna come pagata', past: 'Pagata' }
-    : { action: 'Segna come fatta', past: 'Fatta' };
+  if (type === 'assicurazione' || type === 'bollo') return { action: 'Segna come pagata', past: 'Pagata' };
+  if (isTyreType(type)) return { action: 'Segna come montate', past: 'Montate' };
+  return { action: 'Segna come fatta', past: 'Fatta' };
 }
 
 /** La ricorrenza si può cambiare solo per l'assicurazione (es. 6 mesi) e per "altro". */
@@ -176,4 +178,45 @@ export function validateDoneDraft(draft: DoneDraft, options: { type: AdminType; 
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { doneDate: draft.doneDate as IsoDate, amountCents, nextDueDate: draft.nextDueDate } };
+}
+
+/* ---------- Cambio gomme (v1.1) ---------- */
+
+/** Modulo "Cambio gomme": le date "entro il" dei promemoria da creare. */
+export interface TyreDraft {
+  dates: Partial<Record<TyreType, IsoDate | null>>;
+  notes: string;
+}
+
+export type TyreField = TyreType | 'notes';
+
+export type TyreValidation =
+  | { ok: true; value: DeadlineInput[] }
+  | { ok: false; errors: Partial<Record<TyreField, string>> };
+
+/**
+ * Controlla il modulo del cambio gomme per i promemoria che mancano (di solito tutti e due).
+ * Le date servono: senza, il promemoria non avviserebbe mai. Si ripetono ogni anno.
+ */
+export function validateTyreDraft(draft: TyreDraft, missing: readonly TyreType[]): TyreValidation {
+  const errors: Partial<Record<TyreField, string>> = {};
+  for (const type of missing) {
+    const date = draft.dates[type] ?? null;
+    if (date === null) errors[type] = 'Inserisci la data.';
+    else if (!isValidIsoDate(date)) errors[type] = 'Data non valida.';
+  }
+  const notes = emptyToNull(draft.notes);
+  if (notes !== null && notes.length > 1000) errors.notes = 'Al massimo 1.000 caratteri.';
+  if (missing.length === 0 || Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: missing.map((type) => ({
+      type,
+      title: null,
+      dueDate: draft.dates[type] as IsoDate,
+      recurrenceMonths: ADMIN_DEFAULT_RECURRENCE[type],
+      isEstimated: false,
+      notes,
+    })),
+  };
 }

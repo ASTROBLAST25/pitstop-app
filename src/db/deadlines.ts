@@ -131,6 +131,15 @@ export async function createDeadline(db: Db, vehicleId: string, input: DeadlineI
   return insertDeadline(db, vehicleId, input);
 }
 
+/** Più scadenze insieme, tutte o nessuna (es. cambio gomme: invernali ed estive). */
+export async function createDeadlines(db: Db, vehicleId: string, inputs: readonly DeadlineInput[]): Promise<string[]> {
+  const ids: string[] = [];
+  await db.transaction(async (tx) => {
+    for (const input of inputs) ids.push(await insertDeadline(tx, vehicleId, input));
+  });
+  return ids;
+}
+
 export async function updateDeadline(db: Db, id: string, input: DeadlineInput): Promise<void> {
   const result = await db.runAsync(
     `UPDATE admin_deadlines SET title = ?, due_date = ?, recurrence_months = ?, is_estimated = ?, notes = ?, updated_at = ?

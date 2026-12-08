@@ -30,6 +30,7 @@ import {
   computePlanSchedule,
   daysBetween,
   KM_WARNING,
+  isTyreType,
   kmContextFrom,
   minusDays,
   plusDays,
@@ -233,6 +234,21 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
     if (deadline.dueDate === null) continue;
     const prefix = `${vehicle.name} · ${deadline.title}`;
     const warningDays = adminWarningDays(deadline.recurrenceMonths);
+    if (isTyreType(deadline.type)) {
+      // Le gomme non "scadono": vanno montate entro una data.
+      const dueDate = deadline.dueDate;
+      for (const before of DATE_WARNINGS.filter((b) => b <= warningDays)) {
+        const text =
+          before === 0
+            ? `${prefix}: da montare entro oggi (${formatDate(dueDate)})`
+            : `${prefix}: da montare entro il ${formatDate(dueDate)}`;
+        push(minusDays(dueDate, before), text, itemOrder);
+      }
+      for (const date of periodic(dueDate, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
+        push(date, `${prefix}: da montare, in ritardo di ${daysText(daysBetween(dueDate, date))}`, itemOrder);
+      }
+      continue;
+    }
     for (const w of dateWarnings(prefix, deadline.dueDate, deadline.isEstimated, warningDays)) push(w.date, w.text, itemOrder);
     for (const date of periodic(deadline.dueDate, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
       push(date, overdueDeadlineText(prefix, deadline.type, daysBetween(deadline.dueDate, date)), itemOrder);

@@ -123,7 +123,7 @@ export default function DeadlineScreen() {
             <View style={styles.statusRow}>
               <StatusBadge status={schedule.status} feminine dueToday={schedule.dueToday} />
             </View>
-            <AppText>{describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated)}</AppText>
+            <AppText>{describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated, d.type)}</AppText>
           </>
         ) : (
           <AppText color={palette.textSecondary}>{`${verb.past}: fa parte dello storico.`}</AppText>

@@ -79,7 +79,7 @@ export function DueRow({ due, today, compact = false }: { due: Due; today: IsoDa
   const title = isPlan ? due.plan.name : deadlineTitle(due.deadline);
   const summary = isPlan
     ? describePlan(due.schedule, today)
-    : describeAdmin(due.schedule, due.deadline.dueDate, today, due.deadline.isEstimated);
+    : describeAdmin(due.schedule, due.deadline.dueDate, today, due.deadline.isEstimated, due.deadline.type);
   const progress = isPlan
     ? due.status === 'da_completare'
       ? null

@@ -6,7 +6,7 @@
  * La data proposta resta modificabile; cambiando la data sopra viene ricalcolata,
  * finché l'utente non la cambia a mano.
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -18,17 +18,19 @@ import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, validateDoneDraft, type AdminDeadline, type DoneDraft } from '@/domain/deadline';
 import { formatDate } from '@/domain/format';
-import { monthsText, proposeNextDue } from '@/domain/schedule';
+import { isTyreType, monthsText, proposeNextDue, type AdminType } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 
-const DATE_LABELS = {
+const DATE_LABELS: Record<AdminType, string> = {
   assicurazione: 'Data del pagamento',
   bollo: 'Data del pagamento',
   revisione: 'Data in cui è stata fatta',
   serbatoio_gpl: 'Data del nuovo collaudo o della sostituzione',
+  gomme_invernali: 'Data in cui le hai montate',
+  gomme_estive: 'Data in cui le hai montate',
   altro: 'Data',
-} as const;
+};
 
 export default function MarkDoneScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -110,12 +112,15 @@ export default function MarkDoneScreen() {
       ? 'Entro la fine del mese, 2 anni dopo la revisione.'
       : deadline.type === 'serbatoio_gpl'
         ? '10 anni dopo il collaudo.'
-        : deadline.recurrenceMonths
+        : isTyreType(deadline.type)
+          ? `Lo stesso giorno dell'anno dopo${deadline.dueDate ? ` (prima era il ${formatDate(deadline.dueDate)})` : ''}, anche se le monti prima.`
+          : deadline.recurrenceMonths
           ? `La scadenza di prima${deadline.dueDate ? ` (${formatDate(deadline.dueDate)})` : ''} più ${monthsText(deadline.recurrenceMonths)}, non la data del pagamento.`
           : 'Lascia vuoto se non si ripete.';
 
   return (
     <Screen>
+      {isTyreType(deadline.type) ? <Stack.Screen options={{ title: 'Gomme montate' }} /> : null}
       <AppText variant="subtitle">{`${deadlineTitle(deadline)}: ${verb.action.toLowerCase()}`}</AppText>
       <Card style={{ gap: SPACING.lg }}>
         <DateField

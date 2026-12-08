@@ -335,6 +335,33 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
     expect(await target.getAllAsync('SELECT * FROM maintenance_plans')).toEqual([]);
     expect(await getSchemaVersion(target)).toBe(LATEST_SCHEMA_VERSION);
   });
+
+  test('un backup con struttura 4 (prima del cambio gomme) conserva le scadenze e i collegamenti', async () => {
+    const old = createTestDb();
+    await old.execAsync('PRAGMA foreign_keys = ON;');
+    await runMigrations(old, MIGRATIONS.filter((m) => m.version <= 4));
+    const vehicleId = await createVehicle(old, VEHICLE, { initialKm: 150000, today: '2025-05-01', templateKey: null });
+    await old.runAsync(
+      `INSERT INTO admin_deadlines (id, vehicle_id, type, title, due_date, recurrence_months, is_estimated, status,
+         done_date, amount_cents, previous_id, notes, created_at, updated_at) VALUES
+         ('d1', ?, 'bollo', NULL, '2026-01-31', 12, 0, 'fatta', '2026-01-20', 21500, NULL, NULL, 'x', 'x'),
+         ('d2', ?, 'bollo', NULL, '2027-01-31', 12, 0, 'aperta', NULL, NULL, 'd1', NULL, 'x', 'x')`,
+      [vehicleId, vehicleId],
+    );
+    const data = await exportData(old);
+
+    const target = await populatedDb();
+    await replaceAllData(target, data, { schemaVersion: 4 }, openScratch);
+
+    const rows = await target.getAllAsync<{ id: string; status: string; previous_id: string | null }>(
+      'SELECT id, status, previous_id FROM admin_deadlines ORDER BY id',
+    );
+    expect(rows).toEqual([
+      { id: 'd1', status: 'fatta', previous_id: null },
+      { id: 'd2', status: 'aperta', previous_id: 'd1' },
+    ]);
+    expect(await getSchemaVersion(target)).toBe(LATEST_SCHEMA_VERSION);
+  });
 });
 
 describe('impronta dei dati (backup automatico)', () => {

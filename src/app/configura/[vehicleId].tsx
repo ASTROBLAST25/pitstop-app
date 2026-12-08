@@ -40,7 +40,7 @@ import { usePalette } from '@/theme/use-palette';
 
 type Step = { kind: 'piano'; plan: PlanWithLastService } | { kind: 'scadenza'; deadline: AdminDeadline };
 
-const TYPE_ORDER: AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'altro'];
+const TYPE_ORDER: AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'gomme_invernali', 'gomme_estive', 'altro'];
 
 interface Loaded {
   vehicleName: string;
@@ -278,6 +278,8 @@ const QUESTIONS: Record<AdminType, string> = {
   bollo: 'Entro quando va pagato il prossimo bollo?',
   revisione: 'Revisione',
   serbatoio_gpl: 'Quando è stato installato o collaudato il serbatoio GPL?',
+  gomme_invernali: 'Entro quando vanno montate le gomme invernali?',
+  gomme_estive: 'Entro quando vanno montate le gomme estive?',
   altro: 'Quando scade?',
 };
 

@@ -235,15 +235,32 @@ export function computePlanSchedule(rule: PlanRule, base: PlanBase | null, km: K
 
 /* ---------- Scadenze amministrative (§7.4) ---------- */
 
-export type AdminType = 'assicurazione' | 'bollo' | 'revisione' | 'serbatoio_gpl' | 'altro';
+export type AdminType =
+  | 'assicurazione'
+  | 'bollo'
+  | 'revisione'
+  | 'serbatoio_gpl'
+  | 'gomme_invernali'
+  | 'gomme_estive'
+  | 'altro';
 
-export const ADMIN_TYPES: readonly AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'altro'];
+export const ADMIN_TYPES: readonly AdminType[] = [
+  'assicurazione',
+  'bollo',
+  'revisione',
+  'serbatoio_gpl',
+  'gomme_invernali',
+  'gomme_estive',
+  'altro',
+];
 
 export const ADMIN_LABELS: Record<AdminType, string> = {
   assicurazione: 'Assicurazione',
   bollo: 'Bollo',
   revisione: 'Revisione',
   serbatoio_gpl: 'Serbatoio GPL',
+  gomme_invernali: 'Gomme invernali',
+  gomme_estive: 'Gomme estive',
   altro: 'Altro',
 };
 
@@ -253,8 +270,41 @@ export const ADMIN_DEFAULT_RECURRENCE: Record<AdminType, number | null> = {
   bollo: 12,
   revisione: 24,
   serbatoio_gpl: GPL_TANK_MONTHS,
+  gomme_invernali: 12,
+  gomme_estive: 12,
   altro: null,
 };
+
+/* ---------- Cambio gomme (v1.1, SPEC.md §7.4) ---------- */
+
+/** I due promemoria del cambio gomme: si creano insieme, per chi alterna estive e invernali. */
+export type TyreType = 'gomme_invernali' | 'gomme_estive';
+
+export const TYRE_TYPES: readonly TyreType[] = ['gomme_invernali', 'gomme_estive'];
+
+export function isTyreType(type: AdminType): type is TyreType {
+  return type === 'gomme_invernali' || type === 'gomme_estive';
+}
+
+/**
+ * Date "entro il" proposte, regole generali italiane: obbligo di gomme invernali (o catene)
+ * dal 15 novembre al 15 aprile dove previsto; le invernali si possono montare dal 15 ottobre e,
+ * se hanno un codice di velocità più basso di quello del libretto, vanno tolte entro il 15 maggio.
+ * Con il preavviso di 30 giorni l'avviso arriva verso metà ottobre e metà aprile.
+ */
+export const TYRE_DUE: Record<TyreType, { month: number; day: number }> = {
+  gomme_invernali: { month: 11, day: 15 },
+  gomme_estive: { month: 5, day: 15 },
+};
+
+/** Prossima data "entro il" del tipo di gomme, a partire da oggi (oggi compreso). */
+export function nextTyreDue(type: TyreType, today: IsoDate): IsoDate {
+  const { month, day } = TYRE_DUE[type];
+  const year = Number(today.slice(0, 4));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const thisYear = `${year}-${pad(month)}-${pad(day)}` as IsoDate;
+  return thisYear >= today ? thisYear : (`${year + 1}-${pad(month)}-${pad(day)}` as IsoDate);
+}
 
 export interface AdminSchedule {
   status: Exclude<DueStatus, 'probabile'>;
@@ -389,6 +439,15 @@ export function describeDate(dueDate: IsoDate, today: IsoDate, feminine = false)
   return `il ${formatDate(dueDate)}`;
 }
 
+/** Le gomme non "scadono": "da montare entro 12 giorni", "da montare entro oggi", "in ritardo di 3 giorni". */
+export function describeTyreDate(dueDate: IsoDate, today: IsoDate): string {
+  const days = daysBetween(today, dueDate);
+  if (days === 0) return 'da montare entro oggi';
+  if (days < 0) return `da montare, in ritardo di ${daysText(-days)}`;
+  if (days <= 60) return `da montare entro ${daysText(days)}`;
+  return `da montare entro il ${formatDate(dueDate)}`;
+}
+
 /** Testo breve sullo stato di un piano, per gli elenchi. */
 export function describePlan(schedule: PlanSchedule, today: IsoDate): string {
   const kmLeft = schedule.kmLeft;
@@ -476,9 +535,15 @@ export function statusLabel(status: DueStatus, options: { feminine?: boolean; du
 }
 
 /** Testo breve di una scadenza amministrativa: "tra 12 giorni", "scaduta da 3 giorni", "il 31/03/2027 (stimata)". */
-export function describeAdmin(schedule: AdminSchedule, dueDate: IsoDate | null, today: IsoDate, isEstimated: boolean): string {
+export function describeAdmin(
+  schedule: AdminSchedule,
+  dueDate: IsoDate | null,
+  today: IsoDate,
+  isEstimated: boolean,
+  type: AdminType | null = null,
+): string {
   if (schedule.status === 'da_completare' || dueDate === null) return 'Da completare: inserisci la data';
-  const text = describeDate(dueDate, today, true);
+  const text = type !== null && isTyreType(type) ? describeTyreDate(dueDate, today) : describeDate(dueDate, today, true);
   return isEstimated ? `${text} (data stimata, da confermare)` : text;
 }
 

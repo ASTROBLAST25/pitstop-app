@@ -5,6 +5,7 @@
  * - Ricorrenza modificabile solo per l'assicurazione (scelta: ogni anno, 6 mesi, 3 mesi, ogni mese) e per "altro".
  *   Rata mensile: preavviso di 7 giorni invece di 30 (§7.4).
  * - Salvare dal modulo conferma la data: non è più "stimata".
+ * - "Cambio gomme" (solo in creazione) apre la domanda "Che gomme usi?" (tyre-form.tsx).
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -29,13 +30,16 @@ import {
   insuranceRecurrenceOptions,
   proposeRevision,
   SHORT_DAYS_WARNING,
+  isTyreType,
   SHORT_RECURRENCE_MAX_MONTHS,
+  TYRE_TYPES,
   type AdminType,
 } from '@/domain/schedule';
 import { SPACING } from '@/theme/colors';
 
 import { notify } from './confirm';
 import { DateField } from './date-field';
+import { TYRE_DATE_HINTS, TYRE_NOTES_PLACEHOLDER, TyreSection } from './tyre-form';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 
 type Props =
@@ -49,11 +53,17 @@ type Props =
     }
   | { mode: 'edit'; deadline: AdminDeadline; onSaved: (id: string) => void };
 
+/** Voce "Cambio gomme" della scelta del tipo: crea insieme i promemoria delle invernali e delle estive. */
+const TYRE_CHOICE = 'cambio_gomme';
+type TypeChoice = AdminType | typeof TYRE_CHOICE;
+
 const DATE_HINTS: Record<AdminType, string> = {
   assicurazione: 'Il giorno in cui scade la polizza, o la prossima rata se paghi a rate.',
   bollo: 'La data «entro il» per pagare, come indicata dalla tua Regione.',
   revisione: 'Entro la fine del mese indicato sul libretto (es. 31/03/2027).',
   serbatoio_gpl: 'La trovi sul libretto o sulla targhetta del serbatoio. Il serbatoio vale 10 anni.',
+  gomme_invernali: TYRE_DATE_HINTS.gomme_invernali,
+  gomme_estive: TYRE_DATE_HINTS.gomme_estive,
   altro: 'Lascia vuoto se non la conosci ancora.',
 };
 
@@ -77,13 +87,23 @@ export function DeadlineForm(props: Props) {
   const [errors, setErrors] = useState<Partial<Record<DeadlineField, string>>>({});
   const [saving, setSaving] = useState(false);
   const [proposed, setProposed] = useState(false);
+  const [tyresChosen, setTyresChosen] = useState(false);
 
   const update = <K extends DeadlineField>(field: K, value: DeadlineDraft[K]) => {
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
-  const chooseType = (type: AdminType) => {
+  const chooseType = (choice: TypeChoice) => {
+    if (choice === TYRE_CHOICE) {
+      setTyresChosen(true);
+      setProposed(false);
+      setDraft((prev) => ({ ...prev, type: null }));
+      setErrors({});
+      return;
+    }
+    setTyresChosen(false);
+    const type = choice;
     const recurrence = ADMIN_DEFAULT_RECURRENCE[type];
     let date = draft.date;
     let isProposal = false;
@@ -120,30 +140,46 @@ export function DeadlineForm(props: Props) {
     }
   };
 
-  const typeOptions = ADMIN_TYPES.filter((t) => props.mode === 'edit' || t === 'altro' || !props.openTypes.includes(t)).map(
-    (t) => ({ value: t, label: ADMIN_LABELS[t] }),
-  );
+  const openTypes = props.mode === 'create' ? props.openTypes : [];
+  const missingTyres = TYRE_TYPES.filter((t) => !openTypes.includes(t));
+  const typeOptions: { value: TypeChoice; label: string }[] = ADMIN_TYPES.filter(
+    (t) => !isTyreType(t) && (t === 'altro' || !openTypes.includes(t)),
+  ).map((t) => ({ value: t, label: ADMIN_LABELS[t] }));
+  // "Cambio gomme" prima di "Altro", finché manca almeno uno dei due promemoria.
+  if (missingTyres.length > 0) typeOptions.splice(typeOptions.length - 1, 0, { value: TYRE_CHOICE, label: 'Cambio gomme' });
   const type = draft.type;
   const isGpl = type === 'serbatoio_gpl';
+
+  const typeField =
+    props.mode === 'create' ? (
+      <ChoiceField<TypeChoice>
+        label="Tipo"
+        required
+        options={typeOptions}
+        value={tyresChosen ? TYRE_CHOICE : type}
+        onChange={chooseType}
+        error={errors.type}
+        hint={
+          props.openTypes.length > 0
+            ? 'Mancano i tipi che hanno già una scadenza aperta: per cambiarne la data, aprila dalla scheda Scadenze.'
+            : undefined
+        }
+      />
+    ) : null;
+
+  if (props.mode === 'create' && tyresChosen) {
+    return (
+      <View style={{ gap: SPACING.lg }}>
+        <Card style={{ gap: SPACING.lg }}>{typeField}</Card>
+        <TyreSection vehicleId={props.vehicleId} missing={missingTyres} onSaved={props.onSaved} />
+      </View>
+    );
+  }
 
   return (
     <View style={{ gap: SPACING.lg }}>
       <Card style={{ gap: SPACING.lg }}>
-        {props.mode === 'create' ? (
-          <ChoiceField<AdminType>
-            label="Tipo"
-            required
-            options={typeOptions}
-            value={type}
-            onChange={chooseType}
-            error={errors.type}
-            hint={
-              props.openTypes.length > 0
-                ? 'Mancano i tipi che hanno già una scadenza aperta: per cambiarne la data, aprila dalla scheda Scadenze.'
-                : undefined
-            }
-          />
-        ) : null}
+        {typeField}
         {type === 'altro' ? (
           <TextField
             label="Che cos'è"
@@ -157,7 +193,7 @@ export function DeadlineForm(props: Props) {
         ) : null}
         {type ? (
           <DateField
-            label={isGpl ? 'Data di installazione o collaudo' : 'Data di scadenza'}
+            label={isGpl ? 'Data di installazione o collaudo' : isTyreType(type) ? 'Da montare entro il' : 'Data di scadenza'}
             value={draft.date}
             onChange={(v) => {
               setProposed(false);
@@ -170,7 +206,9 @@ export function DeadlineForm(props: Props) {
                 ? "Data calcolata dall'immatricolazione: controllala sul libretto."
                 : isGpl && draft.date
                   ? `Il serbatoio scade il ${formatDate(gplTankDue(draft.date))}. ${DATE_HINTS.serbatoio_gpl}`
-                  : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta "da completare".`
+                  : isTyreType(type)
+                    ? DATE_HINTS[type]
+                    : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta "da completare".`
             }
           />
         ) : null}
@@ -212,7 +250,7 @@ export function DeadlineForm(props: Props) {
             error={errors.notes}
             multiline
             maxLength={1000}
-            placeholder="Es. compagnia, numero di polizza…"
+            placeholder={isTyreType(type) ? TYRE_NOTES_PLACEHOLDER : 'Es. compagnia, numero di polizza…'}
           />
         </Card>
       ) : null}

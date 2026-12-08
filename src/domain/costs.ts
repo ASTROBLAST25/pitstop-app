@@ -13,7 +13,7 @@
 import type { IsoDate } from './clock';
 import { groupThousands } from './format';
 import { FUEL_KIND_LABELS, formatLiters, type FuelKind } from './fuel';
-import { ADMIN_LABELS, type AdminType } from './schedule';
+import { ADMIN_LABELS, isTyreType, type AdminType } from './schedule';
 import { categoryLabel, isServiceCategory, SERVICE_CATEGORIES, type ServiceCategory } from './service';
 
 export type CostCategory = ServiceCategory | 'carburante' | 'assicurazione' | 'bollo' | 'revisione';
@@ -63,6 +63,8 @@ export function serviceCostCategory(category: string): CostCategory {
 /** Categoria di una scadenza pagata: il serbatoio GPL va in Impianto GPL, "altro" in Altro. */
 export function adminCostCategory(type: AdminType): CostCategory {
   if (type === 'serbatoio_gpl') return 'impianto_gpl';
+  // Il cambio gomme dal gommista finisce con gli interventi sulle gomme.
+  if (isTyreType(type)) return 'gomme';
   return type;
 }
 

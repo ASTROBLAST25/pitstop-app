@@ -9,6 +9,7 @@
  * Versione 2 (fase 2): interventi e foto delle fatture.
  * Versione 3 (fase 3): piani di manutenzione, collegamenti intervento-piano, scadenze amministrative.
  * Versione 4 (fase 6): rifornimenti.
+ * Versione 5 (v1.1): scadenze del cambio gomme (tipi gomme_invernali e gomme_estive).
  */
 export interface Migration {
   version: number;
@@ -168,6 +169,45 @@ export const MIGRATIONS: readonly Migration[] = [
         updated_at TEXT NOT NULL
       );
       CREATE INDEX idx_fuel_entries_vehicle ON fuel_entries (vehicle_id, date, km);
+    `,
+  },
+  {
+    version: 5,
+    name: 'Cambio gomme',
+    // SQLite non può cambiare un CHECK: la tabella si ricostruisce con i due tipi nuovi.
+    // Ordine pensato per le chiavi esterne attive: prima si rinomina la vecchia (anche il suo
+    // riferimento a sé stessa passa al nuovo nome), poi si crea la nuova e si copiano le righe
+    // in un'unica istruzione (i previous_id trovano subito le righe a cui puntano), infine si
+    // elimina la vecchia. Nessun'altra tabella punta ad admin_deadlines. Gli indici hanno gli
+    // stessi nomi di prima, quindi si ricreano dopo aver eliminato la vecchia tabella.
+    sql: `
+      ALTER TABLE admin_deadlines RENAME TO admin_deadlines_v4;
+      CREATE TABLE admin_deadlines (
+        id TEXT PRIMARY KEY NOT NULL,
+        vehicle_id TEXT NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        type TEXT NOT NULL CHECK (type IN ('assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'gomme_invernali', 'gomme_estive', 'altro')),
+        title TEXT,
+        due_date TEXT,
+        recurrence_months INTEGER CHECK (recurrence_months IS NULL OR recurrence_months > 0),
+        is_estimated INTEGER NOT NULL DEFAULT 0 CHECK (is_estimated IN (0, 1)),
+        status TEXT NOT NULL DEFAULT 'aperta' CHECK (status IN ('aperta', 'fatta')),
+        done_date TEXT,
+        amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
+        previous_id TEXT REFERENCES admin_deadlines(id) ON DELETE SET NULL,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (type <> 'altro' OR (title IS NOT NULL AND title <> ''))
+      );
+      INSERT INTO admin_deadlines (id, vehicle_id, type, title, due_date, recurrence_months, is_estimated, status,
+        done_date, amount_cents, previous_id, notes, created_at, updated_at)
+      SELECT id, vehicle_id, type, title, due_date, recurrence_months, is_estimated, status,
+        done_date, amount_cents, previous_id, notes, created_at, updated_at
+      FROM admin_deadlines_v4;
+      DROP TABLE admin_deadlines_v4;
+      CREATE INDEX idx_admin_deadlines_vehicle ON admin_deadlines (vehicle_id, status);
+      CREATE UNIQUE INDEX idx_admin_deadlines_one_open ON admin_deadlines (vehicle_id, type)
+        WHERE status = 'aperta' AND type <> 'altro';
     `,
   },
 ];
