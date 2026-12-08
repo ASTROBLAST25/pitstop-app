@@ -1,13 +1,294 @@
-/** Scheda Costi: arriva con la fase 7. */
-import { PhasePlaceholder } from '@/components/ui';
+/**
+ * Scheda Costi (SPEC.md §6.2 S11, §7.7): anno (‹ 2026 ›), "questo veicolo / tutti i veicoli",
+ * totale dell'anno, spese per categoria e totali degli ultimi 5 anni.
+ *
+ * - Grafico per categoria: barre orizzontali di un solo colore, dalla categoria più cara;
+ *   ogni riga ha anche importo e percentuale, ed è anche l'elenco delle categorie.
+ *   Toccando una riga si vedono le voci (schermata spese/[categoria]).
+ * - Ultimi 5 anni: colonne che finiscono con l'anno scelto; quello scelto è in blu.
+ *   Toccando una colonna si passa a quell'anno.
+ * - Barre e colonne sono semplici View, senza librerie grafiche (SPEC.md §3.2).
+ */
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { AppText, Card, ChoiceField, Icon, Screen, type IconName } from '@/components/ui';
+import { CostBubble } from '@/components/visuals';
+import { listCostEntries } from '@/db/costs';
+import { useDb } from '@/db/provider';
+import { today } from '@/domain/clock';
+import {
+  clampYear,
+  costCategoryLabel,
+  costYearRange,
+  formatEuroRounded,
+  formatPercent,
+  yearCosts,
+  yearTotals,
+  type CategoryTotal,
+  type CostEntry,
+} from '@/domain/costs';
+import { formatEuro } from '@/domain/format';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+type Scope = 'veicolo' | 'tutti';
+
+/** Altezza massima delle colonne degli ultimi 5 anni. */
+const CHART_HEIGHT = 120;
 
 export default function CostsScreen() {
+  const db = useDb();
+  const palette = usePalette();
+  const { vehicles, selectedVehicle, dataVersion } = useAppState();
+  const [scope, setScope] = useState<Scope>('veicolo');
+  const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const [entries, setEntries] = useState<CostEntry[] | null>(null);
+
+  // Senza un veicolo attivo (tutti archiviati) si vedono comunque le spese di tutti.
+  const showAll = scope === 'tutti' || !selectedVehicle;
+  const vehicleId = showAll ? null : selectedVehicle.id;
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      listCostEntries(db, vehicleId).then((list) => {
+        if (active) setEntries(list);
+      });
+      return () => {
+        active = false;
+      };
+      // dataVersion: ricarica dopo ogni modifica ai dati
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, vehicleId, dataVersion]),
+  );
+
+  if (vehicles.length === 0) {
+    return (
+      <View style={[styles.empty, { backgroundColor: palette.background }]}>
+        <AppText>Nessun veicolo: aggiungine uno dalla Home.</AppText>
+      </View>
+    );
+  }
+  if (entries === null) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
+
+  const currentYear = Number(today().slice(0, 4));
+  const range = costYearRange(entries, currentYear);
+  const year = clampYear(chosenYear ?? currentYear, range);
+  const summary = yearCosts(entries, year);
+  const totals = yearTotals(entries, year);
+  const scopeLabel = showAll ? 'tutti i veicoli' : selectedVehicle.name;
+  const maxCategory = summary.categories[0]?.cents ?? 0;
+
   return (
-    <PhasePlaceholder
-      icon="bar_chart"
-      title="Costi"
-      phase={7}
-      description="Spese per anno e per categoria, con un grafico a barre."
-    />
+    <Screen>
+      <Card style={styles.gap}>
+        <View style={styles.yearRow}>
+          <ArrowButton
+            icon="chevron_left"
+            label="Anno precedente"
+            disabled={year <= range.first}
+            onPress={() => setChosenYear(year - 1)}
+          />
+          <AppText variant="title">{String(year)}</AppText>
+          <ArrowButton
+            icon="chevron_right"
+            label="Anno successivo"
+            disabled={year >= range.last}
+            onPress={() => setChosenYear(year + 1)}
+          />
+        </View>
+        {selectedVehicle && vehicles.length > 1 ? (
+          <ChoiceField<Scope>
+            label="Spese di"
+            options={[
+              { value: 'veicolo', label: selectedVehicle.name },
+              { value: 'tutti', label: 'Tutti i veicoli' },
+            ]}
+            value={scope}
+            onChange={setScope}
+            hint={scope === 'tutti' ? 'Comprende anche i veicoli archiviati.' : undefined}
+          />
+        ) : null}
+        <View style={styles.total}>
+          <AppText variant="caption">{`Totale ${year} · ${scopeLabel}`}</AppText>
+          <AppText variant="big">{formatEuro(summary.totalCents)}</AppText>
+          {summary.count > 0 ? (
+            <AppText variant="caption">{`${summary.count} ${summary.count === 1 ? 'spesa' : 'spese'}`}</AppText>
+          ) : null}
+        </View>
+      </Card>
+
+      <Card style={styles.gap}>
+        <AppText variant="subtitle">Per categoria</AppText>
+        {summary.categories.length === 0 ? (
+          <AppText color={palette.textSecondary}>{`Nessuna spesa registrata nel ${year}.`}</AppText>
+        ) : (
+          summary.categories.map((total) => (
+            <CategoryRow
+              key={total.category}
+              total={total}
+              maxCents={maxCategory}
+              onPress={() =>
+                router.push({
+                  pathname: '/spese/[categoria]',
+                  params: { categoria: total.category, anno: String(year), veicolo: vehicleId ?? 'tutti' },
+                })
+              }
+            />
+          ))
+        )}
+      </Card>
+
+      <Card style={styles.gap}>
+        <AppText variant="subtitle">Ultimi 5 anni</AppText>
+        <YearsChart totals={totals} selected={year} range={range} onSelect={setChosenYear} />
+      </Card>
+
+      <AppText variant="caption">
+        Contano gli interventi con il costo indicato, i rifornimenti e le scadenze pagate con l&apos;importo, alla data
+        del pagamento.
+      </AppText>
+    </Screen>
   );
 }
+
+function ArrowButton({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.arrow,
+        { backgroundColor: pressed ? palette.surfaceAlt : 'transparent', opacity: disabled ? 0.3 : 1 },
+      ]}>
+      <Icon name={icon} size={30} color={palette.text} />
+    </Pressable>
+  );
+}
+
+/** Una categoria: icona, nome, importo, barra lunga in proporzione alla categoria più cara, %. */
+function CategoryRow({ total, maxCents, onPress }: { total: CategoryTotal; maxCents: number; onPress: () => void }) {
+  const palette = usePalette();
+  const label = costCategoryLabel(total.category);
+  const share = maxCents > 0 ? (total.cents / maxCents) * 100 : 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${formatEuro(total.cents)}, ${formatPercent(total.percentTenths)} del totale, ${total.count} ${
+        total.count === 1 ? 'spesa' : 'spese'
+      }`}
+      onPress={onPress}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={styles.catRow}>
+      <CostBubble category={total.category} size={36} />
+      <View style={styles.catBody}>
+        <View style={styles.catLine}>
+          <AppText numberOfLines={1} style={styles.flex}>
+            {label}
+          </AppText>
+          <AppText variant="label" color={palette.text}>
+            {formatEuro(total.cents)}
+          </AppText>
+        </View>
+        <View style={styles.catLine}>
+          <View style={styles.barSlot}>
+            <View style={[styles.bar, { width: `${Math.max(share, 1)}%`, backgroundColor: palette.primary }]} />
+          </View>
+          <AppText variant="caption" style={styles.percent}>
+            {formatPercent(total.percentTenths)}
+          </AppText>
+        </View>
+      </View>
+      <Icon name="chevron_right" color={palette.muted} />
+    </Pressable>
+  );
+}
+
+/** Colonne dei totali per anno; l'anno scelto è evidenziato, gli altri in grigio. */
+function YearsChart({
+  totals,
+  selected,
+  range,
+  onSelect,
+}: {
+  totals: { year: number; cents: number }[];
+  selected: number;
+  range: { first: number; last: number };
+  onSelect: (year: number) => void;
+}) {
+  const palette = usePalette();
+  const max = Math.max(0, ...totals.map((t) => t.cents));
+  if (max === 0) {
+    return <AppText color={palette.textSecondary}>Nessuna spesa in questi anni.</AppText>;
+  }
+  return (
+    <View style={styles.chart}>
+      {totals.map((t) => {
+        const isSelected = t.year === selected;
+        const selectable = t.year >= range.first && t.year <= range.last;
+        const height = t.cents > 0 ? Math.max(Math.round((t.cents / max) * CHART_HEIGHT), 2) : 0;
+        const textColor = isSelected ? palette.text : palette.textSecondary;
+        return (
+          <Pressable
+            key={t.year}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.year}: ${formatEuro(t.cents)}`}
+            accessibilityState={{ selected: isSelected, disabled: !selectable }}
+            disabled={!selectable}
+            onPress={() => onSelect(t.year)}
+            style={styles.colSlot}>
+            {/* Con i caratteri grandi l'importo si rimpicciolisce invece di essere tagliato. */}
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.colLabel, { color: textColor }]}>
+              {formatEuroRounded(t.cents)}
+            </Text>
+            <View style={[styles.column, { height, backgroundColor: isSelected ? palette.primary : palette.muted }]} />
+            <View style={[styles.baseline, { backgroundColor: palette.border }]} />
+            <AppText variant="label" color={textColor} style={isSelected ? styles.bold : undefined}>
+              {String(t.year)}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { gap: SPACING.md },
+  flex: { flex: 1 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
+  yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  total: { gap: 2 },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingVertical: SPACING.xs },
+  catBody: { flex: 1, gap: SPACING.xs },
+  catLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  barSlot: { flex: 1, height: 10 },
+  // Estremità arrotondata, lato della base dritto.
+  bar: { height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+  percent: { minWidth: 56, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', minHeight: CHART_HEIGHT + 56 },
+  colLabel: { fontSize: 13, lineHeight: 18, alignSelf: 'stretch', textAlign: 'center' },
+  colSlot: { flex: 1, alignItems: 'center', gap: SPACING.xs },
+  column: { width: 24, borderTopLeftRadius: 4, borderTopRightRadius: 4, marginBottom: -SPACING.xs },
+  baseline: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth * 2 },
+  bold: { fontWeight: '700' },
+});

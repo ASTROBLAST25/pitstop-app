@@ -6,6 +6,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 
+import type { CostCategory } from '@/domain/costs';
 import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
 import { categoryIcon } from '@/domain/service';
@@ -118,6 +119,19 @@ export function AdminBubble({ type, size }: { type: AdminType; size?: number }) 
 export function FuelBubble({ fuel, size }: { fuel: FuelKind; size?: number }) {
   const palette = usePalette();
   return <IconBubble icon="local_gas_station" color={palette.accents[FUEL_ACCENTS[fuel]]} size={size} />;
+}
+
+/**
+ * Cerchio di una categoria dei costi: quello della categoria di intervento o del tipo di
+ * scadenza; il carburante ha la pompa di benzina.
+ */
+export function CostBubble({ category, size }: { category: CostCategory; size?: number }) {
+  const palette = usePalette();
+  if (category === 'carburante') return <IconBubble icon="local_gas_station" color={palette.accents.indigo} size={size} />;
+  if (category === 'assicurazione' || category === 'bollo' || category === 'revisione') {
+    return <AdminBubble type={category} size={size} />;
+  }
+  return <CategoryBubble category={category} size={size} />;
 }
 
 const styles = StyleSheet.create({
