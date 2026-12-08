@@ -32,6 +32,9 @@ export const SETTING_KEYS = {
   driveWifiOnly: 'drive_wifi_only',
   /** Cartella del telefono scelta per "Salva sul telefono" (indirizzo content:// di Android). */
   backupFolderUri: 'backup_folder_uri',
+  /** Blocco con impronta o PIN (SPEC.md §10): attivo sì/no e secondi in background prima del blocco. */
+  lockEnabled: 'lock_enabled',
+  lockDelaySeconds: 'lock_delay_seconds',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
@@ -39,7 +42,9 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
 /**
  * Impostazioni di QUESTO telefono: non vanno nei backup e un ripristino non le cambia.
  * Così ripristinare da Drive non scollega Drive, e su un telefono nuovo la spiegazione
- * delle notifiche compare comunque. Tutte le altre impostazioni viaggiano con i dati.
+ * delle notifiche compare comunque. Anche il blocco resta di questo telefono: ripristinare un
+ * backup su un altro telefono non deve attivarlo da solo. Tutte le altre impostazioni
+ * viaggiano con i dati.
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.notificationIntroShown,
@@ -55,6 +60,8 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.driveAutoBackup,
   SETTING_KEYS.driveWifiOnly,
   SETTING_KEYS.backupFolderUri,
+  SETTING_KEYS.lockEnabled,
+  SETTING_KEYS.lockDelaySeconds,
 ]);
 
 export async function getSetting<T>(db: Db, key: SettingKey): Promise<T | null> {

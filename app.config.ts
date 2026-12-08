@@ -26,7 +26,7 @@ const config: ExpoConfig = {
   android: {
     package: IS_DEV ? 'it.miogarage.app.dev' : 'it.miogarage.app',
     // +1 a ogni aggiornamento installato sul telefono (SPEC.md §14.8).
-    versionCode: 6,
+    versionCode: 7,
     // Backup automatico di Android disattivato: valgono solo i backup espliciti dell'app (SPEC.md §5.1).
     allowBackup: false,
     // Icona "auto con campanella": disegni in assets/icon-source, immagini create da scripts/render-icons.js.

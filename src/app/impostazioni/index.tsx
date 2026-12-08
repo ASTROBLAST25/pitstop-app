@@ -1,15 +1,18 @@
 /**
- * Impostazioni (SPEC.md §6.2, S12).
- * Le voci delle fasi successive sono visibili ma disattivate, con la fase in cui arrivano.
+ * Impostazioni (SPEC.md §6.1, §6.2 S12): veicoli, backup, esportazione CSV, notifiche,
+ * sicurezza, tema (solo informativo: segue il telefono), informazioni.
  */
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText, ListRow, Screen, SectionTitle } from '@/components/ui';
+import { lockDelayLabel } from '@/domain/lock';
+import { useLock } from '@/security/lock';
 import { useAppState } from '@/state/app-state';
 
 export default function SettingsScreen() {
   const { vehicles } = useAppState();
+  const lock = useLock();
   return (
     <Screen>
       <View>
@@ -26,6 +29,12 @@ export default function SettingsScreen() {
           subtitle="File ZIP con dati e foto, Google Drive"
           onPress={() => router.push('/impostazioni/backup')}
         />
+        <ListRow
+          icon="table_view"
+          title="Esporta CSV"
+          subtitle="Tabelle da aprire con Excel"
+          onPress={() => router.push('/impostazioni/esporta')}
+        />
       </View>
 
       <View>
@@ -36,7 +45,12 @@ export default function SettingsScreen() {
           subtitle="Avvisi delle scadenze verso le 9:00"
           onPress={() => router.push('/impostazioni/notifiche')}
         />
-        <ListRow icon="lock" title="Blocco con impronta o PIN" subtitle="Disponibile dalla fase 8" disabled />
+        <ListRow
+          icon="lock"
+          title="Sicurezza"
+          subtitle={lock.enabled ? `Blocco con impronta o PIN attivo · dopo ${lockDelayLabel(lock.delaySeconds)}` : 'Blocco con impronta o PIN disattivo'}
+          onPress={() => router.push('/impostazioni/sicurezza')}
+        />
         <ListRow icon="dark_mode" title="Tema" subtitle="Automatico: segue il tema chiaro o scuro del telefono" />
       </View>
 

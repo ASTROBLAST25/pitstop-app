@@ -1,7 +1,8 @@
 /**
  * Struttura principale dell'app (SPEC.md §6.1).
  *
- * Ordine: tema → database → stato dell'app → navigazione.
+ * Ordine: tema → database → stato dell'app → blocco → navigazione.
+ * Se il blocco con impronta o PIN è attivo, la schermata di blocco sta davanti a tutto (S18).
  * Finché il primo avvio non è completato si vedono solo "benvenuto" e "primo-veicolo";
  * dopo, solo le schede e le altre schermate (Stack.Protected). La procedura guidata
  * "configura" è fuori dai due gruppi: serve sia al primo avvio sia dalla scheda Scadenze.
@@ -16,9 +17,11 @@ import { StyleSheet, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useAutoDriveBackup, useStartupNotice } from '@/backup/hooks';
+import { LockScreen } from '@/components/lock-screen';
 import { AppText } from '@/components/ui';
 import { DatabaseProvider } from '@/db/provider';
 import { useNotificationSync, useNotificationTap } from '@/notifications/hooks';
+import { LockProvider, useLock } from '@/security/lock';
 import { AppStateProvider, useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -47,7 +50,9 @@ export default function RootLayout() {
         <StatusBar style="auto" />
         <DatabaseProvider>
           <AppStateProvider>
-            <RootNavigator />
+            <LockProvider>
+              <RootNavigator />
+            </LockProvider>
           </AppStateProvider>
         </DatabaseProvider>
       </ThemeProvider>
@@ -61,7 +66,10 @@ const styles = StyleSheet.create({
 
 function RootNavigator() {
   const { ready, loadError, onboardingDone } = useAppState();
+  const lock = useLock();
   const palette = usePalette();
+  // La schermata iniziale resta finché non si sa se l'app è bloccata: niente dati intravisti.
+  const started = ready && lock.loaded;
   // Notifiche delle scadenze: riprogrammazione e apertura della scheda Scadenze al tocco.
   useNotificationSync();
   useNotificationTap();
@@ -69,10 +77,10 @@ function RootNavigator() {
   useStartupNotice();
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
+    if (started) SplashScreen.hideAsync();
+  }, [started]);
 
-  if (!ready) return null;
+  if (!started) return null;
 
   if (loadError) {
     return (
@@ -84,46 +92,54 @@ function RootNavigator() {
   }
 
   return (
-    <Stack screenOptions={{ contentStyle: { backgroundColor: palette.background } }}>
-      <Stack.Protected guard={!onboardingDone}>
-        <Stack.Screen name="benvenuto" options={{ headerShown: false }} />
-        <Stack.Screen name="primo-veicolo" options={{ title: 'Il tuo veicolo' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={onboardingDone}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="selettore-veicolo" options={{ title: 'Scegli il veicolo', presentation: 'modal' }} />
-        <Stack.Screen name="impostazioni/index" options={{ title: 'Impostazioni' }} />
-        <Stack.Screen name="impostazioni/informazioni" options={{ title: 'Informazioni' }} />
-        <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
-        <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
-        <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
-        <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
-        {/* presentation esplicita: si apre anche sopra il selettore dei veicoli, che è una finestra modale. */}
-        <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo', presentation: 'card' }} />
-        <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />
-        <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
-        <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
-        <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
-        <Stack.Screen name="rifornimento/nuovo" options={{ title: 'Nuovo rifornimento' }} />
-        <Stack.Screen name="rifornimento/[id]" options={{ title: 'Rifornimento' }} />
-        <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
-        <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
-        <Stack.Screen name="piano/nuovo" options={{ title: 'Nuovo piano' }} />
-        <Stack.Screen name="piano/[id]" options={{ title: 'Piano di manutenzione' }} />
-        <Stack.Screen name="piano/copia" options={{ title: 'Copia piani' }} />
-        <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />
-        <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
-        <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />
-        <Stack.Screen
-          name="foto"
-          options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}
-        />
-      </Stack.Protected>
-      {/* Procedura guidata: fuori dai due gruppi, si usa sia al primo avvio sia dopo. */}
-      <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultime esecuzioni e scadenze', presentation: 'card' }} />
-      {/* Backup: fuori dai due gruppi, si usa sia dal benvenuto sia dalle Impostazioni. */}
-      <Stack.Screen name="impostazioni/backup" options={{ title: 'Backup e ripristino' }} />
-      <Stack.Screen name="impostazioni/backup-drive" options={{ title: 'Ripristina da Drive' }} />
-    </Stack>
+    <View style={styles.root}>
+      {/* Con l'app bloccata, le schermate sotto non si raggiungono neanche con TalkBack. */}
+      <View style={styles.root} importantForAccessibility={lock.locked ? 'no-hide-descendants' : 'auto'}>
+        <Stack screenOptions={{ contentStyle: { backgroundColor: palette.background } }}>
+          <Stack.Protected guard={!onboardingDone}>
+            <Stack.Screen name="benvenuto" options={{ headerShown: false }} />
+            <Stack.Screen name="primo-veicolo" options={{ title: 'Il tuo veicolo' }} />
+          </Stack.Protected>
+          <Stack.Protected guard={onboardingDone}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="selettore-veicolo" options={{ title: 'Scegli il veicolo', presentation: 'modal' }} />
+            <Stack.Screen name="impostazioni/index" options={{ title: 'Impostazioni' }} />
+            <Stack.Screen name="impostazioni/informazioni" options={{ title: 'Informazioni' }} />
+            <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
+            <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
+            <Stack.Screen name="impostazioni/sicurezza" options={{ title: 'Sicurezza' }} />
+            <Stack.Screen name="impostazioni/esporta" options={{ title: 'Esporta CSV' }} />
+            <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
+            <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
+            {/* presentation esplicita: si apre anche sopra il selettore dei veicoli, che è una finestra modale. */}
+            <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo', presentation: 'card' }} />
+            <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />
+            <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
+            <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
+            <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
+            <Stack.Screen name="rifornimento/nuovo" options={{ title: 'Nuovo rifornimento' }} />
+            <Stack.Screen name="rifornimento/[id]" options={{ title: 'Rifornimento' }} />
+            <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
+            <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
+            <Stack.Screen name="piano/nuovo" options={{ title: 'Nuovo piano' }} />
+            <Stack.Screen name="piano/[id]" options={{ title: 'Piano di manutenzione' }} />
+            <Stack.Screen name="piano/copia" options={{ title: 'Copia piani' }} />
+            <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />
+            <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
+            <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />
+            <Stack.Screen
+              name="foto"
+              options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}
+            />
+          </Stack.Protected>
+          {/* Procedura guidata: fuori dai due gruppi, si usa sia al primo avvio sia dopo. */}
+          <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultime esecuzioni e scadenze', presentation: 'card' }} />
+          {/* Backup: fuori dai due gruppi, si usa sia dal benvenuto sia dalle Impostazioni. */}
+          <Stack.Screen name="impostazioni/backup" options={{ title: 'Backup e ripristino' }} />
+          <Stack.Screen name="impostazioni/backup-drive" options={{ title: 'Ripristina da Drive' }} />
+        </Stack>
+      </View>
+      <LockScreen />
+    </View>
   );
 }
