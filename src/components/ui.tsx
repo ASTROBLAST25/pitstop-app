@@ -207,6 +207,7 @@ export function ChoiceField<T extends string>({
   error,
   hint,
   required = false,
+  extra,
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
@@ -215,6 +216,8 @@ export function ChoiceField<T extends string>({
   error?: string;
   hint?: string;
   required?: boolean;
+  /** Un pulsante in più dopo l'ultima scelta, con lo stesso aspetto (es. "+ Nuova"). */
+  extra?: { label: string; icon: IconName; onPress: () => void; accessibilityLabel?: string };
 }) {
   const palette = usePalette();
   return (
@@ -241,6 +244,16 @@ export function ChoiceField<T extends string>({
             </Pressable>
           );
         })}
+        {extra ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={extra.accessibilityLabel ?? extra.label}
+            onPress={extra.onPress}
+            style={[styles.chip, { backgroundColor: palette.surface, borderColor: palette.primary }]}>
+            <Icon name={extra.icon} size={16} color={palette.primary} />
+            <Text style={{ color: palette.primary, fontSize: 15 }}>{extra.label}</Text>
+          </Pressable>
+        ) : null}
       </View>
       {error ? (
         <AppText variant="caption" color={palette.danger}>

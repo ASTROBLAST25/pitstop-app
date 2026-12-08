@@ -1,39 +1,154 @@
 /**
- * Categorie dell'utente (v1.1, SPEC.md §5.3, §6.2 "Categorie", P36): nome e icona, da Impostazioni →
- * Categorie. Quelle già pronte (service.ts) restano fisse; eliminando una categoria dell'utente, i
- * suoi interventi e piani passano ad "Altro".
+ * Categorie dell'utente (v1.1, SPEC.md §5.3, §6.2 "Categorie", P36 e P38): nome, icona e colore, da
+ * Impostazioni → Categorie o dai moduli. Delle categorie già pronte (service.ts) si cambiano icona e
+ * colore, non il nome; eliminando una categoria dell'utente, i suoi interventi e piani passano ad
+ * "Altro".
  */
 import type { IconName } from '@/components/ui';
+import { ACCENT_CHOICES, isAccentName, type AccentName } from '@/theme/colors';
 
-import { allCategories } from './service';
+import { allCategories, builtInDefaults, type BuiltInCategory } from './service';
 
-/** Icone tra cui scegliere, la prima è quella proposta. */
-export const CUSTOM_CATEGORY_ICONS: readonly IconName[] = [
-  'label',
-  'build',
-  'handyman',
-  'engineering',
-  'car_repair',
-  'directions_car',
-  'local_car_wash',
-  'cleaning_services',
-  'ac_unit',
-  'air',
-  'water_drop',
-  'oil_barrel',
-  'tire_repair',
-  'battery_charging_full',
-  'electrical_services',
-  'lightbulb',
-  'speed',
-  'key',
-  'shield',
-  'local_parking',
-  'toll',
-  'receipt_long',
-  'music_note',
-  'star',
+/**
+ * Icone tra cui scegliere, divise in gruppi con un titolo (scelte dall'utente l'08/12/2026, P38).
+ * Il nome italiano serve a TalkBack. Le 24 icone della prima versione ci sono tutte: le categorie
+ * create prima le ritrovano.
+ */
+export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { icon: IconName; label: string }[] }[] = [
+  {
+    title: 'Parti dell\'auto',
+    icons: [
+      { icon: 'build', label: 'Attrezzi' },
+      { icon: 'handyman', label: 'Riparazioni' },
+      { icon: 'engineering', label: 'Meccanico' },
+      { icon: 'car_repair', label: 'Officina' },
+      { icon: 'settings', label: 'Ingranaggi' },
+      { icon: 'oil_barrel', label: 'Olio' },
+      { icon: 'water_drop', label: 'Liquidi' },
+      { icon: 'ac_unit', label: 'Clima' },
+      { icon: 'mode_fan', label: 'Ventola' },
+      { icon: 'thermostat', label: 'Temperatura' },
+      { icon: 'air', label: 'Aria' },
+      { icon: 'filter_alt', label: 'Filtro' },
+      { icon: 'tire_repair', label: 'Gomme' },
+      { icon: 'battery_charging_full', label: 'Batteria' },
+      { icon: 'electrical_services', label: 'Impianto elettrico' },
+      { icon: 'electric_bolt', label: 'Elettricità' },
+      { icon: 'lightbulb', label: 'Lampadine' },
+      { icon: 'highlight', label: 'Fari' },
+      { icon: 'speed', label: 'Contachilometri' },
+      { icon: 'propane_tank', label: 'GPL o metano' },
+      { icon: 'local_gas_station', label: 'Carburante' },
+      { icon: 'ev_station', label: 'Ricarica' },
+      { icon: 'airline_seat_recline_normal', label: 'Sedili' },
+      { icon: 'window', label: 'Vetri' },
+      { icon: 'door_front', label: 'Portiere' },
+      { icon: 'directions_car', label: 'Auto' },
+      { icon: 'car_crash', label: 'Incidente' },
+      { icon: 'compress', label: 'Ammortizzatori' },
+    ],
+  },
+  {
+    title: 'Pulizia e cura',
+    icons: [
+      { icon: 'local_car_wash', label: 'Autolavaggio' },
+      { icon: 'cleaning_services', label: 'Pulizia' },
+      { icon: 'soap', label: 'Sapone' },
+      { icon: 'sanitizer', label: 'Igienizzante' },
+      { icon: 'wash', label: 'Lavaggio a mano' },
+      { icon: 'shower', label: 'Getto d\'acqua' },
+      { icon: 'vacuum', label: 'Aspirapolvere' },
+      { icon: 'cleaning_bucket', label: 'Secchio' },
+      { icon: 'mop', label: 'Mocio' },
+      { icon: 'auto_awesome', label: 'Lucidatura' },
+      { icon: 'brush', label: 'Spazzola' },
+      { icon: 'format_paint', label: 'Vernice' },
+      { icon: 'imagesearch_roller', label: 'Ritocchi' },
+      { icon: 'air_freshener', label: 'Profumatore' },
+      { icon: 'dry_cleaning', label: 'Tappezzeria' },
+      { icon: 'pets', label: 'Animali' },
+      { icon: 'sunny', label: 'Sole' },
+      { icon: 'umbrella', label: 'Pioggia' },
+      { icon: 'eco', label: 'Ecologico' },
+      { icon: 'recycling', label: 'Riciclo' },
+    ],
+  },
+  {
+    title: 'Documenti e pagamenti',
+    icons: [
+      { icon: 'label', label: 'Etichetta' },
+      { icon: 'receipt_long', label: 'Scontrino' },
+      { icon: 'receipt', label: 'Ricevuta' },
+      { icon: 'description', label: 'Documento' },
+      { icon: 'contract', label: 'Contratto' },
+      { icon: 'fact_check', label: 'Controlli' },
+      { icon: 'assignment', label: 'Pratica' },
+      { icon: 'folder', label: 'Cartella' },
+      { icon: 'badge', label: 'Patente' },
+      { icon: 'id_card', label: 'Tessera' },
+      { icon: 'payments', label: 'Contanti' },
+      { icon: 'euro', label: 'Euro' },
+      { icon: 'credit_card', label: 'Carta' },
+      { icon: 'account_balance', label: 'Banca' },
+      { icon: 'account_balance_wallet', label: 'Portafoglio' },
+      { icon: 'savings', label: 'Risparmi' },
+      { icon: 'request_quote', label: 'Preventivo' },
+      { icon: 'shopping_cart', label: 'Acquisti' },
+      { icon: 'sell', label: 'Vendita' },
+      { icon: 'handshake', label: 'Accordo' },
+      { icon: 'gavel', label: 'Multe' },
+      { icon: 'local_police', label: 'Polizia' },
+      { icon: 'shield', label: 'Assicurazione' },
+      { icon: 'verified_user', label: 'Garanzia' },
+    ],
+  },
+  {
+    title: 'Viaggi e accessori',
+    icons: [
+      { icon: 'star', label: 'Preferito' },
+      { icon: 'key', label: 'Chiavi' },
+      { icon: 'local_parking', label: 'Parcheggio' },
+      { icon: 'toll', label: 'Pedaggio' },
+      { icon: 'map', label: 'Mappa' },
+      { icon: 'route', label: 'Percorso' },
+      { icon: 'navigation', label: 'Navigatore' },
+      { icon: 'luggage', label: 'Valigie' },
+      { icon: 'backpack', label: 'Zaino' },
+      { icon: 'car_rental', label: 'Noleggio' },
+      { icon: 'local_shipping', label: 'Furgone' },
+      { icon: 'two_wheeler', label: 'Moto' },
+      { icon: 'pedal_bike', label: 'Bici' },
+      { icon: 'camping', label: 'Campeggio' },
+      { icon: 'beach_access', label: 'Mare' },
+      { icon: 'downhill_skiing', label: 'Neve' },
+      { icon: 'music_note', label: 'Musica' },
+      { icon: 'phone_android', label: 'Telefono' },
+      { icon: 'bluetooth', label: 'Bluetooth' },
+      { icon: 'usb', label: 'USB' },
+      { icon: 'videocam', label: 'Telecamera' },
+      { icon: 'child_friendly', label: 'Seggiolino' },
+      { icon: 'medical_services', label: 'Pronto soccorso' },
+      { icon: 'warning', label: 'Triangolo' },
+      { icon: 'fire_extinguisher', label: 'Estintore' },
+      { icon: 'sos', label: 'Emergenza' },
+    ],
+  },
 ];
+
+/** Tutte le icone tra cui scegliere. */
+export const CUSTOM_CATEGORY_ICONS: readonly IconName[] = CATEGORY_ICON_GROUPS.flatMap((g) => g.icons.map((i) => i.icon));
+
+/** L'icona proposta per una categoria nuova. */
+export const DEFAULT_CATEGORY_ICON: IconName = 'label';
+
+/** Nome italiano di un'icona, per TalkBack. */
+export function iconLabel(icon: IconName): string {
+  for (const group of CATEGORY_ICON_GROUPS) {
+    const found = group.icons.find((i) => i.icon === icon);
+    if (found) return found.label;
+  }
+  return icon.replace(/_/g, ' ');
+}
 
 export function isCustomCategoryIcon(icon: string): icon is IconName {
   return (CUSTOM_CATEGORY_ICONS as readonly string[]).includes(icon);
@@ -45,10 +160,12 @@ export const MAX_CUSTOM_CATEGORIES = 30;
 export interface CategoryDraft {
   name: string;
   icon: string;
+  /** Uno dei 9 colori; null = grigio (solo le categorie create prima che ci fossero i colori). */
+  color: AccentName | null;
 }
 
 export type CategoryValidation =
-  | { ok: true; value: { name: string; icon: IconName } }
+  | { ok: true; value: { name: string; icon: IconName; color: AccentName | null } }
   | { ok: false; errors: Partial<Record<keyof CategoryDraft, string>> };
 
 /** Per confrontare i nomi: senza maiuscole, accenti e spazi in più. */
@@ -63,7 +180,8 @@ export function categoryNameKey(name: string): string {
 
 /**
  * Nome obbligatorio (al massimo 30 caratteri) e diverso da tutte le altre categorie, comprese
- * quelle già pronte; icona tra quelle proposte. `editingKey`: la categoria che si sta modificando.
+ * quelle già pronte (anche nascoste); icona tra quelle proposte; colore tra i 9 dell'app.
+ * `editingKey`: la categoria che si sta modificando.
  */
 export function validateCategoryDraft(draft: CategoryDraft, editingKey: string | null = null): CategoryValidation {
   const errors: Partial<Record<keyof CategoryDraft, string>> = {};
@@ -76,8 +194,46 @@ export function validateCategoryDraft(draft: CategoryDraft, editingKey: string |
     if (same) errors.name = same.custom ? 'Hai già una categoria con questo nome.' : `"${same.label}" c'è già tra le categorie pronte.`;
   }
   if (!isCustomCategoryIcon(draft.icon)) errors.icon = "Scegli un'icona.";
+  if (draft.color !== null && !isAccentName(draft.color)) errors.color = 'Scegli un colore.';
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name, icon: draft.icon as IconName } };
+  return { ok: true, value: { name, icon: draft.icon as IconName, color: draft.color } };
+}
+
+/**
+ * Icona e colore scelti per una categoria pronta, come si salvano: null dove sono quelli di
+ * partenza. L'icona può essere quella di partenza (anche se non è tra le proposte) o una proposta.
+ */
+export function builtInChanges(
+  key: BuiltInCategory,
+  draft: { icon: string; color: AccentName | null },
+): { ok: true; value: { icon: IconName | null; color: AccentName | null } } | { ok: false; error: string } {
+  const defaults = builtInDefaults(key);
+  if (draft.icon !== defaults.icon && !isCustomCategoryIcon(draft.icon)) return { ok: false, error: "Scegli un'icona." };
+  if (draft.color !== null && !isAccentName(draft.color)) return { ok: false, error: 'Scegli un colore.' };
+  return {
+    ok: true,
+    value: {
+      icon: draft.icon === defaults.icon ? null : (draft.icon as IconName),
+      color: draft.color === defaults.accent ? null : draft.color,
+    },
+  };
+}
+
+/**
+ * Il colore proposto per una categoria nuova: il primo dei 9 che non usa nessun'altra categoria
+ * dell'utente; se li usano già tutti, il primo tra i meno usati.
+ */
+export function firstFreeAccent(used: readonly (AccentName | null)[]): AccentName {
+  let best = ACCENT_CHOICES[0].name;
+  let bestCount = Infinity;
+  for (const { name } of ACCENT_CHOICES) {
+    const count = used.filter((u) => u === name).length;
+    if (count < bestCount) {
+      best = name;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /** "3 interventi e 1 piano", "nessun intervento o piano". */

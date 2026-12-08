@@ -7,13 +7,13 @@
  */
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { listCustomCategories } from '@/db/categories';
+import { loadCategoryData } from '@/db/categories';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { listVehicles, type VehicleWithKm } from '@/db/vehicles';
 import { isCustomCategoryIcon } from '@/domain/categories';
 import { nowTimestamp } from '@/domain/clock';
-import { allCategories, categoryInfo, setCustomCategories, type CategoryInfo } from '@/domain/service';
+import { allCategories, categoryInfo, setCategoryData, type CategoryInfo } from '@/domain/service';
 import { updateScadenzeWidget } from '@/widget/task-handler';
 
 interface LoadedState {
@@ -53,14 +53,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [vehicles, onboardingDone, savedId, customCategories] = await Promise.all([
+      const [vehicles, onboardingDone, savedId, categoryData] = await Promise.all([
         listVehicles(db),
         getSetting<boolean>(db, SETTING_KEYS.onboardingDone),
         getSetting<string>(db, SETTING_KEYS.selectedVehicleId),
-        listCustomCategories(db),
+        loadCategoryData(db),
       ]);
-      // Prima di tutto il resto: nomi e icone delle categorie servono a tutte le schermate.
-      setCustomCategories(customCategories, isCustomCategoryIcon);
+      // Prima di tutto il resto: nomi, icone e colori delle categorie servono a tutte le schermate.
+      setCategoryData(categoryData, isCustomCategoryIcon);
       // Se il veicolo selezionato non c'è più (eliminato o archiviato), si passa al primo attivo.
       const active = vehicles.filter((v) => !v.archived);
       const selected = active.find((v) => v.id === savedId) ?? active[0] ?? null;

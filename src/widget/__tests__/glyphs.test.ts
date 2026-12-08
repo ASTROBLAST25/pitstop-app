@@ -31,7 +31,7 @@ describe('widget: caratteri delle icone', () => {
   });
 
   test('un\'icona che non c\'è diventa quella di riserva', () => {
-    expect(glyph('pets')).toBe(glyph('label'));
+    expect(glyph('home')).toBe(glyph('label'));
     expect(glyph('payments')).toBe(String.fromCharCode(SYMBOLS.payments));
   });
 });

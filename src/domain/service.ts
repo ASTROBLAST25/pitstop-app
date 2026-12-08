@@ -6,12 +6,14 @@
  * servono anche a proporre i piani della stessa categoria ("Piani eseguiti").
  *
  * Categorie dell'utente (v1.1, SPEC.md §5.3 tabella custom_categories, P36): si aggiungono a quelle
- * già pronte, che restano fisse. La chiave è l'id della riga, che comincia con "c_". L'elenco sta in
- * memoria (setCustomCategories, chiamata da app-state a ogni refresh) perché nome e icona servono
- * in tanti punti senza accesso al database. Una chiave sconosciuta (categoria eliminata, o di una
+ * già pronte. La chiave è l'id della riga, che comincia con "c_". Delle categorie pronte l'utente
+ * può cambiare icona e colore e toglierle dai moduli, non il nome (tabella builtin_categories,
+ * P38). L'elenco sta in memoria (setCategoryData, chiamata da app-state a ogni refresh) perché
+ * nome, icona e colore servono in tanti punti senza accesso al database. Una chiave sconosciuta (categoria eliminata, o di una
  * versione futura) si mostra come "Altro".
  */
 import type { IconName } from '@/components/ui';
+import { isAccentName, type AccentName } from '@/theme/colors';
 
 import { isValidIsoDate, type IsoDate } from './clock';
 import { parseEuroInput, parseIntegerInput } from './format';
@@ -38,22 +40,31 @@ export interface CategoryInfo {
   key: ServiceCategory;
   label: string;
   icon: IconName;
+  /** Uno dei 9 colori degli ambiti; null = grigio. */
+  accent: AccentName | null;
   /** true per le categorie aggiunte dall'utente. */
   custom: boolean;
+  /**
+   * true se l'icona l'ha scelta l'utente (categoria sua, o pronta con l'icona cambiata): allora
+   * vale anche per i piani del modello, che altrimenti hanno un'icona propria (planIcon).
+   */
+  iconChosen: boolean;
+  /** true per una categoria pronta che l'utente ha tolto dai moduli (resta negli elenchi e nei dati). */
+  hidden: boolean;
 }
 
-/** Le categorie già pronte (fisse). */
-export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string; icon: IconName }[] = [
-  { key: 'tagliando', label: 'Tagliando', icon: 'build' },
-  { key: 'olio_filtri', label: 'Olio e filtri', icon: 'oil_barrel' },
-  { key: 'candele', label: 'Candele', icon: 'bolt' },
-  { key: 'gomme', label: 'Gomme', icon: 'tire_repair' },
-  { key: 'freni', label: 'Freni', icon: 'stop_circle' },
-  { key: 'distribuzione', label: 'Distribuzione e cinghie', icon: 'settings' },
-  { key: 'batteria', label: 'Batteria', icon: 'battery_charging_full' },
-  { key: 'impianto_gpl', label: 'Impianto GPL', icon: 'propane_tank' },
-  { key: 'carrozzeria', label: 'Carrozzeria e vetri', icon: 'car_repair' },
-  { key: 'altro', label: 'Altro', icon: 'more_horiz' },
+/** Le categorie già pronte, con icona e colore di partenza (l'utente li può cambiare, v1.1). */
+export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string; icon: IconName; accent: AccentName | null }[] = [
+  { key: 'tagliando', label: 'Tagliando', icon: 'build', accent: 'blue' },
+  { key: 'olio_filtri', label: 'Olio e filtri', icon: 'oil_barrel', accent: 'brown' },
+  { key: 'candele', label: 'Candele', icon: 'bolt', accent: 'purple' },
+  { key: 'gomme', label: 'Gomme', icon: 'tire_repair', accent: 'slate' },
+  { key: 'freni', label: 'Freni', icon: 'stop_circle', accent: 'pink' },
+  { key: 'distribuzione', label: 'Distribuzione e cinghie', icon: 'settings', accent: 'indigo' },
+  { key: 'batteria', label: 'Batteria', icon: 'battery_charging_full', accent: 'olive' },
+  { key: 'impianto_gpl', label: 'Impianto GPL', icon: 'propane_tank', accent: 'sky' },
+  { key: 'carrozzeria', label: 'Carrozzeria e vetri', icon: 'car_repair', accent: 'teal' },
+  { key: 'altro', label: 'Altro', icon: 'more_horiz', accent: null },
 ];
 
 /** Massimo di foto per intervento (SPEC.md §12, P12). */
@@ -61,10 +72,7 @@ export const MAX_PHOTOS = 10;
 /** Importo massimo accettato: 100.000 €, per intercettare errori di battitura. */
 export const MAX_COST_CENTS = 10_000_000;
 
-const BUILT_IN: readonly CategoryInfo[] = SERVICE_CATEGORIES.map((c) => ({ ...c, custom: false }));
-const OTHER = BUILT_IN[BUILT_IN.length - 1];
-
-let customCategories: readonly CategoryInfo[] = [];
+const DEFAULTS: readonly CategoryInfo[] = SERVICE_CATEGORIES.map((c) => ({ ...c, custom: false, iconChosen: false, hidden: false }));
 
 /** Prefisso delle chiavi delle categorie dell'utente. */
 export const CUSTOM_CATEGORY_PREFIX = 'c_';
@@ -73,28 +81,105 @@ export function isCustomCategoryKey(key: string): key is CustomCategoryKey {
   return key.startsWith(CUSTOM_CATEGORY_PREFIX);
 }
 
-/**
- * Aggiorna l'elenco in memoria delle categorie dell'utente (dal database). Un'icona sconosciuta
- * (per esempio da un backup di una versione futura) diventa l'etichetta.
- */
-export function setCustomCategories(
-  list: readonly { id: string; name: string; icon: string }[],
-  knownIcon: (icon: string) => icon is IconName,
-): void {
-  customCategories = list
-    .filter((c) => isCustomCategoryKey(c.id))
-    .map((c) => ({
-      key: c.id as CustomCategoryKey,
-      label: c.name,
-      icon: knownIcon(c.icon) ? c.icon : 'label',
-      custom: true,
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'it', { sensitivity: 'base' }));
+export function isBuiltInCategory(key: string): key is BuiltInCategory {
+  return SERVICE_CATEGORIES.some((c) => c.key === key);
 }
 
-/** Tutte le categorie per i moduli: quelle già pronte, poi quelle dell'utente, "Altro" per ultima. */
+/** Icona e colore di partenza di una categoria pronta (per "Ripristina com'era"). */
+export function builtInDefaults(key: BuiltInCategory): { icon: IconName; accent: AccentName | null } {
+  const found = SERVICE_CATEGORIES.find((c) => c.key === key) ?? SERVICE_CATEGORIES[SERVICE_CATEGORIES.length - 1];
+  return { icon: found.icon, accent: found.accent };
+}
+
+/** Una categoria dell'utente come sta nel database. */
+export interface StoredCustomCategory {
+  id: string;
+  name: string;
+  icon: string;
+  color: string | null;
+}
+
+/** Quello che l'utente ha cambiato di una categoria pronta (NULL = com'era). */
+export interface StoredBuiltInCategory {
+  key: string;
+  icon: string | null;
+  color: string | null;
+  hidden: boolean;
+}
+
+export interface CategoryData {
+  custom: readonly StoredCustomCategory[];
+  builtIn: readonly StoredBuiltInCategory[];
+}
+
+/**
+ * Le categorie come le vedono schermate e widget: quelle pronte con le modifiche dell'utente,
+ * poi le sue in ordine di nome. Icone e colori sconosciuti (per esempio da un backup di una
+ * versione futura) valgono come quelli di partenza: l'etichetta e il grigio per le categorie
+ * dell'utente, quelli originali per le pronte. "Altro" non si nasconde mai.
+ */
+export function resolveCategories(
+  data: CategoryData,
+  knownIcon: (icon: string) => icon is IconName,
+): { builtIn: CategoryInfo[]; custom: CategoryInfo[] } {
+  const builtIn = DEFAULTS.map((c) => {
+    const pref = data.builtIn.find((p) => p.key === c.key);
+    if (!pref) return c;
+    const icon = pref.icon !== null && knownIcon(pref.icon) ? pref.icon : null;
+    return {
+      ...c,
+      icon: icon ?? c.icon,
+      accent: isAccentName(pref.color) ? pref.color : c.accent,
+      iconChosen: icon !== null && icon !== c.icon,
+      hidden: c.key !== 'altro' && pref.hidden,
+    };
+  });
+  const custom = data.custom
+    .filter((c) => isCustomCategoryKey(c.id))
+    .map(
+      (c): CategoryInfo => ({
+        key: c.id as CustomCategoryKey,
+        label: c.name,
+        icon: knownIcon(c.icon) ? c.icon : 'label',
+        accent: isAccentName(c.color) ? c.color : null,
+        custom: true,
+        iconChosen: true,
+        hidden: false,
+      }),
+    )
+    .sort((a, b) => a.label.localeCompare(b.label, 'it', { sensitivity: 'base' }));
+  return { builtIn, custom };
+}
+
+let builtInCategories: readonly CategoryInfo[] = DEFAULTS;
+let customCategories: readonly CategoryInfo[] = [];
+
+/**
+ * Aggiorna l'elenco in memoria delle categorie (dal database): quelle dell'utente e le modifiche
+ * a quelle pronte. La chiama app-state a ogni refresh.
+ */
+export function setCategoryData(data: CategoryData, knownIcon: (icon: string) => icon is IconName): void {
+  const resolved = resolveCategories(data, knownIcon);
+  builtInCategories = resolved.builtIn;
+  customCategories = resolved.custom;
+}
+
+const other = () => builtInCategories[builtInCategories.length - 1];
+
+/**
+ * Tutte le categorie, anche quelle nascoste: quelle già pronte, poi quelle dell'utente, "Altro"
+ * per ultima. Per le scelte dei moduli usa `visibleCategories`.
+ */
 export function allCategories(): readonly CategoryInfo[] {
-  return [...BUILT_IN.slice(0, -1), ...customCategories, OTHER];
+  return [...builtInCategories.slice(0, -1), ...customCategories, other()];
+}
+
+/**
+ * Le scelte di un modulo: senza le categorie nascoste, tranne quella già scelta (un intervento
+ * vecchio con una categoria nascosta la mostra ancora).
+ */
+export function visibleCategories(categories: readonly CategoryInfo[], current: string | null = null): CategoryInfo[] {
+  return categories.filter((c) => !c.hidden || c.key === current);
 }
 
 /** Solo le categorie dell'utente, in ordine di nome. */
@@ -102,9 +187,9 @@ export function customCategoryList(): readonly CategoryInfo[] {
   return customCategories;
 }
 
-/** Nome e icona di una categoria; una chiave sconosciuta vale "Altro". Nelle schermate usa `useCategoryInfo`. */
+/** Nome, icona e colore di una categoria; una chiave sconosciuta vale "Altro". Nelle schermate usa `useCategoryInfo`. */
 export function categoryInfo(key: string): CategoryInfo {
-  return BUILT_IN.find((c) => c.key === key) ?? customCategories.find((c) => c.key === key) ?? OTHER;
+  return builtInCategories.find((c) => c.key === key) ?? customCategories.find((c) => c.key === key) ?? other();
 }
 
 export function categoryLabel(key: string): string {
@@ -117,7 +202,7 @@ export function categoryIcon(key: string): IconName {
 
 /** true per una categoria che esiste: già pronta o dell'utente. */
 export function isServiceCategory(value: string): value is ServiceCategory {
-  return BUILT_IN.some((c) => c.key === value) || customCategories.some((c) => c.key === value);
+  return isBuiltInCategory(value) || customCategories.some((c) => c.key === value);
 }
 
 export interface ServiceRecord {

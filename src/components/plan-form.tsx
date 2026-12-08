@@ -2,7 +2,8 @@
  * Modulo del piano di manutenzione (SPEC.md §6.2, S6): nome, categoria, intervalli,
  * ultima esecuzione (facoltativa: senza, il piano resta "da completare") e note.
  */
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { listReadings } from '@/db/odometer';
@@ -11,8 +12,10 @@ import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
-import type { ServiceCategory } from '@/domain/service';
+import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
+import { visibleCategories, type ServiceCategory } from '@/domain/service';
 import { useAppState } from '@/state/app-state';
+import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { SPACING } from '@/theme/colors';
 
 import { notify } from './confirm';
@@ -50,7 +53,12 @@ function initialDraft(props: Props): PlanDraft {
 export function PlanForm(props: Props) {
   const db = useDb();
   const { categories } = useAppState();
-  const categoryOptions = categories.map((c) => ({ value: c.key, label: c.label }));
+  // Le categorie nascoste non si propongono, tranne quella che il piano ha già (P38).
+  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.plan.category : null).map((c) => ({
+    value: c.key,
+    label: c.label,
+  }));
+  const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.plan.vehicleId;
   const [draft, setDraft] = useState<PlanDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
@@ -60,6 +68,17 @@ export function PlanForm(props: Props) {
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
+
+  // "+ Nuova" categoria: tornando qui, quella appena creata è già scelta (P38).
+  const [categoryRequest] = useState(newCategoryRequest);
+  useEffect(
+    () =>
+      onCategoryCreated(categoryRequest, (key) => {
+        setDraft((prev) => ({ ...prev, category: key as ServiceCategory }));
+        setErrors((prev) => ({ ...prev, category: undefined }));
+      }),
+    [categoryRequest],
+  );
 
   const save = async () => {
     if (saving) return;
@@ -106,7 +125,17 @@ export function PlanForm(props: Props) {
           value={draft.category}
           onChange={(v) => update('category', v)}
           error={errors.category}
-          hint="Quando registri un intervento di questa categoria, il piano viene proposto tra i lavori fatti. Mancano le tue? Aggiungile in Impostazioni → Categorie."
+          hint="Quando registri un intervento di questa categoria, il piano viene proposto tra i lavori fatti."
+          extra={
+            canAddCategory
+              ? {
+                  label: 'Nuova',
+                  icon: 'add',
+                  accessibilityLabel: 'Nuova categoria',
+                  onPress: () => router.push({ pathname: '/impostazioni/categoria', params: { modulo: categoryRequest } }),
+                }
+              : undefined
+          }
         />
         <TextField
           label="Ogni quanti km"

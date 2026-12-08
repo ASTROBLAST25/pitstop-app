@@ -8,6 +8,26 @@
  */
 export type AccentName = 'blue' | 'indigo' | 'purple' | 'pink' | 'teal' | 'sky' | 'brown' | 'slate' | 'olive';
 
+/**
+ * I 9 colori degli ambiti con il loro nome, nell'ordine in cui si scelgono per una categoria
+ * (v1.1, SPEC.md §6.2 "Categorie"); il nome serve a TalkBack.
+ */
+export const ACCENT_CHOICES: readonly { name: AccentName; label: string }[] = [
+  { name: 'blue', label: 'Blu' },
+  { name: 'sky', label: 'Azzurro' },
+  { name: 'teal', label: 'Verde acqua' },
+  { name: 'olive', label: 'Verde oliva' },
+  { name: 'brown', label: 'Marrone' },
+  { name: 'pink', label: 'Rosa' },
+  { name: 'purple', label: 'Viola' },
+  { name: 'indigo', label: 'Indaco' },
+  { name: 'slate', label: 'Ardesia' },
+];
+
+export function isAccentName(value: unknown): value is AccentName {
+  return typeof value === 'string' && ACCENT_CHOICES.some((c) => c.name === value);
+}
+
 export interface Palette {
   background: string;
   surface: string;

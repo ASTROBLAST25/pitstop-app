@@ -29,7 +29,7 @@ export default function SettingsScreen() {
         <ListRow
           icon="category"
           title="Categorie"
-          subtitle="Categorie di interventi e piani: aggiungi le tue"
+          subtitle="Aggiungi le tue, cambia icone e colori, nascondi quelle che non usi"
           onPress={() => router.push('/impostazioni/categorie')}
         />
         <ListRow

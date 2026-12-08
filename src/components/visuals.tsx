@@ -9,7 +9,7 @@ import type { CostCategory } from '@/domain/costs';
 import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
 import { useCategoryInfo } from '@/state/app-state';
-import { adminColor, ADMIN_ICONS, categoryColor, FUEL_ACCENTS, planIcon } from '@/theme/accents';
+import { accentColor, adminColor, ADMIN_ICONS, FUEL_ACCENTS, planIcon } from '@/theme/accents';
 import { usePalette } from '@/theme/use-palette';
 
 import { Icon, type IconName } from './ui';
@@ -40,8 +40,8 @@ export function CategoryBubble({
 }) {
   const palette = usePalette();
   const categoryOf = useCategoryInfo();
-  const icon = planIcon({ category, templateItemKey }, (key) => categoryOf(key).icon);
-  return <IconBubble icon={icon} color={categoryColor(category, palette)} size={size} />;
+  const icon = planIcon({ category, templateItemKey }, categoryOf);
+  return <IconBubble icon={icon} color={accentColor(categoryOf(category).accent, palette)} size={size} />;
 }
 
 /** Cerchio con l'icona e il colore di un tipo di scadenza amministrativa. */

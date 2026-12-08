@@ -1,5 +1,5 @@
 /** Widget "Prossime scadenze" (v1.1, SPEC.md §9.7, P37): cosa mostra e da dove lo legge. */
-import { createCustomCategory } from '@/db/categories';
+import { createCustomCategory, setBuiltInCategoryLook } from '@/db/categories';
 import { prepareDatabase, type Db } from '@/db/database';
 import { createDeadline } from '@/db/deadlines';
 import { createPlan } from '@/db/plans';
@@ -99,7 +99,7 @@ describe('widget: cosa mostra', () => {
   test('piani: icona della categoria, anche di quelle tue lette dal database (ad app chiusa)', async () => {
     const db = await freshDb();
     const punto = await addCar(db, 'Punto');
-    const wash = await createCustomCategory(db, { name: 'Lavaggio', icon: 'local_car_wash' });
+    const wash = await createCustomCategory(db, { name: 'Lavaggio', icon: 'local_car_wash', color: null });
     const plan = (name: string, category: string, baselineDate: string) =>
       createPlan(db, punto, {
         name,
@@ -116,6 +116,30 @@ describe('widget: cosa mostra', () => {
     expect(model.kind === 'vehicle' ? model.rows.map((r) => [r.title, r.icon, r.accent]) : null).toEqual([
       ['Pastiglie', 'stop_circle', 'pink'],
       ['Lavaggio completo', 'local_car_wash', null],
+    ]);
+  });
+
+  test("colori e icone scelti dall'utente si vedono anche nel widget (P38)", async () => {
+    const db = await freshDb();
+    const punto = await addCar(db, 'Punto');
+    const wash = await createCustomCategory(db, { name: 'Lavaggio', icon: 'local_car_wash', color: 'sky' });
+    await setBuiltInCategoryLook(db, 'freni', { icon: 'warning', color: 'teal' });
+    const plan = (name: string, category: string, baselineDate: string) =>
+      createPlan(db, punto, {
+        name,
+        category: category as 'altro',
+        intervalKm: null,
+        intervalMonths: 3,
+        baselineDate,
+        baselineKm: null,
+        notes: null,
+      });
+    await plan('Pastiglie', 'freni', '2026-10-01');
+    await plan('Lavaggio completo', wash, '2026-11-01');
+    const model = await loadWidgetModel(db, TODAY);
+    expect(model.kind === 'vehicle' ? model.rows.map((r) => [r.title, r.icon, r.accent]) : null).toEqual([
+      ['Pastiglie', 'warning', 'teal'],
+      ['Lavaggio completo', 'local_car_wash', 'sky'],
     ]);
   });
 

@@ -7,7 +7,7 @@
  * Qui solo calcoli (provati con Jest); la grafica è in widget.tsx.
  */
 import type { IconName } from '@/components/ui';
-import { listCustomCategories } from '@/db/categories';
+import { loadCategoryData } from '@/db/categories';
 import { MIGRATIONS } from '@/db/migrations';
 import type { Db } from '@/db/database';
 import { getSchemaVersion } from '@/db/database';
@@ -19,8 +19,8 @@ import { isCustomCategoryIcon } from '@/domain/categories';
 import { deadlineTitle } from '@/domain/deadline';
 import { formatDate, groupThousands } from '@/domain/format';
 import { daysBetween, describePlan, isTyreType, statusLabel, type DueStatus, type PlanSchedule } from '@/domain/schedule';
-import { categoryIcon } from '@/domain/service';
-import { ADMIN_ACCENTS, ADMIN_ICONS, CATEGORY_ACCENTS, planIcon } from '@/theme/accents';
+import { categoryInfo, resolveCategories, type CategoryInfo } from '@/domain/service';
+import { ADMIN_ACCENTS, ADMIN_ICONS, planIcon } from '@/theme/accents';
 import type { AccentName } from '@/theme/colors';
 
 import type { WidgetTargetKind } from './link';
@@ -56,8 +56,8 @@ export const MESSAGES = {
 
 const LATEST_VERSION = Math.max(...MIGRATIONS.map((m) => m.version));
 
-/** Icona di una categoria: quelle dell'utente si leggono dal database (ad app chiusa non c'è altro). */
-type IconOf = (category: string) => IconName;
+/** Nome, icona e colore di una categoria: ad app chiusa si leggono dal database (loadWidgetModel). */
+type InfoOf = (category: string) => CategoryInfo;
 
 /** "9 giorni", "5 mesi", "2 anni": fino a 60 giorni in giorni, poi in mesi, da 2 anni in anni. */
 export function spanText(days: number): string {
@@ -89,7 +89,7 @@ function planSummary(schedule: PlanSchedule, today: IsoDate): string {
   return kmLeft !== null ? `${date} o tra ${groupThousands(kmLeft)} km` : date;
 }
 
-function row(due: Due, today: IsoDate, iconOf: IconOf): WidgetRow {
+function row(due: Due, today: IsoDate, infoOf: InfoOf): WidgetRow {
   if (due.kind === 'piano') {
     return {
       id: due.id,
@@ -98,8 +98,8 @@ function row(due: Due, today: IsoDate, iconOf: IconOf): WidgetRow {
       status: due.status,
       statusText: statusLabel(due.status, { dueToday: due.schedule.dueToday }),
       summary: planSummary(due.schedule, today),
-      icon: planIcon(due.plan, iconOf),
-      accent: CATEGORY_ACCENTS[due.plan.category] ?? null,
+      icon: planIcon(due.plan, infoOf),
+      accent: infoOf(due.plan.category).accent,
     };
   }
   const d = due.deadline;
@@ -118,11 +118,11 @@ function row(due: Due, today: IsoDate, iconOf: IconOf): WidgetRow {
 }
 
 /** Dalle scadenze di un veicolo: le prossime (come nella Home), senza quelle da completare. */
-export function widgetModelFromDues(vehicleName: string, dues: VehicleDues, iconOf: IconOf = categoryIcon): WidgetModel {
+export function widgetModelFromDues(vehicleName: string, dues: VehicleDues, infoOf: InfoOf = categoryInfo): WidgetModel {
   return {
     kind: 'vehicle',
     vehicleName,
-    rows: dues.next.map((due) => row(due, dues.today, iconOf)),
+    rows: dues.next.map((due) => row(due, dues.today, infoOf)),
     incompleteCount: dues.incompleteCount,
   };
 }
@@ -139,13 +139,12 @@ export async function loadWidgetModel(db: Db, today: IsoDate): Promise<WidgetMod
   const selectedId = await getSetting<string>(db, SETTING_KEYS.selectedVehicleId);
   // Come nell'app: se il veicolo selezionato non c'è più, il primo attivo (qui senza salvarlo).
   const vehicle = vehicles.find((v) => v.id === selectedId) ?? vehicles[0];
-  const customIcons = new Map((await listCustomCategories(db)).map((c) => [c.id as string, c.icon]));
-  const iconOf: IconOf = (category) => {
-    const icon = customIcons.get(category);
-    if (icon === undefined) return categoryIcon(category);
-    return isCustomCategoryIcon(icon) ? icon : 'label'; // come in setCustomCategories
-  };
-  return widgetModelFromDues(vehicle.name, await loadVehicleDues(db, vehicle.id, today), iconOf);
+  // Ad app chiusa l'elenco in memoria è vuoto: icone e colori delle categorie si leggono qui,
+  // con la stessa regola dell'app (resolveCategories).
+  const { builtIn, custom } = resolveCategories(await loadCategoryData(db), isCustomCategoryIcon);
+  const byKey = new Map([...builtIn, ...custom].map((c) => [c.key as string, c]));
+  const infoOf: InfoOf = (category) => byKey.get(category) ?? builtIn[builtIn.length - 1];
+  return widgetModelFromDues(vehicle.name, await loadVehicleDues(db, vehicle.id, today), infoOf);
 }
 
 /** Misure della grafica (dp), usate da widget.tsx e per contare le righe che entrano. */

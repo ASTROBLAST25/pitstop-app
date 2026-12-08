@@ -11,6 +11,7 @@
  * Versione 4 (fase 6): rifornimenti.
  * Versione 5 (v1.1): scadenze del cambio gomme (tipi gomme_invernali e gomme_estive).
  * Versione 6 (v1.1): categorie dell'utente per interventi e piani.
+ * Versione 7 (v1.1): colore delle categorie dell'utente; icona, colore e "nascosta" di quelle pronte.
  */
 export interface Migration {
   version: number;
@@ -224,6 +225,27 @@ export const MIGRATIONS: readonly Migration[] = [
         icon TEXT NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+    `,
+  },
+  {
+    version: 7,
+    name: 'Colori e preferenze delle categorie',
+    // Il colore è il nome di uno dei 9 colori dell'app (blue, teal…); NULL = grigio. Nessun CHECK
+    // sui valori: uno sconosciuto (per esempio da un backup di una versione futura) si legge come
+    // il colore di partenza, come le icone sconosciute. Le categorie già pronte stanno nel codice:
+    // qui solo quello che l'utente ha cambiato (icona e colore, NULL = com'erano) e se l'ha
+    // nascosta dai moduli. Una tabella e non le impostazioni, perché le modifiche facciano partire
+    // il backup automatico (l'impronta dei dati non guarda le impostazioni). "Altro" non si nasconde.
+    sql: `
+      ALTER TABLE custom_categories ADD COLUMN color TEXT;
+      CREATE TABLE builtin_categories (
+        key TEXT PRIMARY KEY NOT NULL CHECK (key <> '' AND substr(key, 1, 2) <> 'c_'),
+        icon TEXT,
+        color TEXT,
+        hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
+        updated_at TEXT NOT NULL,
+        CHECK (key <> 'altro' OR hidden = 0)
       );
     `,
   },

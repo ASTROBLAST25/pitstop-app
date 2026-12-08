@@ -10,6 +10,7 @@
  * - "Piani eseguiti": i piani attivi del veicolo (più quelli già collegati, anche se disattivati).
  *   In un nuovo intervento sono spuntati quelli della stessa categoria, finché l'utente non tocca le caselle.
  */
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,12 +22,14 @@ import {
   saveServiceRecord,
   type Attachment,
 } from '@/db/services';
+import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { today } from '@/domain/clock';
 import { formatDate, formatKm, groupThousands } from '@/domain/format';
 import {
   filterWorkshopSuggestions,
   MAX_PHOTOS,
   validateServiceDraft,
+  visibleCategories,
   type ServiceCategory,
   type ServiceDraft,
   type ServiceField,
@@ -42,6 +45,7 @@ import {
   type PendingPhoto,
 } from '@/storage/photos';
 import { useAppState } from '@/state/app-state';
+import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -93,7 +97,12 @@ export function ServiceForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
   const { categories } = useAppState();
-  const categoryOptions = categories.map((c) => ({ value: c.key, label: c.label }));
+  // Le categorie nascoste non si propongono, tranne quella che l'intervento ha già (P38).
+  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.record.category : null).map((c) => ({
+    value: c.key,
+    label: c.label,
+  }));
+  const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
   const recordId = props.mode === 'edit' ? props.record.id : null;
 
@@ -140,6 +149,17 @@ export function ServiceForm(props: Props) {
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
+
+  // "+ Nuova" categoria: tornando qui, quella appena creata è già scelta (P38).
+  const [categoryRequest] = useState(newCategoryRequest);
+  useEffect(
+    () =>
+      onCategoryCreated(categoryRequest, (key) => {
+        setDraft((prev) => ({ ...prev, category: key as ServiceCategory }));
+        setErrors((prev) => ({ ...prev, category: undefined }));
+      }),
+    [categoryRequest],
+  );
 
   /**
    * Cambiando la data, i km proposti (quelli di oggi) non valgono più: si svuotano, così
@@ -277,7 +297,16 @@ export function ServiceForm(props: Props) {
           value={draft.category}
           onChange={(v) => update('category', v)}
           error={errors.category}
-          hint="Mancano le tue? Aggiungile in Impostazioni → Categorie."
+          extra={
+            canAddCategory
+              ? {
+                  label: 'Nuova',
+                  icon: 'add',
+                  accessibilityLabel: 'Nuova categoria',
+                  onPress: () => router.push({ pathname: '/impostazioni/categoria', params: { modulo: categoryRequest } }),
+                }
+              : undefined
+          }
         />
         <TextField
           label="Descrizione"

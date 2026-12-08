@@ -4,26 +4,15 @@
  * Ogni categoria di intervento/piano e ogni tipo di scadenza ha un suo colore (es. olio e filtri
  * marrone, impianto GPL azzurro, freni rosa), e i piani del modello hanno ciascuno la sua icona.
  * Lo STATO (scaduto, in arrivo, OK) non si legge da qui ma dall'etichetta colorata.
+ * Icona e colore delle categorie di intervento e piano invece stanno in CategoryInfo
+ * (domain/service.ts), perché l'utente li può cambiare (P38).
  */
 import type { IconName } from '@/components/ui';
 import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
-import { categoryIcon } from '@/domain/service';
+import { categoryInfo, type CategoryInfo } from '@/domain/service';
 
 import type { AccentName, Palette } from './colors';
-
-export const CATEGORY_ACCENTS: Record<string, AccentName | null> = {
-  tagliando: 'blue',
-  olio_filtri: 'brown',
-  candele: 'purple',
-  gomme: 'slate',
-  freni: 'pink',
-  distribuzione: 'indigo',
-  batteria: 'olive',
-  impianto_gpl: 'sky',
-  carrozzeria: 'teal',
-  altro: null,
-};
 
 export const ADMIN_ACCENTS: Record<AdminType, AccentName | null> = {
   assicurazione: 'teal',
@@ -68,8 +57,8 @@ export const PLAN_ITEM_ICONS: Record<string, IconName> = {
   'liquido-refrigerante': 'thermostat',
 };
 
-export function categoryColor(category: string, palette: Palette): string {
-  const accent = CATEGORY_ACCENTS[category];
+/** Il colore di un ambito (null = grigio). Quello delle categorie sta nel loro CategoryInfo. */
+export function accentColor(accent: AccentName | null, palette: Palette): string {
   return accent ? palette.accents[accent] : palette.muted;
 }
 
@@ -78,10 +67,16 @@ export function adminColor(type: AdminType, palette: Palette): string {
   return accent ? palette.accents[accent] : palette.muted;
 }
 
-/** Icona del piano: quella della sua voce del modello, altrimenti quella della categoria. */
+/**
+ * Icona del piano: quella della sua voce del modello, altrimenti quella della categoria. Se
+ * l'icona della categoria l'ha scelta l'utente (categoria sua, o pronta con l'icona cambiata),
+ * vale quella anche per le voci del modello: così si vede dappertutto (P38).
+ */
 export function planIcon(
   plan: { category: string; templateItemKey: string | null },
-  iconOf: (category: string) => IconName = categoryIcon,
+  infoOf: (category: string) => Pick<CategoryInfo, 'icon' | 'iconChosen'> = categoryInfo,
 ): IconName {
-  return (plan.templateItemKey && PLAN_ITEM_ICONS[plan.templateItemKey]) || iconOf(plan.category);
+  const category = infoOf(plan.category);
+  if (category.iconChosen) return category.icon;
+  return (plan.templateItemKey && PLAN_ITEM_ICONS[plan.templateItemKey]) || category.icon;
 }

@@ -6,7 +6,7 @@
 import { unzipSync } from 'fflate';
 
 import { createTestDb } from '@/test-utils/node-db';
-import { createCustomCategory, listCustomCategories } from '@/db/categories';
+import { createCustomCategory, listBuiltInCategoryChanges, listCustomCategories, setBuiltInCategoryHidden } from '@/db/categories';
 import { getSchemaVersion, prepareDatabase, runMigrations, type Db } from '@/db/database';
 import { markDeadlineDone, listOpenDeadlines } from '@/db/deadlines';
 import { MIGRATIONS } from '@/db/migrations';
@@ -389,7 +389,7 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
 
     // Il telefono ha già una categoria sua: il ripristino sostituisce tutto, anche quella.
     const target = await populatedDb();
-    await createCustomCategory(target, { name: 'Lavaggio', icon: 'local_car_wash' });
+    await createCustomCategory(target, { name: 'Lavaggio', icon: 'local_car_wash', color: null });
     await replaceAllData(target, data, { schemaVersion: 5 }, openScratch);
 
     expect(await listCustomCategories(target)).toEqual([]);
@@ -401,7 +401,7 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
 describe('categorie tue nel backup (v1.1)', () => {
   test('viaggiano con i dati: categoria e interventi che la usano', async () => {
     const source = await populatedDb();
-    const key = await createCustomCategory(source, { name: 'Lavaggio', icon: 'local_car_wash' });
+    const key = await createCustomCategory(source, { name: 'Lavaggio', icon: 'local_car_wash', color: null });
     const vehicle = await source.getFirstAsync<{ id: string }>('SELECT id FROM vehicles');
     await saveServiceRecord(source, {
       id: null,
@@ -420,6 +420,37 @@ describe('categorie tue nel backup (v1.1)', () => {
     expect(await target.getAllAsync('SELECT title FROM service_records WHERE category = ?', [key])).toEqual([
       { title: 'Lavaggio a mano' },
     ]);
+  });
+});
+
+describe('colori e categorie pronte nel backup (v1.1, migrazione 7)', () => {
+  test('un backup della versione 6 con una categoria tua torna con la categoria grigia', async () => {
+    const old = createTestDb();
+    await runMigrations(old, MIGRATIONS.filter((m) => m.version <= 6));
+    await old.runAsync(
+      "INSERT INTO custom_categories (id, name, icon, created_at, updated_at) VALUES ('c_1', 'Lavaggio', 'local_car_wash', 'x', 'x')",
+    );
+    const data = await exportData(old);
+    expect(Object.keys(data.tables)).not.toContain('builtin_categories');
+
+    const target = await populatedDb();
+    await replaceAllData(target, data, { schemaVersion: 6 }, openScratch);
+    expect((await listCustomCategories(target)).map((c) => [c.id, c.name, c.color])).toEqual([['c_1', 'Lavaggio', null]]);
+    expect(await listBuiltInCategoryChanges(target)).toEqual([]);
+    expect(await getSchemaVersion(target)).toBe(LATEST_SCHEMA_VERSION);
+  });
+
+  test('colori e categorie nascoste viaggiano con i dati e fanno partire il backup automatico', async () => {
+    const source = await populatedDb();
+    const before = await dataFingerprint(source);
+    await setBuiltInCategoryHidden(source, 'impianto_gpl', true);
+    expect(await dataFingerprint(source)).not.toBe(before);
+    await createCustomCategory(source, { name: 'Lavaggio', icon: 'local_car_wash', color: 'teal' });
+
+    const target = await newDb();
+    await replaceAllData(target, await exportData(source), { schemaVersion: LATEST_SCHEMA_VERSION }, openScratch);
+    expect((await listCustomCategories(target)).map((c) => c.color)).toEqual(['teal']);
+    expect(await listBuiltInCategoryChanges(target)).toEqual([{ key: 'impianto_gpl', icon: null, color: null, hidden: true }]);
   });
 });
 
