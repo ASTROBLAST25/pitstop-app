@@ -32,6 +32,8 @@ export const SETTING_KEYS = {
   driveWifiOnly: 'drive_wifi_only',
   /** Cartella del telefono scelta per "Salva sul telefono" (indirizzo content:// di Android). */
   backupFolderUri: 'backup_folder_uri',
+  /** Cartella del telefono scelta per i report PDF (v1.1, SPEC.md §9.5): indirizzo content:// di Android. */
+  reportFolderUri: 'report_folder_uri',
   /** Blocco con impronta o PIN (SPEC.md §10): attivo sì/no e secondi in background prima del blocco. */
   lockEnabled: 'lock_enabled',
   lockDelaySeconds: 'lock_delay_seconds',
@@ -45,8 +47,9 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
  * Impostazioni di QUESTO telefono: non vanno nei backup e un ripristino non le cambia.
  * Così ripristinare da Drive non scollega Drive, e su un telefono nuovo la spiegazione
  * delle notifiche compare comunque. Anche il blocco resta di questo telefono: ripristinare un
- * backup su un altro telefono non deve attivarlo da solo. Anche il tema scelto è di questo
- * telefono (P33). Tutte le altre impostazioni viaggiano con i dati.
+ * backup su un altro telefono non deve attivarlo da solo. Anche il tema scelto (P33) e le
+ * cartelle scelte per i backup e per i report PDF sono di questo telefono.
+ * Tutte le altre impostazioni viaggiano con i dati.
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.notificationIntroShown,
@@ -62,6 +65,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.driveAutoBackup,
   SETTING_KEYS.driveWifiOnly,
   SETTING_KEYS.backupFolderUri,
+  SETTING_KEYS.reportFolderUri,
   SETTING_KEYS.lockEnabled,
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,

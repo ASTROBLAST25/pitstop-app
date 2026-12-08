@@ -139,7 +139,8 @@ async function savedBackupFolder(db: Db): Promise<Directory | null> {
   }
 }
 
-async function pickFolder(): Promise<Directory | null> {
+/** Scelta di una cartella del telefono (usata anche dal report PDF). null se l'utente la chiude. */
+export async function pickFolder(): Promise<Directory | null> {
   try {
     return await Directory.pickDirectoryAsync();
   } catch (error) {

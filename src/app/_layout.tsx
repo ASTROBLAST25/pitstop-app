@@ -115,6 +115,7 @@ function RootNavigator() {
             <Stack.Screen name="impostazioni/sicurezza" options={{ title: 'Sicurezza' }} />
             <Stack.Screen name="impostazioni/tema" options={{ title: 'Tema' }} />
             <Stack.Screen name="impostazioni/esporta" options={{ title: 'Esporta CSV' }} />
+            <Stack.Screen name="impostazioni/report" options={{ title: 'Report PDF' }} />
             <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
             <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
             {/* presentation esplicita: si apre anche sopra il selettore dei veicoli, che è una finestra modale. */}
