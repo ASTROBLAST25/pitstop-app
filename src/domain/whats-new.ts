@@ -47,6 +47,12 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         text: 'Aggiungendo un\'auto ti proponiamo i piani giusti per la sua alimentazione (benzina, GPL, diesel) e per le sue parti, come la cinghia o l\'AdBlue.',
       },
       {
+        icon: 'search',
+        accent: 'indigo',
+        title: 'Cerca e filtra',
+        text: 'Negli Interventi e nei Rifornimenti cerca una parola (officina, distributore, note) e filtra per periodo, anno, categoria o carburante.',
+      },
+      {
         icon: 'widgets',
         accent: 'blue',
         title: 'Widget "Prossime scadenze"',

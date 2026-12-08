@@ -1,0 +1,97 @@
+/**
+ * Test: ricerca e filtri degli elenchi Interventi e Rifornimenti (v1.1, SPEC.md §6.2 S2 e S9).
+ */
+import {
+  filterFuel,
+  filterServices,
+  fuelFiltersActive,
+  matchesSearch,
+  NO_FUEL_FILTERS,
+  NO_SERVICE_FILTERS,
+  normalizePeriod,
+  normalizeSearch,
+  periodLabel,
+  searchWords,
+  serviceFiltersActive,
+} from '../search';
+
+describe('ricerca per parola', () => {
+  it('maiuscole e accenti non contano', () => {
+    expect(normalizeSearch('Perché CITTÀ')).toBe('perche citta');
+    expect(matchesSearch(searchWords('citta'), ['Officina della Città'])).toBe(true);
+    expect(matchesSearch(searchWords('PERCHÉ'), ['perche'])).toBe(true);
+  });
+
+  it('tutte le parole, in qualsiasi ordine e in testi diversi', () => {
+    const texts = ['Cambio pastiglie', 'Officina Rossi', null];
+    expect(matchesSearch(searchWords('rossi pastiglie'), texts)).toBe(true);
+    expect(matchesSearch(searchWords('rossi dischi'), texts)).toBe(false);
+    expect(matchesSearch(searchWords('past'), texts)).toBe(true);
+  });
+
+  it('ricerca vuota o solo spazi: trova tutto', () => {
+    expect(searchWords('   ')).toEqual([]);
+    expect(matchesSearch([], [])).toBe(true);
+  });
+});
+
+describe('periodo', () => {
+  it('mette in ordine le date invertite e scarta il periodo vuoto', () => {
+    expect(normalizePeriod({ from: '2026-09-30', to: '2026-03-01' })).toEqual({ from: '2026-03-01', to: '2026-09-30' });
+    expect(normalizePeriod({ from: null, to: null })).toBeNull();
+    expect(normalizePeriod({ from: '2026-03-01', to: null })).toEqual({ from: '2026-03-01', to: null });
+  });
+
+  it('scritta del periodo', () => {
+    expect(periodLabel({ from: '2026-03-01', to: '2026-09-30' })).toBe('Dal 01/03/2026 al 30/09/2026');
+    expect(periodLabel({ from: '2026-03-01', to: null })).toBe('Dal 01/03/2026');
+    expect(periodLabel({ from: null, to: '2026-09-30' })).toBe('Fino al 30/09/2026');
+  });
+});
+
+describe('filtri degli interventi', () => {
+  const records = [
+    { id: 'a', date: '2025-05-10', category: 'gomme', title: 'Gomme estive', workshop: 'Gommista Bianchi', notes: null },
+    { id: 'b', date: '2026-03-15', category: 'tagliando', title: 'Tagliando', workshop: 'Officina Rossi', notes: 'Pastiglie ok' },
+    { id: 'c', date: '2026-10-01', category: 'freni', title: 'Pastiglie anteriori', workshop: 'Officina Rossi', notes: null },
+  ] as const;
+  const label = (key: string) => ({ gomme: 'Gomme', tagliando: 'Tagliando', freni: 'Freni' })[key] ?? key;
+  const ids = (list: readonly { id: string }[]) => list.map((r) => r.id);
+
+  it('senza filtri: tutti', () => {
+    expect(ids(filterServices(records, NO_SERVICE_FILTERS, label))).toEqual(['a', 'b', 'c']);
+    expect(serviceFiltersActive(NO_SERVICE_FILTERS)).toBe(false);
+    expect(serviceFiltersActive({ ...NO_SERVICE_FILTERS, query: '  ' })).toBe(false);
+  });
+
+  it('cerca in descrizione, officina, note e nome della categoria', () => {
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'pastiglie' }, label))).toEqual(['b', 'c']);
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'bianchi' }, label))).toEqual(['a']);
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'freni' }, label))).toEqual(['c']);
+  });
+
+  it('anno, periodo e categoria si combinano con la ricerca', () => {
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, year: '2026' }, label))).toEqual(['b', 'c']);
+    const spring = { from: '2026-03-01', to: '2026-09-30' } as const;
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, period: spring }, label))).toEqual(['b']);
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, period: { from: '2026-01-01', to: null } }, label))).toEqual(['b', 'c']);
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'rossi', category: 'freni' }, label))).toEqual(['c']);
+  });
+});
+
+describe('filtri dei rifornimenti', () => {
+  const entries = [
+    { id: 'a', date: '2025-12-01', fuel: 'gpl', station: 'Esso via Roma', notes: null },
+    { id: 'b', date: '2026-01-10', fuel: 'benzina', station: 'Q8', notes: 'Autostrada' },
+    { id: 'c', date: '2026-02-10', fuel: 'gpl', station: 'Esso via Roma', notes: null },
+  ] as const;
+  const ids = (list: readonly { id: string }[]) => list.map((r) => r.id);
+
+  it('cerca in distributore e note; anno e carburante', () => {
+    expect(ids(filterFuel(entries, { ...NO_FUEL_FILTERS, query: 'esso' }))).toEqual(['a', 'c']);
+    expect(ids(filterFuel(entries, { ...NO_FUEL_FILTERS, query: 'autostrada' }))).toEqual(['b']);
+    expect(ids(filterFuel(entries, { ...NO_FUEL_FILTERS, year: '2026', fuel: 'gpl' }))).toEqual(['c']);
+    expect(fuelFiltersActive(NO_FUEL_FILTERS)).toBe(false);
+    expect(fuelFiltersActive({ ...NO_FUEL_FILTERS, fuel: 'gpl' })).toBe(true);
+  });
+});

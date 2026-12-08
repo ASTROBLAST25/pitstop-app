@@ -1,6 +1,8 @@
 /**
  * Scheda Rifornimenti (SPEC.md §6.2, S9; §7.6): in alto i consumi medi degli ultimi 12 mesi per
- * carburante e la spesa; sotto i rifornimenti raggruppati per anno. Ogni voce: data, km, carburante,
+ * carburante e la spesa; sotto (v1.1) la casella "Cerca…" (distributore e note), i filtri per anno e
+ * per carburante (solo se ce n'è più d'uno) e, con ricerca o filtri, il totale dei risultati con
+ * "Togli i filtri"; poi i rifornimenti raggruppati per anno. Ogni voce: data, km, carburante,
  * litri, importo, €/l, pieno o parziale, e il consumo del tratto che finisce lì.
  * Toccando una voce si apre il modulo di modifica (con "Elimina").
  * Veicoli "altro" (metano, elettrico): registro disattivato, restano visibili eventuali vecchie voci.
@@ -9,6 +11,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
+import { FilterChips, ResultsBar, SearchBox } from '@/components/list-filters';
 import { AppText, Card, Icon } from '@/components/ui';
 import { FuelBubble } from '@/components/visuals';
 import { listFuelEntries } from '@/db/fuel';
@@ -20,6 +23,7 @@ import {
   formatLiters,
   formatPricePerLiter,
   FUEL_KIND_LABELS,
+  FUEL_KINDS,
   fuelLogEnabled,
   fuelSummary,
   groupFuelByYear,
@@ -29,6 +33,7 @@ import {
   type FuelSummary,
 } from '@/domain/fuel';
 import { formatDate, formatEuro, formatKm, groupThousands } from '@/domain/format';
+import { filterFuel, fuelFiltersActive, NO_FUEL_FILTERS, type FuelFilters } from '@/domain/search';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -38,6 +43,7 @@ export default function FuelScreen() {
   const palette = usePalette();
   const { selectedVehicle, dataVersion } = useAppState();
   const [entries, setEntries] = useState<FuelEntry[] | null>(null);
+  const [filters, setFilters] = useState<FuelFilters>(NO_FUEL_FILTERS);
 
   const vehicleId = selectedVehicle?.id ?? null;
   useFocusEffect(
@@ -72,7 +78,24 @@ export default function FuelScreen() {
   const segments = consumptionSegments(entries);
   const segmentByEnd = new Map<string, ConsumptionSegment>(segments.map((s) => [s.toId, s]));
   const summary = fuelSummary(entries, selectedVehicle.fuelType, day);
-  const sections = groupFuelByYear(entries);
+  const years = [...new Set(entries.map((e) => e.date.slice(0, 4)))];
+  const fuels = FUEL_KINDS.filter((k) => entries.some((e) => e.fuel === k));
+  // Un filtro che non corrisponde più a nessun rifornimento (cambio veicolo, eliminazione) non vale più.
+  const active: FuelFilters = {
+    ...filters,
+    year: filters.year !== null && years.includes(filters.year) ? filters.year : null,
+    fuel: filters.fuel !== null && fuels.includes(filters.fuel) ? filters.fuel : null,
+  };
+  const filtered = filterFuel(entries, active);
+  const filtering = fuelFiltersActive(active);
+  // Le medie degli anni restano calcolate su tutti i rifornimenti: filtrare non cambia i consumi.
+  const sections = groupFuelByYear(filtered);
+  const set = (change: Partial<FuelFilters>) => setFilters((f) => ({ ...f, ...change }));
+  const resultsText = () => {
+    const spent = filtered.reduce((sum, e) => sum + e.totalCents, 0);
+    const liters = filtered.reduce((sum, e) => sum + e.litersCl, 0);
+    return `${filtered.length} ${filtered.length === 1 ? 'rifornimento' : 'rifornimenti'} · ${formatEuro(spent)} · ${formatLiters(liters)}`;
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -90,7 +113,25 @@ export default function FuelScreen() {
               </AppText>
             </Card>
           ) : entries.length > 0 ? (
-            <SummaryCard summary={summary} />
+            <View style={styles.filters}>
+              <SummaryCard summary={summary} />
+              <SearchBox value={filters.query} onChange={(query) => set({ query })} placeholder="Cerca: distributore, note…" />
+              <FilterChips
+                label="Anno"
+                options={years.map((y) => ({ value: y, label: y }))}
+                value={active.year}
+                onChange={(year) => set({ year })}
+                allLabel="Tutti gli anni"
+              />
+              <FilterChips
+                label="Carburante"
+                options={fuels.map((k) => ({ value: k, label: FUEL_KIND_LABELS[k] }))}
+                value={active.fuel}
+                onChange={(fuel) => set({ fuel: fuel as FuelFilters['fuel'] })}
+                allLabel="Tutti i carburanti"
+              />
+              {filtering ? <ResultsBar text={resultsText()} onClear={() => setFilters(NO_FUEL_FILTERS)} /> : null}
+            </View>
           ) : undefined
         }
         renderSectionHeader={({ section }) => (
@@ -110,7 +151,14 @@ export default function FuelScreen() {
         )}
         renderItem={({ item }) => <FuelRow item={item} segment={segmentByEnd.get(item.id) ?? null} />}
         ListEmptyComponent={
-          enabled ? (
+          entries.length > 0 ? (
+            <View style={styles.emptyList}>
+              <Icon name="local_gas_station" size={48} color={palette.muted} />
+              <AppText style={styles.center} color={palette.textSecondary}>
+                Nessun rifornimento trovato con questa ricerca o questi filtri.
+              </AppText>
+            </View>
+          ) : enabled ? (
             <View style={styles.emptyList}>
               <Icon name="local_gas_station" size={48} color={palette.muted} />
               <AppText style={styles.center} color={palette.textSecondary}>
@@ -206,6 +254,7 @@ function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegme
 const styles = StyleSheet.create({
   list: { padding: SPACING.lg, paddingBottom: 96 },
   headerCard: { gap: SPACING.md, marginBottom: SPACING.sm },
+  filters: { gap: SPACING.sm, marginBottom: SPACING.sm },
   summaryFuel: { gap: SPACING.xs },
   summaryLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   sectionHeader: {

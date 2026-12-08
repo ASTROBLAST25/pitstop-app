@@ -1,20 +1,30 @@
 /**
- * Scheda Interventi (SPEC.md §6.2, S2): interventi del veicolo selezionato, raggruppati per anno,
- * con filtro per anno e per categoria. Ogni voce: data, icona della categoria, descrizione, km,
- * costo e graffetta se ci sono foto.
+ * Scheda Interventi (SPEC.md §6.2, S2): interventi del veicolo selezionato, raggruppati per anno.
+ * In alto (v1.1) la casella "Cerca…" (descrizione, officina, note e categoria), poi i filtri per
+ * anno o periodo e per categoria; con ricerca o filtri, il numero dei risultati, la loro spesa e
+ * "Togli i filtri". I filtri si perdono chiudendo l'app (scelta dell'utente).
+ * Ogni voce: data, icona della categoria, descrizione, km, costo e graffetta se ci sono foto.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
+import { FilterChips, PeriodDialog, ResultsBar, SearchBox } from '@/components/list-filters';
 import { AppText, Icon } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { useDb } from '@/db/provider';
 import { listServiceRecords, type ServiceListItem } from '@/db/services';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
+import {
+  filterServices,
+  NO_SERVICE_FILTERS,
+  periodLabel,
+  serviceFiltersActive,
+  type ServiceFilters,
+} from '@/domain/search';
 import { groupByYear } from '@/domain/service';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
-import { RADIUS, SPACING } from '@/theme/colors';
+import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 export default function InterventionsScreen() {
@@ -23,8 +33,8 @@ export default function InterventionsScreen() {
   const { selectedVehicle, dataVersion } = useAppState();
   const categoryOf = useCategoryInfo();
   const [records, setRecords] = useState<ServiceListItem[] | null>(null);
-  const [year, setYear] = useState<string | null>(null);
-  const [category, setCategory] = useState<string | null>(null);
+  const [filters, setFilters] = useState<ServiceFilters>(NO_SERVICE_FILTERS);
+  const [periodOpen, setPeriodOpen] = useState(false);
 
   const vehicleId = selectedVehicle?.id ?? null;
   useFocusEffect(
@@ -57,13 +67,16 @@ export default function InterventionsScreen() {
   const years = [...new Set(records.map((r) => r.date.slice(0, 4)))];
   const categories: string[] = [...new Set(records.map((r) => r.category))];
   // Un filtro che non corrisponde più a nessun intervento (cambio veicolo, eliminazione) non vale più.
-  const activeYear = year !== null && years.includes(year) ? year : null;
-  const activeCategory = category !== null && categories.includes(category) ? category : null;
-  const filtered = records.filter(
-    (r) =>
-      (activeYear === null || r.date.startsWith(activeYear)) && (activeCategory === null || r.category === activeCategory),
-  );
+  const active: ServiceFilters = {
+    ...filters,
+    year: filters.year !== null && years.includes(filters.year) ? filters.year : null,
+    category: filters.category !== null && categories.includes(filters.category) ? filters.category : null,
+  };
+  const filtered = filterServices(records, active, (key) => categoryOf(key).label);
   const sections = groupByYear(filtered);
+  const filtering = serviceFiltersActive(active);
+  const totalCents = filtered.reduce((sum, r) => sum + (r.costCents ?? 0), 0);
+  const set = (change: Partial<ServiceFilters>) => setFilters((f) => ({ ...f, ...change }));
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -75,20 +88,36 @@ export default function InterventionsScreen() {
         ListHeaderComponent={
           records.length > 0 ? (
             <View style={styles.filters}>
-              <FilterRow
-                label="Anno"
-                options={years.map((y) => ({ value: y, label: y }))}
-                value={activeYear}
-                onChange={setYear}
-                allLabel="Tutti gli anni"
+              <SearchBox
+                value={filters.query}
+                onChange={(query) => set({ query })}
+                placeholder="Cerca: officina, pastiglie, gomme…"
               />
-              <FilterRow
+              <FilterChips
+                label="Anno o periodo"
+                options={years.map((y) => ({ value: y, label: y }))}
+                value={active.year}
+                onChange={(year) => set({ year, period: null })}
+                allLabel="Tutti gli anni"
+                extra={{
+                  label: active.period ? periodLabel(active.period) : 'Periodo…',
+                  selected: active.period !== null,
+                  onPress: () => setPeriodOpen(true),
+                }}
+              />
+              <FilterChips
                 label="Categoria"
                 options={categories.map((c) => ({ value: c, label: categoryOf(c).label }))}
-                value={activeCategory}
-                onChange={setCategory}
+                value={active.category}
+                onChange={(category) => set({ category })}
                 allLabel="Tutte"
               />
+              {filtering ? (
+                <ResultsBar
+                  text={`${filtered.length} ${filtered.length === 1 ? 'intervento' : 'interventi'} · ${formatEuro(totalCents)}`}
+                  onClear={() => setFilters(NO_SERVICE_FILTERS)}
+                />
+              ) : null}
             </View>
           ) : undefined
         }
@@ -107,7 +136,7 @@ export default function InterventionsScreen() {
             <AppText style={styles.center} color={palette.textSecondary}>
               {records.length === 0
                 ? 'Nessun intervento registrato. Tocca + per aggiungere il primo: tagliando, gomme, riparazioni…'
-                : 'Nessun intervento con questi filtri.'}
+                : 'Nessun intervento trovato con questa ricerca o questi filtri.'}
             </AppText>
           </View>
         }
@@ -119,6 +148,12 @@ export default function InterventionsScreen() {
         style={({ pressed }) => [styles.fab, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
         <Icon name="add" size={30} color={palette.onPrimary} />
       </Pressable>
+      <PeriodDialog
+        visible={periodOpen}
+        initial={active.period}
+        onApply={(period) => set({ period, year: null })}
+        onClose={() => setPeriodOpen(false)}
+      />
     </View>
   );
 }
@@ -155,60 +190,9 @@ function ServiceRow({ item }: { item: ServiceListItem }) {
   );
 }
 
-function FilterRow({
-  label,
-  options,
-  value,
-  onChange,
-  allLabel,
-}: {
-  label: string;
-  options: { value: string; label: string }[];
-  value: string | null;
-  onChange: (value: string | null) => void;
-  allLabel: string;
-}) {
-  const palette = usePalette();
-  if (options.length < 2) return null;
-  const all = [{ value: null as string | null, label: allLabel }, ...options];
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel={label}>
-      {all.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value ?? 'tutti'}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(option.value)}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: selected ? palette.primary : palette.surface,
-                borderColor: selected ? palette.primary : palette.border,
-              },
-            ]}>
-            <AppText variant="caption" color={selected ? palette.onPrimary : palette.text}>
-              {option.label}
-            </AppText>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   list: { padding: SPACING.lg, paddingBottom: 96 },
   filters: { gap: SPACING.sm, marginBottom: SPACING.sm },
-  chips: { gap: SPACING.sm },
-  chip: {
-    borderWidth: 1,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: SPACING.md,
-    minHeight: 36,
-    justifyContent: 'center',
-  },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
