@@ -1,12 +1,13 @@
 /**
  * Informazioni (SPEC.md §6.2, S17): versione dell'app e del database, quanti dati ci sono,
- * spazio occupato dalle foto, dove stanno i dati.
+ * spazio occupato dalle foto, dove stanno i dati. Dalla v1.1 anche la voce "Novità" (S21).
  */
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { AppText, Card, Screen } from '@/components/ui';
+import { AppText, Card, ListRow, Screen } from '@/components/ui';
 import { getSchemaVersion } from '@/db/database';
 import { useDb } from '@/db/provider';
 import { getDataStats } from '@/db/services';
@@ -66,6 +67,9 @@ export default function AboutScreen() {
         <AppText color={palette.textSecondary}>{`Versione ${version}`}</AppText>
         <AppText variant="caption">{`Versione del database: ${info?.schema ?? '…'}`}</AppText>
         {__DEV__ ? <AppText variant="caption">Versione di prova (sviluppo)</AppText> : null}
+      </Card>
+      <Card style={{ paddingVertical: 0 }}>
+        <ListRow icon="campaign" title="Novità" subtitle="Cosa è cambiato in ogni versione" onPress={() => router.push('/novita')} />
       </Card>
       <Card>
         <AppText variant="subtitle">Dati salvati</AppText>

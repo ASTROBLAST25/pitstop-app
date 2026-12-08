@@ -110,6 +110,7 @@ function RootNavigator() {
             <Stack.Screen name="selettore-veicolo" options={{ title: 'Scegli il veicolo', presentation: 'modal' }} />
             <Stack.Screen name="impostazioni/index" options={{ title: 'Impostazioni' }} />
             <Stack.Screen name="impostazioni/informazioni" options={{ title: 'Informazioni' }} />
+            <Stack.Screen name="novita" options={{ title: 'Novità' }} />
             <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
             <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
             <Stack.Screen name="impostazioni/sicurezza" options={{ title: 'Sicurezza' }} />

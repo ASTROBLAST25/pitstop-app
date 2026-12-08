@@ -16,6 +16,8 @@ import { nowTimestamp } from '@/domain/clock';
 import { allCategories, categoryInfo, setCategoryData, type CategoryInfo } from '@/domain/service';
 import { updateScadenzeWidget } from '@/widget/task-handler';
 
+import { markSetupThisSession } from './session';
+
 interface LoadedState {
   ready: boolean;
   loadError: string | null;
@@ -61,6 +63,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       ]);
       // Prima di tutto il resto: nomi, icone e colori delle categorie servono a tutte le schermate.
       setCategoryData(categoryData, isCustomCategoryIcon);
+      // Benvenuto o ripristino dal benvenuto in questa apertura: le novità non servono (S21).
+      if (onboardingDone !== true) markSetupThisSession();
       // Se il veicolo selezionato non c'è più (eliminato o archiviato), si passa al primo attivo.
       const active = vehicles.filter((v) => !v.archived);
       const selected = active.find((v) => v.id === savedId) ?? active[0] ?? null;

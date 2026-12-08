@@ -1,15 +1,18 @@
 /**
  * Le cinque schede in basso (SPEC.md §6.1): Home, Interventi, Scadenze, Rifornimenti, Costi.
  * Nell'intestazione: selettore del veicolo e pulsante Impostazioni.
+ * Dopo un aggiornamento, da qui si apre una volta la pagina delle novità (S21).
  */
 import { Tabs } from 'expo-router/js-tabs';
 
 import { SettingsButton, VehicleSelectorButton } from '@/components/header-buttons';
 import { Icon } from '@/components/ui';
+import { useWhatsNewAtStartup } from '@/state/whats-new';
 import { usePalette } from '@/theme/use-palette';
 
 export default function TabsLayout() {
   const palette = usePalette();
+  useWhatsNewAtStartup();
   return (
     <Tabs
       screenOptions={{

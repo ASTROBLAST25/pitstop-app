@@ -1,0 +1,147 @@
+/**
+ * Novità di ogni versione (v1.1, SPEC.md §4.3 e §6.2 S21): l'elenco e quali mostrare.
+ *
+ * Dopo un aggiornamento, alla prima apertura si vede una pagina con le novità di tutte le
+ * versioni saltate, dalla più recente. Non si vede alla prima installazione né dopo un
+ * ripristino fatto dal benvenuto. Da Impostazioni → Informazioni → Novità si rileggono tutte.
+ *
+ * Ogni nuova versione aggiunge in cima a RELEASE_NOTES le sue voci, in parole semplici.
+ */
+import type { IconName } from '@/components/ui';
+import type { AccentName } from '@/theme/colors';
+
+export interface ReleaseNoteItem {
+  icon: IconName;
+  accent: AccentName;
+  title: string;
+  text: string;
+}
+
+export interface ReleaseNotes {
+  /** Versione dell'app, es. "1.1.0" (la stessa di app.config.ts). */
+  version: string;
+  items: readonly ReleaseNoteItem[];
+}
+
+/**
+ * L'ultima versione senza la pagina delle novità: chi aveva già finito il primo avvio e non ha
+ * mai visto la pagina viene da qui (v1.0).
+ */
+export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
+
+/** Dalla più recente alla più vecchia. */
+export const RELEASE_NOTES: readonly ReleaseNotes[] = [
+  {
+    version: '1.1.0',
+    items: [
+      {
+        icon: 'widgets',
+        accent: 'blue',
+        title: 'Widget "Prossime scadenze"',
+        text: 'Le scadenze della tua auto sulla schermata Home del telefono. Tieni premuto su uno spazio vuoto, poi Widget → PitStop.',
+      },
+      {
+        icon: 'picture_as_pdf',
+        accent: 'pink',
+        title: 'Report PDF',
+        text: 'Tutta la storia di un\'auto in un PDF da stampare, inviare o salvare sul telefono. Lo trovi in Impostazioni → Report PDF.',
+      },
+      {
+        icon: 'event',
+        accent: 'teal',
+        title: 'Aggiungi al calendario',
+        text: 'Nelle scadenze e nei piani, un pulsante mette la data nel calendario del telefono.',
+      },
+      {
+        icon: 'category',
+        accent: 'purple',
+        title: 'Le tue categorie',
+        text: 'Crea categorie con nome, icona e colore. Di quelle già pronte puoi cambiare icona e colore, o nasconderle. Impostazioni → Categorie.',
+      },
+      {
+        icon: 'ac_unit',
+        accent: 'slate',
+        title: 'Cambio gomme',
+        text: 'Promemoria per montare le gomme invernali e quelle estive. Da Scadenze: + Scadenza → Cambio gomme.',
+      },
+      {
+        icon: 'dark_mode',
+        accent: 'indigo',
+        title: 'Scegli il tema',
+        text: 'Chiaro, scuro o come il telefono, in Impostazioni → Tema.',
+      },
+      {
+        icon: 'visibility_off',
+        accent: 'olive',
+        title: 'Più riservatezza',
+        text: 'Con il blocco attivo, nell\'elenco delle app aperte non si vede il contenuto di PitStop.',
+      },
+      {
+        icon: 'campaign',
+        accent: 'sky',
+        title: 'Questa pagina',
+        text: 'Dopo ogni aggiornamento ti mostriamo le novità. Puoi rileggerle in Impostazioni → Informazioni → Novità.',
+      },
+    ],
+  },
+];
+
+/** Confronta due versioni "1.2.3": negativo se a < b, 0 se uguali, positivo se a > b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const pb = b.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/** Le novità tra la versione già vista (esclusa) e quella installata (compresa), dalla più recente. */
+export function notesBetween(
+  seenVersion: string,
+  currentVersion: string,
+  notes: readonly ReleaseNotes[] = RELEASE_NOTES,
+): ReleaseNotes[] {
+  return notes
+    .filter((n) => compareVersions(n.version, seenVersion) > 0 && compareVersions(n.version, currentVersion) <= 0)
+    .sort((a, b) => compareVersions(b.version, a.version));
+}
+
+/** Tutte le novità fino alla versione installata, dalla più recente (per Informazioni → Novità). */
+export function notesUpTo(currentVersion: string, notes: readonly ReleaseNotes[] = RELEASE_NOTES): ReleaseNotes[] {
+  return notesBetween('0', currentVersion, notes);
+}
+
+/**
+ * Cosa fare all'avvio, quando l'app è pronta.
+ * - `setupThisSession`: in questa apertura si è passati dal benvenuto (primo avvio o ripristino):
+ *   le novità non servono, si segna come vista la versione installata.
+ * - Primo avvio non finito: niente.
+ * - Mai vista la pagina: si parte dalla v1.0, l'ultima versione senza novità.
+ */
+export type WhatsNewDecision =
+  | { kind: 'nothing' }
+  | { kind: 'mark-seen'; version: string }
+  | { kind: 'show'; notes: ReleaseNotes[] };
+
+export function decideWhatsNew(input: {
+  onboardingDone: boolean;
+  setupThisSession: boolean;
+  seenVersion: string | null;
+  currentVersion: string;
+  notes?: readonly ReleaseNotes[];
+}): WhatsNewDecision {
+  const { onboardingDone, setupThisSession, seenVersion, currentVersion } = input;
+  if (!onboardingDone) return { kind: 'nothing' };
+  if (setupThisSession) {
+    return seenVersion !== null && compareVersions(seenVersion, currentVersion) >= 0
+      ? { kind: 'nothing' }
+      : { kind: 'mark-seen', version: currentVersion };
+  }
+  const from = seenVersion ?? VERSION_BEFORE_WHATS_NEW;
+  if (compareVersions(from, currentVersion) >= 0) return { kind: 'nothing' };
+  const notes = notesBetween(from, currentVersion, input.notes ?? RELEASE_NOTES);
+  // Una versione senza voci (es. solo correzioni): si segna come vista senza mostrare nulla.
+  return notes.length > 0 ? { kind: 'show', notes } : { kind: 'mark-seen', version: currentVersion };
+}
