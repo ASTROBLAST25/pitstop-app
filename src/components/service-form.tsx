@@ -9,6 +9,9 @@
  *   conferma se il salto è sospetto.
  * - "Piani eseguiti": i piani attivi del veicolo (più quelli già collegati, anche se disattivati).
  *   In un nuovo intervento sono spuntati quelli della stessa categoria, finché l'utente non tocca le caselle.
+ * - Tagliando (v1.1): con la categoria "Tagliando" e piani legati al tagliando, i piani si vedono
+ *   come in components/tagliando-plans.tsx. Già spuntati il tagliando, i piani "a ogni tagliando"
+ *   e quelli "un tagliando sì e uno no" che toccano questa volta.
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -24,7 +27,7 @@ import {
 } from '@/db/services';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { today } from '@/domain/clock';
-import { formatDate, formatKm, groupThousands } from '@/domain/format';
+import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
 import {
   filterWorkshopSuggestions,
   MAX_PHOTOS,
@@ -44,6 +47,7 @@ import {
   preparePhoto,
   type PendingPhoto,
 } from '@/storage/photos';
+import { findTagliandoPlan } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
@@ -53,6 +57,7 @@ import { usePalette } from '@/theme/use-palette';
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { PhotoThumb } from './photo-thumb';
+import { dueThisTime, TagliandoPlans, type TagliandoContext } from './tagliando-plans';
 import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
 
 type Props =
@@ -96,14 +101,16 @@ function errorMessage(error: unknown): string {
 export function ServiceForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
-  const { categories } = useAppState();
-  // Le categorie nascoste non si propongono, tranne quella che l'intervento ha già (P38).
-  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.record.category : null).map((c) => ({
+  const { categories, vehicles } = useAppState();
+  const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
+  const fuel = vehicles.find((v) => v.id === vehicleId)?.fuelType ?? null;
+  // Le categorie nascoste (P38) e quelle che non servono all'alimentazione dell'auto (v1.1) non
+  // si propongono, tranne quella che l'intervento ha già.
+  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.record.category : null, fuel).map((c) => ({
     value: c.key,
     label: c.label,
   }));
   const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
-  const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
   const recordId = props.mode === 'edit' ? props.record.id : null;
 
   const [draft, setDraft] = useState<ServiceDraft>(() => initialDraft(props));
@@ -139,8 +146,20 @@ export function ServiceForm(props: Props) {
   }, [db, vehicleId]);
 
   const visiblePlans = plans.filter((p) => p.active || initialLinked.includes(p.id));
-  const selectedPlans =
-    chosenPlans ?? visiblePlans.filter((p) => p.active && p.category === draft.category).map((p) => p.id);
+  const tagliandoMode = draft.category === 'tagliando' && visiblePlans.some((p) => p.serviceSlot !== 'parte');
+  const serviceKm = parseIntegerInput(draft.kmText);
+  const tagliandoCtx: TagliandoContext = {
+    tagliando: findTagliandoPlan(visiblePlans.filter((p) => p.active)),
+    service: draft.date !== null && serviceKm !== null ? { date: draft.date, km: serviceKm } : null,
+  };
+  const proposedPlans = tagliandoMode
+    ? visiblePlans.filter(
+        (p) =>
+          p.active &&
+          (p.serviceSlot === 'tagliando' || p.serviceSlot === 'ogni' || (p.serviceSlot === 'alterno' && dueThisTime(p, tagliandoCtx))),
+      )
+    : visiblePlans.filter((p) => p.active && p.category === draft.category);
+  const selectedPlans = chosenPlans ?? proposedPlans.map((p) => p.id);
   const togglePlan = (id: string) => {
     setChosenPlans(selectedPlans.includes(id) ? selectedPlans.filter((x) => x !== id) : [...selectedPlans, id]);
   };
@@ -369,7 +388,9 @@ export function ServiceForm(props: Props) {
         />
       </Card>
 
-      {visiblePlans.length > 0 ? (
+      {tagliandoMode ? (
+        <TagliandoPlans plans={visiblePlans} selected={selectedPlans} onToggle={togglePlan} ctx={tagliandoCtx} />
+      ) : visiblePlans.length > 0 ? (
         <Card style={{ gap: SPACING.xs }}>
           <AppText variant="subtitle">Piani eseguiti</AppText>
           <AppText variant="caption">

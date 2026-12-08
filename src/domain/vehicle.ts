@@ -4,6 +4,7 @@
  */
 import { isValidIsoDate, type IsoDate } from './clock';
 import { parseIntegerInput } from './format';
+import type { TimingDrive } from './standard-plans';
 
 export type FuelType = 'benzina' | 'diesel' | 'benzina_gpl' | 'altro';
 
@@ -26,6 +27,10 @@ export interface Vehicle {
   plate: string | null;
   registrationDate: IsoDate | null;
   templateKey: string | null;
+  /** Distribuzione (v1.1): null = non indicata ("non lo so"). */
+  timingDrive: TimingDrive | null;
+  /** AdBlue (v1.1): conta solo per il diesel. */
+  hasAdblue: boolean;
   archived: boolean;
   notes: string | null;
   createdAt: string;
@@ -44,6 +49,9 @@ export interface VehicleDraft {
   notes: string;
   /** Km attuali: obbligatori alla creazione. */
   kmText: string;
+  /** Distribuzione: "non_so" = non indicata. */
+  timingDrive: TimingDrive | 'non_so';
+  hasAdblue: boolean;
 }
 
 /** Dati del veicolo pronti per il database. */
@@ -56,6 +64,8 @@ export interface VehicleInput {
   plate: string | null;
   registrationDate: IsoDate | null;
   notes: string | null;
+  timingDrive: TimingDrive | null;
+  hasAdblue: boolean;
 }
 
 export type VehicleField = keyof VehicleDraft;
@@ -146,6 +156,9 @@ export function validateVehicleDraft(
       plate,
       registrationDate,
       notes,
+      timingDrive: draft.timingDrive === 'non_so' ? null : draft.timingDrive,
+      // L'AdBlue c'è solo nel diesel: cambiando alimentazione la risposta non resta appesa.
+      hasAdblue: draft.fuelType === 'diesel' && draft.hasAdblue,
     },
     km,
   };

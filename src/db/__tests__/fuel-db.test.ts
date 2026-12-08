@@ -31,6 +31,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: null,
   notes: null,
@@ -52,7 +54,7 @@ async function setup(): Promise<{ db: Db; vehicleId: string }> {
   const db = createTestDb();
   await prepareDatabase(db);
   // Lettura iniziale: 193.000 km il 20/11/2026
-  const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193000, today: '2026-11-20', templateKey: null });
+  const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193000, today: '2026-11-20', planKeys: null });
   return { db, vehicleId };
 }
 

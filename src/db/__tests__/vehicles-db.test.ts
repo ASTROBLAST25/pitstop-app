@@ -3,6 +3,7 @@
  * impostazioni (SPEC.md §5.3, §5.4).
  */
 import { createTestDb } from '@/test-utils/node-db';
+import { createOldVehicle } from '@/test-utils/old-vehicle';
 
 import { getSchemaVersion, prepareDatabase, runMigrations, type Db } from '../database';
 import { MIGRATIONS } from '../migrations';
@@ -32,6 +33,8 @@ const INPUT: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: 'AB123CD',
   registrationDate: '2011-03-15',
   notes: null,
@@ -83,7 +86,7 @@ describe('migrazioni', () => {
     const db = createTestDb();
     await db.execAsync('PRAGMA foreign_keys = ON');
     await runMigrations(db, MIGRATIONS.slice(0, 1));
-    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: null });
+    const id = await createOldVehicle(db, INPUT, 193000, '2026-12-07');
 
     const backup = jest.fn(async () => undefined);
     expect(await runMigrations(db, MIGRATIONS.slice(0, 2), backup)).toEqual({ from: 1, to: 2 });
@@ -106,17 +109,17 @@ describe('migrazioni', () => {
 describe('veicoli', () => {
   it('creare un veicolo salva anche la lettura iniziale dei km', async () => {
     const db = await freshDb();
-    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: 'fiat' });
+    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', planKeys: null });
     const vehicle = await getVehicle(db, id);
-    expect(vehicle).toMatchObject({ ...INPUT, templateKey: 'fiat', archived: false });
+    expect(vehicle).toMatchObject({ ...INPUT, templateKey: null, archived: false });
     expect(await getCurrentKm(db, id)).toEqual({ km: 193000, date: '2026-12-07' });
     expect((await listReadings(db, id))[0]).toMatchObject({ source: 'iniziale', km: 193000 });
   });
 
   it('elenca prima gli attivi e poi gli archiviati, con i km attuali', async () => {
     const db = await freshDb();
-    const a = await createVehicle(db, INPUT, { initialKm: 1000, today: '2026-12-07', templateKey: null });
-    const b = await createVehicle(db, { ...INPUT, name: 'Panda', plate: null }, { initialKm: 50, today: '2026-12-07', templateKey: null });
+    const a = await createVehicle(db, INPUT, { initialKm: 1000, today: '2026-12-07', planKeys: null });
+    const b = await createVehicle(db, { ...INPUT, name: 'Panda', plate: null }, { initialKm: 50, today: '2026-12-07', planKeys: null });
     await setVehicleArchived(db, a, true);
     const list = await listVehicles(db);
     expect(list.map((v) => [v.id, v.archived, v.currentKm])).toEqual([
@@ -127,7 +130,7 @@ describe('veicoli', () => {
 
   it('eliminare un veicolo cancella a cascata le sue letture km', async () => {
     const db = await freshDb();
-    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', templateKey: null });
+    const id = await createVehicle(db, INPUT, { initialKm: 193000, today: '2026-12-07', planKeys: null });
     expect(await getDeletionSummary(db, id)).toEqual({ readings: 1, services: 0, photos: 0, plans: 0, deadlines: 0, fuel: 0 });
     expect(await deleteVehicle(db, id)).toEqual([]);
     expect(await getVehicle(db, id)).toBeNull();
@@ -137,14 +140,14 @@ describe('veicoli', () => {
 
   it('trova altri veicoli con la stessa targa, escluso sé stesso', async () => {
     const db = await freshDb();
-    const id = await createVehicle(db, INPUT, { initialKm: 1, today: '2026-12-07', templateKey: null });
+    const id = await createVehicle(db, INPUT, { initialKm: 1, today: '2026-12-07', planKeys: null });
     expect(await findVehiclesWithPlate(db, 'AB123CD', null)).toHaveLength(1);
     expect(await findVehiclesWithPlate(db, 'AB123CD', id)).toHaveLength(0);
   });
 
   it('i km iniziali si correggono solo finché c\'è la sola lettura iniziale', async () => {
     const db = await freshDb();
-    const id = await createVehicle(db, INPUT, { initialKm: 19300, today: '2026-12-07', templateKey: null });
+    const id = await createVehicle(db, INPUT, { initialKm: 19300, today: '2026-12-07', planKeys: null });
     expect(await getEditableInitialReading(db, id)).toMatchObject({ km: 19300 });
 
     await updateVehicleAndInitialKm(db, id, { ...INPUT, name: 'Puntina' }, 193000, '2026-12-07');

@@ -1,6 +1,6 @@
 /**
- * Modulo del piano di manutenzione (SPEC.md §6.2, S6): nome, categoria, intervalli,
- * ultima esecuzione (facoltativa: senza, il piano resta "da completare") e note.
+ * Modulo del piano di manutenzione (SPEC.md §6.2, S6): nome, categoria, intervalli, "Al tagliando"
+ * (v1.1), ultima esecuzione (facoltativa: senza, il piano resta "da completare") e note.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -14,6 +14,7 @@ import { formatDate, formatKm } from '@/domain/format';
 import { validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
+import { SERVICE_SLOT_LABELS, SERVICE_SLOTS, type ServiceSlot } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { SPACING } from '@/theme/colors';
@@ -21,6 +22,15 @@ import { SPACING } from '@/theme/colors';
 import { notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+
+const SLOT_OPTIONS = SERVICE_SLOTS.map((value) => ({ value, label: SERVICE_SLOT_LABELS[value] }));
+
+const SLOT_HINTS: Record<ServiceSlot, string> = {
+  tagliando: 'Questo piano è il tagliando: il suo avviso vale anche per i piani che si fanno a ogni tagliando.',
+  ogni: 'Registrando un tagliando è già spuntato. Non ha un avviso suo: basta quello del tagliando.',
+  alterno: 'Registrando un tagliando lo aggiungi con il pulsante +; quando tocca è già spuntato.',
+  parte: 'Un lavoro a parte, con il suo avviso.',
+};
 
 type Props =
   | { mode: 'create'; vehicleId: string; onSaved: (id: string) => void }
@@ -35,6 +45,7 @@ function initialDraft(props: Props): PlanDraft {
       intervalMonthsText: '',
       baselineDate: null,
       baselineKmText: '',
+      serviceSlot: 'parte',
       notes: '',
     };
   }
@@ -46,20 +57,23 @@ function initialDraft(props: Props): PlanDraft {
     intervalMonthsText: p.intervalMonths !== null ? String(p.intervalMonths) : '',
     baselineDate: p.baselineDate,
     baselineKmText: p.baselineKm !== null ? String(p.baselineKm) : '',
+    serviceSlot: p.serviceSlot,
     notes: p.notes ?? '',
   };
 }
 
 export function PlanForm(props: Props) {
   const db = useDb();
-  const { categories } = useAppState();
-  // Le categorie nascoste non si propongono, tranne quella che il piano ha già (P38).
-  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.plan.category : null).map((c) => ({
+  const { categories, vehicles } = useAppState();
+  const vehicleId = props.mode === 'create' ? props.vehicleId : props.plan.vehicleId;
+  const fuel = vehicles.find((v) => v.id === vehicleId)?.fuelType ?? null;
+  // Le categorie nascoste (P38) e quelle che non servono all'alimentazione dell'auto non si
+  // propongono, tranne quella che il piano ha già.
+  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.plan.category : null, fuel).map((c) => ({
     value: c.key,
     label: c.label,
   }));
   const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
-  const vehicleId = props.mode === 'create' ? props.vehicleId : props.plan.vehicleId;
   const [draft, setDraft] = useState<PlanDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -153,6 +167,13 @@ export function PlanForm(props: Props) {
           keyboardType="number-pad"
           placeholder="Es. 12"
           hint="Puoi indicare i km, i mesi o entrambi: vale quello che arriva prima."
+        />
+        <ChoiceField<ServiceSlot>
+          label="Al tagliando"
+          options={SLOT_OPTIONS}
+          value={draft.serviceSlot}
+          onChange={(v) => update('serviceSlot', v)}
+          hint={SLOT_HINTS[draft.serviceSlot]}
         />
       </Card>
 

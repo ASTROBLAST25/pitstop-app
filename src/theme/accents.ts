@@ -42,7 +42,7 @@ export const ADMIN_ICONS: Record<AdminType, IconName> = {
   altro: 'event',
 };
 
-/** Icone dei singoli piani dei modelli (template_item_key), per distinguerli tra loro. */
+/** Icone dei singoli piani proposti e dei vecchi modelli (template_item_key), per distinguerli tra loro. */
 export const PLAN_ITEM_ICONS: Record<string, IconName> = {
   tagliando: 'build',
   olio: 'oil_barrel',
@@ -55,6 +55,13 @@ export const PLAN_ITEM_ICONS: Record<string, IconName> = {
   distribuzione: 'settings',
   'cinghia-servizi': 'settings',
   'liquido-refrigerante': 'thermostat',
+  // Piani proposti per alimentazione (v1.1, domain/standard-plans.ts).
+  'gpl-fase-liquida': 'filter_alt',
+  valvole: 'tune',
+  'filtro-gasolio': 'filter_alt',
+  fap: 'air',
+  candelette: 'thermostat',
+  adblue: 'water_drop',
 };
 
 /** Il colore di un ambito (null = grigio). Quello delle categorie sta nel loro CategoryInfo. */

@@ -1,0 +1,339 @@
+/**
+ * Piani proposti in base all'alimentazione (v1.1, SPEC.md §5.5) e "Al tagliando" di ogni piano.
+ *
+ * Dalla v1.1 i modelli Fiat e Kia non ci sono più: a un'auto nuova l'app propone i piani adatti
+ * alla sua alimentazione e alle sue parti (distribuzione a cinghia o a catena, AdBlue). L'utente
+ * toglie la spunta a quelli che non vuole. I valori sono INDICATIVI, per uso normale: vanno
+ * confrontati con il libretto o con l'officina e restano modificabili.
+ *
+ * "Al tagliando" (service_slot) dice come il piano sta nel tagliando:
+ * - 'tagliando': è il tagliando stesso (controlli generali), con il suo avviso;
+ * - 'ogni': si fa a ogni tagliando. Basta l'avviso del tagliando, se l'auto ne ha uno attivo;
+ * - 'alterno': un tagliando sì e uno no. Si aggiunge al tagliando con il "+";
+ * - 'parte': lavoro a parte, con il suo avviso.
+ */
+import type { IsoDate } from './clock';
+import type { BuiltInCategory } from './service';
+import type { FuelType } from './vehicle';
+
+export type ServiceSlot = 'tagliando' | 'ogni' | 'alterno' | 'parte';
+
+export const SERVICE_SLOTS: readonly ServiceSlot[] = ['tagliando', 'ogni', 'alterno', 'parte'];
+
+export const SERVICE_SLOT_LABELS: Record<ServiceSlot, string> = {
+  tagliando: 'È il tagliando',
+  ogni: 'A ogni tagliando',
+  alterno: 'Un tagliando sì e uno no',
+  parte: 'A parte',
+};
+
+/** Un valore sconosciuto (o NULL, non ancora dedotto) vale "a parte". */
+export function toServiceSlot(value: unknown): ServiceSlot {
+  return SERVICE_SLOTS.includes(value as ServiceSlot) ? (value as ServiceSlot) : 'parte';
+}
+
+/** Distribuzione: null = "non lo so" (la cinghia resta proposta). */
+export type TimingDrive = 'cinghia' | 'catena';
+
+export interface VehicleParts {
+  timingDrive: TimingDrive | null;
+  hasAdblue: boolean;
+}
+
+export interface StandardPlan {
+  /** Stessa chiave di template_item_key: dà al piano la sua icona (theme/accents.ts). */
+  key: string;
+  name: string;
+  category: BuiltInCategory;
+  intervalKm: number | null;
+  intervalMonths: number | null;
+  slot: ServiceSlot;
+  note: string | null;
+  /** Alimentazioni per cui si propone; null = tutte. */
+  fuels: readonly FuelType[] | null;
+  /** Si propone solo se l'auto ha questa parte. */
+  needs?: 'cinghia' | 'adblue';
+}
+
+const WITH_SPARK_PLUGS: readonly FuelType[] = ['benzina', 'benzina_gpl'];
+
+export const STANDARD_PLANS: readonly StandardPlan[] = [
+  {
+    key: 'tagliando',
+    name: 'Tagliando: controlli generali',
+    category: 'tagliando',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'tagliando',
+    note: 'Livelli, freni, gomme, luci, batteria, cinghia servizi e diagnosi al computer.',
+    fuels: null,
+  },
+  {
+    key: 'olio',
+    name: 'Olio motore e filtro olio',
+    category: 'olio_filtri',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
+    note: 'Uso gravoso (tragitti brevi, traffico, strade polverose): più spesso.',
+    fuels: null,
+  },
+  {
+    key: 'filtro-abitacolo',
+    name: 'Filtro abitacolo',
+    category: 'olio_filtri',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
+    note: null,
+    fuels: null,
+  },
+  {
+    key: 'filtro-aria',
+    name: 'Filtro aria',
+    category: 'olio_filtri',
+    intervalKm: 30_000,
+    intervalMonths: 24,
+    slot: 'alterno',
+    note: 'Zone polverose: più spesso.',
+    fuels: null,
+  },
+  {
+    key: 'liquido-freni',
+    name: 'Liquido freni',
+    category: 'freni',
+    intervalKm: null,
+    intervalMonths: 24,
+    slot: 'alterno',
+    note: null,
+    fuels: null,
+  },
+  {
+    key: 'candele',
+    name: 'Candele di accensione',
+    category: 'candele',
+    intervalKm: 30_000,
+    intervalMonths: 24,
+    slot: 'alterno',
+    note: 'Con il GPL le candele si consumano prima.',
+    fuels: WITH_SPARK_PLUGS,
+  },
+  {
+    key: 'filtro-gpl',
+    name: 'Filtro GPL (fase gassosa)',
+    category: 'impianto_gpl',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
+    note: "Controlla anche tubazioni, raccordi e fissaggio del serbatoio.",
+    fuels: ['benzina_gpl'],
+  },
+  {
+    key: 'gpl-fase-liquida',
+    name: 'Filtro GPL fase liquida e controllo del riduttore',
+    category: 'impianto_gpl',
+    intervalKm: 30_000,
+    intervalMonths: 24,
+    slot: 'alterno',
+    note: null,
+    fuels: ['benzina_gpl'],
+  },
+  {
+    key: 'valvole',
+    name: 'Controllo gioco valvole',
+    category: 'tagliando',
+    intervalKm: 30_000,
+    intervalMonths: 24,
+    slot: 'alterno',
+    note: 'Con il GPL le valvole lavorano di più. Se il motore ha le punterie idrauliche non serve: chiedi all\'officina.',
+    fuels: ['benzina_gpl'],
+  },
+  {
+    key: 'filtro-gasolio',
+    name: 'Filtro gasolio',
+    category: 'impianto_diesel',
+    intervalKm: 30_000,
+    intervalMonths: 24,
+    slot: 'alterno',
+    note: null,
+    fuels: ['diesel'],
+  },
+  {
+    key: 'fap',
+    name: 'Controllo filtro antiparticolato (FAP)',
+    category: 'impianto_diesel',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
+    note: 'Con tanti tragitti brevi il FAP si intasa prima.',
+    fuels: ['diesel'],
+  },
+  {
+    key: 'candelette',
+    name: 'Candelette',
+    category: 'impianto_diesel',
+    intervalKm: 100_000,
+    intervalMonths: null,
+    slot: 'parte',
+    note: 'Se l\'auto fatica ad avviarsi a freddo, falle controllare prima.',
+    fuels: ['diesel'],
+  },
+  {
+    key: 'adblue',
+    name: 'Controllo AdBlue',
+    category: 'impianto_diesel',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
+    note: 'Il rabbocco si fa quando lo chiede la spia.',
+    fuels: ['diesel'],
+    needs: 'adblue',
+  },
+  {
+    key: 'distribuzione',
+    name: 'Cinghia di distribuzione',
+    category: 'distribuzione',
+    intervalKm: 120_000,
+    intervalMonths: 72,
+    slot: 'parte',
+    note: 'Il valore cambia molto da motore a motore: controlla il libretto.',
+    fuels: null,
+    needs: 'cinghia',
+  },
+  {
+    key: 'liquido-refrigerante',
+    name: 'Liquido refrigerante',
+    category: 'altro',
+    intervalKm: 120_000,
+    intervalMonths: 60,
+    slot: 'parte',
+    note: null,
+    fuels: null,
+  },
+];
+
+/**
+ * Piani da proporre a un'auto. Senza alimentazione nessuno. La cinghia si propone anche con
+ * "non lo so"; il controllo AdBlue solo per il diesel con l'AdBlue.
+ */
+export function proposePlans(fuel: FuelType | null, parts: VehicleParts): StandardPlan[] {
+  if (!fuel) return [];
+  return STANDARD_PLANS.filter((p) => {
+    if (p.fuels !== null && !p.fuels.includes(fuel)) return false;
+    if (p.needs === 'cinghia') return parts.timingDrive !== 'catena';
+    if (p.needs === 'adblue') return fuel === 'diesel' && parts.hasAdblue;
+    return true;
+  });
+}
+
+export type StandardDeadlineType = 'assicurazione' | 'bollo' | 'revisione' | 'serbatoio_gpl';
+
+/** Scadenze amministrative da creare con un'auto nuova: il serbatoio GPL solo con il GPL. */
+export function proposeDeadlines(fuel: FuelType): { type: StandardDeadlineType; recurrenceMonths: number }[] {
+  const list: { type: StandardDeadlineType; recurrenceMonths: number }[] = [
+    { type: 'assicurazione', recurrenceMonths: 12 },
+    { type: 'bollo', recurrenceMonths: 12 },
+    { type: 'revisione', recurrenceMonths: 24 },
+  ];
+  if (fuel === 'benzina_gpl') list.push({ type: 'serbatoio_gpl', recurrenceMonths: 120 });
+  return list;
+}
+
+/**
+ * Chiavi già coperte da un piano esistente: i piani dei vecchi modelli usano a volte chiavi
+ * diverse per la stessa cosa (il controllo delle punterie della Fiat è il controllo valvole).
+ */
+const SAME_AS: Record<string, string> = { punterie: 'valvole' };
+
+/**
+ * Dopo un cambio di alimentazione o delle parti: i piani proposti che l'auto non ha ancora,
+ * guardando la voce da cui viene ogni piano (template_item_key). I piani creati a mano non
+ * hanno voce: non coprono nulla.
+ */
+export function missingStandardPlans(
+  fuel: FuelType,
+  parts: VehicleParts,
+  existingKeys: readonly (string | null)[],
+): StandardPlan[] {
+  const have = new Set(existingKeys.filter((k): k is string => k !== null).map((k) => SAME_AS[k] ?? k));
+  return proposePlans(fuel, parts).filter((p) => !have.has(p.key));
+}
+
+/* ---------- "Al tagliando" dei piani che non l'hanno ancora ---------- */
+
+interface Interval {
+  intervalKm: number | null;
+  intervalMonths: number | null;
+}
+
+/**
+ * Deduce "Al tagliando" di un piano confrontando il suo intervallo con quello del tagliando:
+ * stesso intervallo → a ogni tagliando; il doppio → un tagliando sì e uno no; altrimenti a
+ * parte. Si guardano solo le misure che hanno tutti e due (km e/o mesi), e devono dare lo stesso
+ * risultato. Senza tagliando, o senza misure in comune: a parte.
+ */
+export function inferServiceSlot(plan: Interval, tagliando: Interval | null): Exclude<ServiceSlot, 'tagliando'> {
+  if (!tagliando) return 'parte';
+  const ratios: number[] = [];
+  if (plan.intervalKm !== null && tagliando.intervalKm !== null && tagliando.intervalKm > 0) {
+    ratios.push(plan.intervalKm / tagliando.intervalKm);
+  }
+  if (plan.intervalMonths !== null && tagliando.intervalMonths !== null && tagliando.intervalMonths > 0) {
+    ratios.push(plan.intervalMonths / tagliando.intervalMonths);
+  }
+  if (ratios.length === 0) return 'parte';
+  if (ratios.every((r) => r === 1)) return 'ogni';
+  if (ratios.every((r) => r === 2)) return 'alterno';
+  return 'parte';
+}
+
+/**
+ * Quale piano è il tagliando di un'auto: quello segnato così; se nessuno, quello che viene
+ * dalla voce "tagliando" di un modello; se nessuno, il primo della categoria Tagliando.
+ */
+export function findTagliandoPlan<
+  T extends { id: string; serviceSlot: ServiceSlot | null; templateItemKey: string | null; category: string; position: number },
+>(plans: readonly T[]): T | null {
+  const byPosition = [...plans].sort((a, b) => a.position - b.position);
+  return (
+    byPosition.find((p) => p.serviceSlot === 'tagliando') ??
+    byPosition.find((p) => p.templateItemKey === 'tagliando') ??
+    byPosition.find((p) => p.category === 'tagliando') ??
+    null
+  );
+}
+
+/* ---------- Tagliando: i piani "un sì e uno no" che toccano questa volta ---------- */
+
+function addMonthsIso(date: IsoDate, months: number): IsoDate {
+  const [y, m, d] = date.split('-').map(Number);
+  const total = y * 12 + (m - 1) + months;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}` as IsoDate;
+}
+
+/**
+ * Un piano "un tagliando sì e uno no" tocca a questo tagliando se, senza farlo ora, scadrebbe
+ * prima di metà strada verso il prossimo tagliando: le sue scadenze (km o data) cadono entro
+ * metà intervallo del tagliando da oggi. Senza "ultima volta" non si sa: non tocca.
+ */
+export function alternateDueNow(
+  plan: Interval & { base: { date: IsoDate; km: number | null } | null },
+  tagliando: Interval,
+  service: { date: IsoDate; km: number },
+): boolean {
+  if (!plan.base) return false;
+  if (plan.intervalKm !== null && plan.base.km !== null) {
+    const dueKm = plan.base.km + plan.intervalKm;
+    const margin = tagliando.intervalKm !== null ? tagliando.intervalKm / 2 : 0;
+    if (dueKm <= service.km + margin) return true;
+  }
+  if (plan.intervalMonths !== null) {
+    const dueDate = addMonthsIso(plan.base.date, plan.intervalMonths);
+    const marginMonths = tagliando.intervalMonths !== null ? Math.floor(tagliando.intervalMonths / 2) : 0;
+    if (dueDate <= addMonthsIso(service.date, marginMonths)) return true;
+  }
+  return false;
+}

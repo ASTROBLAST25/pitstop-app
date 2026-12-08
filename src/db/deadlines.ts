@@ -8,7 +8,7 @@
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import type { AdminDeadline, DeadlineInput, DeadlineStatus, DoneInput } from '@/domain/deadline';
 import { ADMIN_DEFAULT_RECURRENCE, ADMIN_LABELS, proposeRevision, type AdminType } from '@/domain/schedule';
-import type { TemplateDeadline } from '@/domain/templates';
+import type { StandardDeadlineType } from '@/domain/standard-plans';
 
 import type { Db } from './database';
 import { newId } from './ids';
@@ -223,13 +223,14 @@ export async function recordPastDone(
 }
 
 /**
- * Scadenze del modello: assicurazione, bollo, revisione (stimata se c'è l'immatricolazione),
- * serbatoio GPL. Salta i tipi che hanno già una scadenza aperta. Da chiamare dentro una transazione.
+ * Scadenze di un'auto nuova (domain/standard-plans.ts, proposeDeadlines): assicurazione, bollo,
+ * revisione (stimata se c'è l'immatricolazione), serbatoio GPL. Salta i tipi che hanno già una
+ * scadenza aperta. Da chiamare dentro una transazione.
  */
-export async function insertTemplateDeadlines(
+export async function insertStandardDeadlines(
   db: Db,
   vehicleId: string,
-  deadlines: readonly TemplateDeadline[],
+  deadlines: readonly { type: StandardDeadlineType; recurrenceMonths: number }[],
   options: { registrationDate: IsoDate | null; today: IsoDate },
 ): Promise<void> {
   const open = await listOpenTypes(db, vehicleId);

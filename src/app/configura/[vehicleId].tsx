@@ -1,7 +1,7 @@
 /**
  * Procedura guidata "ultime esecuzioni e scadenze" (SPEC.md §6.2, S0):
  * un passo per ogni piano da completare ("Quando è stato fatto l'ultima volta?"),
- * poi assicurazione, bollo, revisione e serbatoio GPL. Ogni passo ha "Non lo so".
+ * poi assicurazione, bollo, revisione e (con il GPL) serbatoio GPL. Ogni passo ha "Non lo so".
  *
  * - Si salva a ogni "Avanti": se l'app viene chiusa a metà, quanto inserito resta.
  * - Si usa al primo avvio (dopo il primo veicolo col modello) e dalla scheda Scadenze
@@ -119,7 +119,7 @@ export default function SetupWizardScreen() {
           ) : (
             <>
               <AppText>
-                {`Ti faccio ${steps.length} ${steps.length === 1 ? 'domanda' : 'domande'}: quando sono stati fatti l'ultima volta i lavori di manutenzione e quando scadono assicurazione, bollo, revisione e serbatoio GPL.`}
+                {`Ti faccio ${steps.length} ${steps.length === 1 ? 'domanda' : 'domande'}: ${introTopics(steps)}.`}
               </AppText>
               <AppText color={palette.textSecondary}>
                 Se non sai una risposta tocca «Non lo so»: potrai completarla dopo dalla scheda Scadenze. Quello che inserisci
@@ -207,6 +207,7 @@ function PlanStep({
         intervalMonthsText: plan.intervalMonths !== null ? String(plan.intervalMonths) : '',
         baselineDate: date,
         baselineKmText: needsKm ? kmText : '',
+        serviceSlot: plan.serviceSlot,
         notes: plan.notes ?? '',
       },
       { today: today(), readings },
@@ -269,6 +270,25 @@ function PlanStep({
       <Button label="Indietro" variant="ghost" onPress={onBack} />
     </>
   );
+}
+
+/** "quando sono stati fatti … e quando scadono assicurazione, bollo e revisione": solo ciò che c'è. */
+function introTopics(steps: readonly Step[]): string {
+  const NAMES: Partial<Record<AdminType, string>> = {
+    assicurazione: 'assicurazione',
+    bollo: 'bollo',
+    revisione: 'revisione',
+    serbatoio_gpl: 'serbatoio GPL',
+  };
+  const names = steps.flatMap((s) => (s.kind === 'scadenza' ? [NAMES[s.deadline.type] ?? s.deadline.title ?? 'altre scadenze'] : []));
+  const unique = [...new Set(names)];
+  const parts: string[] = [];
+  if (steps.some((s) => s.kind === 'piano')) parts.push("quando sono stati fatti l'ultima volta i lavori di manutenzione");
+  if (unique.length > 0) {
+    const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(', ')} e ${unique[unique.length - 1]}`;
+    parts.push(`quando ${unique.length === 1 ? 'scade' : 'scadono'} ${list}`);
+  }
+  return parts.join(' e ');
 }
 
 /* ---------- Passo: scadenza amministrativa ---------- */

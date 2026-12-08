@@ -8,7 +8,7 @@
 import { nowTimestamp } from '@/domain/clock';
 import type { MaintenancePlan, PlanInput } from '@/domain/plan';
 import type { ServiceCategory } from '@/domain/service';
-import type { TemplatePlan } from '@/domain/templates';
+import { findTagliandoPlan, inferServiceSlot, toServiceSlot, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
 
 import type { Db } from './database';
 import { newId } from './ids';
@@ -24,6 +24,7 @@ interface PlanRow {
   baseline_km: number | null;
   active: number;
   template_item_key: string | null;
+  service_slot: string | null;
   notes: string | null;
   position: number;
   created_at: string;
@@ -42,6 +43,7 @@ function toPlan(row: PlanRow): MaintenancePlan {
     baselineKm: row.baseline_km,
     active: row.active === 1,
     templateItemKey: row.template_item_key,
+    serviceSlot: toServiceSlot(row.service_slot),
     notes: row.notes,
     position: row.position,
     createdAt: row.created_at,
@@ -130,8 +132,8 @@ async function insertPlan(
   const stamp = nowTimestamp();
   await db.runAsync(
     `INSERT INTO maintenance_plans (id, vehicle_id, name, category, interval_km, interval_months, baseline_date, baseline_km,
-       active, template_item_key, notes, position, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       active, template_item_key, service_slot, notes, position, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       vehicleId,
@@ -143,6 +145,7 @@ async function insertPlan(
       input.baselineKm,
       extra.active ? 1 : 0,
       extra.templateItemKey,
+      input.serviceSlot,
       input.notes,
       extra.position,
       stamp,
@@ -156,8 +159,8 @@ export async function createPlan(db: Db, vehicleId: string, input: PlanInput): P
   return insertPlan(db, vehicleId, input, { position: await nextPosition(db, vehicleId), templateItemKey: null, active: true });
 }
 
-/** Piani del modello, tutti "da completare" (senza ultima esecuzione). Da chiamare dentro una transazione. */
-export async function insertTemplatePlans(db: Db, vehicleId: string, plans: readonly TemplatePlan[]): Promise<void> {
+/** Piani proposti scelti, tutti "da completare" (senza ultima esecuzione). Da chiamare dentro una transazione. */
+export async function insertStandardPlans(db: Db, vehicleId: string, plans: readonly StandardPlan[]): Promise<void> {
   let position = await nextPosition(db, vehicleId);
   for (const plan of plans) {
     await insertPlan(
@@ -170,6 +173,7 @@ export async function insertTemplatePlans(db: Db, vehicleId: string, plans: read
         intervalMonths: plan.intervalMonths,
         baselineDate: null,
         baselineKm: null,
+        serviceSlot: plan.slot,
         notes: plan.note,
       },
       { position: position++, templateItemKey: plan.key, active: true },
@@ -177,10 +181,50 @@ export async function insertTemplatePlans(db: Db, vehicleId: string, plans: read
   }
 }
 
+/**
+ * Dà "Al tagliando" ai piani che non l'hanno ancora (creati prima della v1.1 o arrivati da un
+ * backup vecchio): il tagliando dell'auto diventa "È il tagliando", gli altri si deducono dal
+ * loro intervallo (domain/standard-plans.ts, inferServiceSlot). Restituisce quanti piani ha toccato.
+ */
+export async function fillMissingServiceSlots(db: Db): Promise<number> {
+  const missing = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM maintenance_plans WHERE service_slot IS NULL');
+  if ((missing?.n ?? 0) === 0) return 0;
+  const rows = await db.getAllAsync<PlanRow>('SELECT * FROM maintenance_plans ORDER BY vehicle_id, position, created_at');
+  const byVehicle = new Map<string, PlanRow[]>();
+  for (const row of rows) byVehicle.set(row.vehicle_id, [...(byVehicle.get(row.vehicle_id) ?? []), row]);
+  let changed = 0;
+  await db.transaction(async (tx) => {
+    for (const plans of byVehicle.values()) {
+      const view = plans.map((r) => ({
+        id: r.id,
+        serviceSlot: r.service_slot === null ? null : toServiceSlot(r.service_slot),
+        templateItemKey: r.template_item_key,
+        category: r.category,
+        position: r.position,
+      }));
+      const tagliandoId = findTagliandoPlan(view)?.id ?? null;
+      const tagliando = plans.find((r) => r.id === tagliandoId) ?? null;
+      for (const row of plans) {
+        if (row.service_slot !== null) continue;
+        const slot: ServiceSlot =
+          row.id === tagliandoId
+            ? 'tagliando'
+            : inferServiceSlot(
+                { intervalKm: row.interval_km, intervalMonths: row.interval_months },
+                tagliando ? { intervalKm: tagliando.interval_km, intervalMonths: tagliando.interval_months } : null,
+              );
+        await tx.runAsync('UPDATE maintenance_plans SET service_slot = ? WHERE id = ?', [slot, row.id]);
+        changed++;
+      }
+    }
+  });
+  return changed;
+}
+
 export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<void> {
   const result = await db.runAsync(
     `UPDATE maintenance_plans SET name = ?, category = ?, interval_km = ?, interval_months = ?, baseline_date = ?,
-       baseline_km = ?, notes = ?, updated_at = ?
+       baseline_km = ?, service_slot = ?, notes = ?, updated_at = ?
      WHERE id = ?`,
     [
       input.name,
@@ -189,6 +233,7 @@ export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<
       input.intervalMonths,
       input.baselineDate,
       input.baselineKm,
+      input.serviceSlot,
       input.notes,
       nowTimestamp(),
       id,
@@ -236,6 +281,7 @@ export async function copyPlans(db: Db, fromVehicleId: string, toVehicleId: stri
           intervalMonths: plan.intervalMonths,
           baselineDate: null,
           baselineKm: null,
+          serviceSlot: plan.serviceSlot,
           notes: plan.notes,
         },
         { position: position++, templateItemKey: plan.templateItemKey, active: true },

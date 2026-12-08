@@ -17,6 +17,8 @@ function draft(overrides: Partial<VehicleDraft> = {}): VehicleDraft {
     registrationDate: '2011-03-15',
     notes: '',
     kmText: '193.000',
+    timingDrive: 'non_so',
+    hasAdblue: false,
     ...overrides,
   };
 }
@@ -36,8 +38,17 @@ describe('validateVehicleDraft', () => {
         plate: 'AB123CD',
         registrationDate: '2011-03-15',
         notes: null,
+        timingDrive: null,
+        hasAdblue: false,
       },
     });
+  });
+
+  it("distribuzione e AdBlue: \"non lo so\" resta vuoto, l'AdBlue vale solo per il diesel", () => {
+    const gpl = validateVehicleDraft(draft({ timingDrive: 'catena', hasAdblue: true }), { requireKm: true, today: TODAY });
+    expect(gpl.ok && gpl.value).toMatchObject({ timingDrive: 'catena', hasAdblue: false });
+    const diesel = validateVehicleDraft(draft({ fuelType: 'diesel', hasAdblue: true }), { requireKm: true, today: TODAY });
+    expect(diesel.ok && diesel.value).toMatchObject({ timingDrive: null, hasAdblue: true });
   });
 
   it('segnala i campi obbligatori mancanti', () => {

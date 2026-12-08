@@ -7,6 +7,7 @@ import { formatDate, groupThousands, parseIntegerInput } from './format';
 import { checkReading, type Reading } from './odometer';
 import type { PlanBase } from './schedule';
 import { categoryLabel, isServiceCategory, type ServiceCategory } from './service';
+import type { ServiceSlot } from './standard-plans';
 import { MAX_KM } from './vehicle';
 
 export const MAX_INTERVAL_KM = 500_000;
@@ -23,6 +24,8 @@ export interface MaintenancePlan {
   baselineKm: number | null;
   active: boolean;
   templateItemKey: string | null;
+  /** "Al tagliando" (v1.1, domain/standard-plans.ts). */
+  serviceSlot: ServiceSlot;
   notes: string | null;
   position: number;
   createdAt: string;
@@ -37,6 +40,7 @@ export interface PlanInput {
   intervalMonths: number | null;
   baselineDate: IsoDate | null;
   baselineKm: number | null;
+  serviceSlot: ServiceSlot;
   notes: string | null;
 }
 
@@ -48,6 +52,7 @@ export interface PlanDraft {
   intervalMonthsText: string;
   baselineDate: IsoDate | null;
   baselineKmText: string;
+  serviceSlot: ServiceSlot;
   notes: string;
 }
 
@@ -157,6 +162,7 @@ export function validatePlanDraft(
       baselineDate: date,
       // Senza data, i km della base non servono.
       baselineKm: date !== null ? baselineKm : null,
+      serviceSlot: draft.serviceSlot,
       notes,
     },
   };

@@ -12,6 +12,7 @@
  * Versione 5 (v1.1): scadenze del cambio gomme (tipi gomme_invernali e gomme_estive).
  * Versione 6 (v1.1): categorie dell'utente per interventi e piani.
  * Versione 7 (v1.1): colore delle categorie dell'utente; icona, colore e "nascosta" di quelle pronte.
+ * Versione 8 (v1.1): "Al tagliando" dei piani; distribuzione e AdBlue del veicolo.
  */
 export interface Migration {
   version: number;
@@ -247,6 +248,20 @@ export const MIGRATIONS: readonly Migration[] = [
         updated_at TEXT NOT NULL,
         CHECK (key <> 'altro' OR hidden = 0)
       );
+    `,
+  },
+  {
+    version: 8,
+    name: 'Piani del tagliando e parti del veicolo',
+    // service_slot: 'tagliando', 'ogni', 'alterno' o 'parte' (domain/standard-plans.ts). NULL =
+    // ancora da dedurre: lo fa l'app all'avvio confrontando l'intervallo con quello del tagliando
+    // (db/plans.ts, fillMissingServiceSlots), anche per i piani arrivati da un backup vecchio.
+    // Nessun CHECK sui valori: uno sconosciuto si legge "a parte". timing_drive: 'cinghia',
+    // 'catena' o NULL ("non lo so"). has_adblue conta solo per il diesel.
+    sql: `
+      ALTER TABLE maintenance_plans ADD COLUMN service_slot TEXT;
+      ALTER TABLE vehicles ADD COLUMN timing_drive TEXT;
+      ALTER TABLE vehicles ADD COLUMN has_adblue INTEGER NOT NULL DEFAULT 0 CHECK (has_adblue IN (0, 1));
     `,
   },
 ];

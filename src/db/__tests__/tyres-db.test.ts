@@ -3,6 +3,7 @@
  * due promemoria insieme, "segna come montate" con la spesa nei costi (SPEC.md §5.x, §7.4).
  */
 import { createTestDb } from '@/test-utils/node-db';
+import { createOldVehicle } from '@/test-utils/old-vehicle';
 import type { DeadlineInput } from '@/domain/deadline';
 import { proposeNextDue } from '@/domain/schedule';
 import type { VehicleInput } from '@/domain/vehicle';
@@ -24,6 +25,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: '2011-03-15',
   notes: null,
@@ -58,7 +61,7 @@ describe('migrazione dalla versione 4 alla 5', () => {
     const db = createTestDb();
     await db.execAsync('PRAGMA foreign_keys = ON');
     await runMigrations(db, MIGRATIONS.slice(0, 4));
-    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-11-20', templateKey: null });
+    const vehicleId = await createOldVehicle(db, VEHICLE, 193_000, '2026-11-20');
     // Una catena "pagata → successiva", una scadenza "altro" e una da completare.
     await db.execAsync(`
       INSERT INTO admin_deadlines (id, vehicle_id, type, title, due_date, recurrence_months, is_estimated, status,
@@ -111,7 +114,7 @@ describe('migrazione dalla versione 4 alla 5', () => {
 describe('promemoria del cambio gomme', () => {
   it('si creano insieme', async () => {
     const db = await freshDb();
-    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', templateKey: null });
+    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
     const ids = await createDeadlines(db, vehicleId, [WINTER, SUMMER]);
     expect(ids).toHaveLength(2);
     const open = await listOpenDeadlines(db, vehicleId);
@@ -125,7 +128,7 @@ describe('promemoria del cambio gomme', () => {
 
   it('se uno non si può salvare, non se ne salva nessuno', async () => {
     const db = await freshDb();
-    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', templateKey: null });
+    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
     await createDeadline(db, vehicleId, WINTER);
     await expect(createDeadlines(db, vehicleId, [SUMMER, WINTER])).rejects.toThrow('C\'è già una scadenza "Gomme invernali" aperta');
     expect((await listOpenDeadlines(db, vehicleId)).map((d) => d.type)).toEqual(['gomme_invernali']);
@@ -133,7 +136,7 @@ describe('promemoria del cambio gomme', () => {
 
   it('"Segna come montate": passa all\'anno dopo e la spesa va nei costi delle gomme', async () => {
     const db = await freshDb();
-    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', templateKey: null });
+    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
     const [winterId] = await createDeadlines(db, vehicleId, [WINTER, SUMMER]);
     const nextDueDate = proposeNextDue('gomme_invernali', WINTER.dueDate, '2027-11-02', 12);
     expect(nextDueDate).toBe('2028-11-15');

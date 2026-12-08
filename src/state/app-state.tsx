@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { loadCategoryData } from '@/db/categories';
+import { fillMissingServiceSlots } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { listVehicles, type VehicleWithKm } from '@/db/vehicles';
@@ -55,6 +56,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
+      // "Al tagliando" dei piani di prima della v1.1 o di un backup vecchio (migrazione 8).
+      await fillMissingServiceSlots(db);
       const [vehicles, onboardingDone, savedId, categoryData] = await Promise.all([
         listVehicles(db),
         getSetting<boolean>(db, SETTING_KEYS.onboardingDone),

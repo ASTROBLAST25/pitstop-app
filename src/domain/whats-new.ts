@@ -35,6 +35,18 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
     version: '1.1.0',
     items: [
       {
+        icon: 'build',
+        accent: 'brown',
+        title: 'Tagliando più veloce',
+        text: 'Registrando un tagliando, i piani che si fanno a ogni tagliando sono già spuntati. Con il + aggiungi quelli che si fanno un tagliando sì e uno no.',
+      },
+      {
+        icon: 'local_gas_station',
+        accent: 'teal',
+        title: 'Piani su misura per la tua auto',
+        text: 'Aggiungendo un\'auto ti proponiamo i piani giusti per la sua alimentazione (benzina, GPL, diesel) e per le sue parti, come la cinghia o l\'AdBlue.',
+      },
+      {
         icon: 'widgets',
         accent: 'blue',
         title: 'Widget "Prossime scadenze"',

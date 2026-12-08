@@ -6,6 +6,7 @@
 import { unzipSync } from 'fflate';
 
 import { createTestDb } from '@/test-utils/node-db';
+import { createOldVehicle } from '@/test-utils/old-vehicle';
 import { createCustomCategory, listBuiltInCategoryChanges, listCustomCategories, setBuiltInCategoryHidden } from '@/db/categories';
 import { getSchemaVersion, prepareDatabase, runMigrations, type Db } from '@/db/database';
 import { markDeadlineDone, listOpenDeadlines } from '@/db/deadlines';
@@ -13,7 +14,8 @@ import { MIGRATIONS } from '@/db/migrations';
 import { saveFuelEntry } from '@/db/fuel';
 import { saveServiceRecord } from '@/db/services';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
-import { applyTemplateToVehicle, createVehicle, updateVehicle } from '@/db/vehicles';
+import { createVehicle, updateVehicle } from '@/db/vehicles';
+import { proposePlans } from '@/domain/standard-plans';
 import type { VehicleInput } from '@/domain/vehicle';
 
 import { openBackupArchive, writeBackupArchive } from '../archive';
@@ -44,6 +46,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: '2011-03-15',
   notes: 'note di prova',
@@ -71,8 +75,7 @@ const openScratch = async (): Promise<ScratchDb> => ({ db: createTestDb(), close
 /** Database con un po' di tutto: veicolo, modello (piani e scadenze), intervento con 2 foto, rifornimento, scadenza pagata. */
 async function populatedDb(): Promise<Db> {
   const db = await newDb();
-  const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193000, today: '2026-11-20', templateKey: 'fiat-grande-punto-14-8v-gpl' });
-  await applyTemplateToVehicle(db, vehicleId, '2026-11-20');
+  const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193000, today: '2026-11-20', planKeys: proposePlans('benzina_gpl', { timingDrive: null, hasAdblue: false }).map((p) => p.key) });
   await saveServiceRecord(db, {
     id: null,
     vehicleId,
@@ -325,7 +328,7 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
     const old = createTestDb();
     await old.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(old, MIGRATIONS.filter((m) => m.version <= 2));
-    const vehicleId = await createVehicle(old, VEHICLE, { initialKm: 150000, today: '2025-05-01', templateKey: null });
+    const vehicleId = await createOldVehicle(old, VEHICLE, 150000, '2025-05-01');
     // Scritto a mano: il codice di oggi userebbe tabelle che la struttura 2 non ha.
     await old.runAsync(
       `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, created_at, updated_at)
@@ -351,7 +354,7 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
     const old = createTestDb();
     await old.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(old, MIGRATIONS.filter((m) => m.version <= 4));
-    const vehicleId = await createVehicle(old, VEHICLE, { initialKm: 150000, today: '2025-05-01', templateKey: null });
+    const vehicleId = await createOldVehicle(old, VEHICLE, 150000, '2025-05-01');
     await old.runAsync(
       `INSERT INTO admin_deadlines (id, vehicle_id, type, title, due_date, recurrence_months, is_estimated, status,
          done_date, amount_cents, previous_id, notes, created_at, updated_at) VALUES
@@ -378,7 +381,7 @@ describe('migrazione di un backup vecchio (CA-24)', () => {
     const old = createTestDb();
     await old.execAsync('PRAGMA foreign_keys = ON;');
     await runMigrations(old, MIGRATIONS.filter((m) => m.version <= 5));
-    const vehicleId = await createVehicle(old, VEHICLE, { initialKm: 150000, today: '2025-05-01', templateKey: null });
+    const vehicleId = await createOldVehicle(old, VEHICLE, 150000, '2025-05-01');
     await old.runAsync(
       `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, created_at, updated_at)
        VALUES ('s1', ?, '2025-06-01', 151000, 'gomme', 'Gomme nuove', NULL, 40000, NULL, 'x', 'x')`,

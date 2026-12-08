@@ -19,9 +19,9 @@ export default function FirstVehicleScreen() {
       <AppText variant="caption">I campi con * sono obbligatori. Potrai modificare tutto anche dopo.</AppText>
       <VehicleForm
         mode="create"
-        onSaved={async (id, { usedTemplate }) => {
+        onSaved={async (id, { needsSetup }) => {
           await selectVehicle(id);
-          if (usedTemplate) router.replace({ pathname: '/configura/[vehicleId]', params: { vehicleId: id } });
+          if (needsSetup) router.replace({ pathname: '/configura/[vehicleId]', params: { vehicleId: id } });
           await setOnboardingDone(true);
         }}
       />

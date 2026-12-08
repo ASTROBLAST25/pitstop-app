@@ -2,9 +2,12 @@
  * Modulo del veicolo, usato per crearne uno nuovo (anche al primo avvio) e per modificarlo
  * (SPEC.md §4.1 fase 1, §5.3 tabella vehicles).
  *
- * - Alla creazione si può scegliere un modello ("Fiat Grande Punto 1.4 8V GPL", "Kia Rio IV 1.2 Eco GPL"):
- *   precompila nome breve, marca, modello e alimentazione; al salvataggio crea anche i piani di
- *   manutenzione e le scadenze del modello (SPEC.md §5.5, §5.6), tutti "da completare".
+ * - Distribuzione (cinghia, catena, non lo so) e, per il diesel, AdBlue (v1.1): servono a
+ *   proporre i piani giusti.
+ * - Alla creazione, scelta l'alimentazione, si vedono i piani proposti (SPEC.md §5.5), tutti
+ *   spuntati: al salvataggio si creano quelli spuntati e le scadenze amministrative, tutti
+ *   "da completare". I modelli Fiat e Kia non ci sono più (v1.1).
+ * - In modifica, se cambiano alimentazione o parti, si propongono i piani che mancano.
  * - I km sono obbligatori alla creazione; in modifica si possono correggere solo finché
  *   il veicolo ha la sola lettura iniziale.
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
@@ -12,9 +15,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, updateVehicleAndInitialKm } from '@/db/vehicles';
+import { listPlans } from '@/db/plans';
+
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
-import { describeTemplate, VEHICLE_TEMPLATES } from '@/domain/templates';
+import { describeInterval } from '@/domain/plan';
+import { missingStandardPlans, proposePlans, type StandardPlan, type TimingDrive } from '@/domain/standard-plans';
 import {
   FUEL_LABELS,
   FUEL_TYPES,
@@ -25,16 +32,15 @@ import {
   type VehicleField,
 } from '@/domain/vehicle';
 import { useDb } from '@/db/provider';
-import { createVehicle, findVehiclesWithPlate, updateVehicleAndInitialKm } from '@/db/vehicles';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
 
 type Props =
-  | { mode: 'create'; onSaved: (id: string, info: { usedTemplate: boolean }) => void }
+  | { mode: 'create'; onSaved: (id: string, info: { needsSetup: boolean }) => void }
   | {
       mode: 'edit';
       vehicle: Vehicle;
@@ -44,10 +50,14 @@ type Props =
       onSaved: (id: string) => void;
     };
 
-const NO_TEMPLATE = 'nessuno';
-const TEMPLATE_OPTIONS = [
-  ...VEHICLE_TEMPLATES.map((t) => ({ value: t.key, label: t.label })),
-  { value: NO_TEMPLATE, label: 'Nessun modello' },
+const TIMING_OPTIONS: { value: TimingDrive | 'non_so'; label: string }[] = [
+  { value: 'cinghia', label: 'Cinghia' },
+  { value: 'catena', label: 'Catena' },
+  { value: 'non_so', label: 'Non lo so' },
+];
+const ADBLUE_OPTIONS: { value: 'si' | 'no'; label: string }[] = [
+  { value: 'si', label: 'Sì' },
+  { value: 'no', label: 'No' },
 ];
 const FUEL_OPTIONS = FUEL_TYPES.map((value) => ({ value, label: FUEL_LABELS[value] }));
 
@@ -63,6 +73,8 @@ function initialDraft(props: Props): VehicleDraft {
       registrationDate: null,
       notes: '',
       kmText: '',
+      timingDrive: 'non_so',
+      hasAdblue: false,
     };
   }
   const v = props.vehicle;
@@ -76,6 +88,8 @@ function initialDraft(props: Props): VehicleDraft {
     registrationDate: v.registrationDate,
     notes: v.notes ?? '',
     kmText: props.editableKm !== null ? String(props.editableKm) : '',
+    timingDrive: v.timingDrive ?? 'non_so',
+    hasAdblue: v.hasAdblue,
   };
 }
 
@@ -83,7 +97,8 @@ export function VehicleForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
   const [draft, setDraft] = useState<VehicleDraft>(() => initialDraft(props));
-  const [templateKey, setTemplateKey] = useState<string>(NO_TEMPLATE);
+  // Piani proposti a cui l'utente ha tolto la spunta (alla creazione).
+  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
   const [saving, setSaving] = useState(false);
 
@@ -94,21 +109,14 @@ export function VehicleForm(props: Props) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
-  const chooseTemplate = (key: string) => {
-    setTemplateKey(key);
-    const template = VEHICLE_TEMPLATES.find((t) => t.key === key);
-    if (template) {
-      setDraft((prev) => ({
-        ...prev,
-        // Il nome proposto segue il modello, ma non si tocca un nome scritto dall'utente.
-        name: !prev.name.trim() || VEHICLE_TEMPLATES.some((t) => t.shortName === prev.name) ? template.shortName : prev.name,
-        make: template.vehicle.make,
-        model: template.vehicle.model,
-        fuelType: template.vehicle.fuelType,
-      }));
-      setErrors({});
-    }
-  };
+  const proposed = props.mode === 'create' ? proposePlans(draft.fuelType, partsOf(draft)) : [];
+  const togglePlan = (key: string) =>
+    setUnticked((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   const save = async () => {
     if (saving) return;
@@ -134,13 +142,18 @@ export function VehicleForm(props: Props) {
       }
 
       if (props.mode === 'create') {
+        const planKeys = proposePlans(result.value.fuelType, result.value)
+          .map((p) => p.key)
+          .filter((key) => !unticked.has(key));
         const id = await createVehicle(db, result.value, {
           initialKm: result.km ?? 0,
           today: today(),
-          templateKey: templateKey === NO_TEMPLATE ? null : templateKey,
+          planKeys,
         });
-        props.onSaved(id, { usedTemplate: templateKey !== NO_TEMPLATE });
+        // Le scadenze si creano sempre, anche senza piani: si passa sempre da "Configura".
+        props.onSaved(id, { needsSetup: true });
       } else {
+        const before = props.vehicle;
         await updateVehicleAndInitialKm(
           db,
           props.vehicle.id,
@@ -148,6 +161,11 @@ export function VehicleForm(props: Props) {
           props.editableKm !== null ? result.km : null,
           today(),
         );
+        const partsChanged =
+          before.fuelType !== result.value.fuelType ||
+          before.timingDrive !== result.value.timingDrive ||
+          before.hasAdblue !== result.value.hasAdblue;
+        if (partsChanged) await offerMissingPlans(props.vehicle.id, result.value.fuelType, result.value);
         props.onSaved(props.vehicle.id);
       }
     } catch (error) {
@@ -157,20 +175,32 @@ export function VehicleForm(props: Props) {
     }
   };
 
+  /** Dopo un cambio di alimentazione o di parti: chiede se aggiungere i piani che mancano. */
+  const offerMissingPlans = async (vehicleId: string, fuel: FuelType, parts: { timingDrive: TimingDrive | null; hasAdblue: boolean }) => {
+    const existing = await listPlans(db, vehicleId);
+    const missing = missingStandardPlans(
+      fuel,
+      parts,
+      existing.map((p) => p.templateItemKey),
+    );
+    if (missing.length === 0) return;
+    const add = await confirm(
+      'Aggiungere i piani che mancano?',
+      `Per un'auto ${FUEL_LABELS[fuel].toLowerCase().replace('gpl', 'GPL')} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
+        "I piani che non servono più restano: se vuoi, eliminali da Scadenze. Quelli nuovi sono da completare con l'ultima volta che sono stati fatti.",
+      { confirmLabel: 'Aggiungi' },
+    );
+    if (!add) return;
+    await addStandardPlansToVehicle(
+      db,
+      vehicleId,
+      missing.map((p) => p.key),
+      today(),
+    );
+  };
+
   return (
     <View style={{ gap: SPACING.lg }}>
-      {props.mode === 'create' ? (
-        <Card>
-          <ChoiceField
-            label="Modello predefinito"
-            options={TEMPLATE_OPTIONS}
-            value={templateKey}
-            onChange={chooseTemplate}
-            hint={describeTemplate(VEHICLE_TEMPLATES.find((t) => t.key === templateKey) ?? null)}
-          />
-        </Card>
-      ) : null}
-
       <Card style={{ gap: SPACING.lg }}>
         <TextField
           label="Nome breve"
@@ -199,8 +229,24 @@ export function VehicleForm(props: Props) {
           value={draft.fuelType}
           onChange={(v) => update('fuelType', v)}
           error={errors.fuelType}
-          hint={draft.fuelType === 'altro' ? 'Per metano ed elettrico il registro dei rifornimenti non è disponibile nella v1.0.' : undefined}
+          hint={draft.fuelType === 'altro' ? 'Per metano ed elettrico il registro dei rifornimenti non è disponibile.' : undefined}
         />
+        <ChoiceField<TimingDrive | 'non_so'>
+          label="Distribuzione"
+          options={TIMING_OPTIONS}
+          value={draft.timingDrive}
+          onChange={(v) => update('timingDrive', v)}
+          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il piano della cinghia: lo elimini quando lo scopri."
+        />
+        {draft.fuelType === 'diesel' ? (
+          <ChoiceField<'si' | 'no'>
+            label="Ha l'AdBlue?"
+            options={ADBLUE_OPTIONS}
+            value={draft.hasAdblue ? 'si' : 'no'}
+            onChange={(v) => update('hasAdblue', v === 'si')}
+            hint="Lo capisci dal tappo blu accanto a quello del gasolio."
+          />
+        ) : null}
         <TextField
           label="Targa"
           value={draft.plateText}
@@ -252,7 +298,51 @@ export function VehicleForm(props: Props) {
         />
       </Card>
 
+      {props.mode === 'create' && proposed.length > 0 ? (
+        <ProposedPlans plans={proposed} unticked={unticked} onToggle={togglePlan} fuelLabel={FUEL_LABELS[draft.fuelType as FuelType]} />
+      ) : null}
+
       <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
     </View>
+  );
+}
+
+function partsOf(draft: VehicleDraft): { timingDrive: TimingDrive | null; hasAdblue: boolean } {
+  return { timingDrive: draft.timingDrive === 'non_so' ? null : draft.timingDrive, hasAdblue: draft.fuelType === 'diesel' && draft.hasAdblue };
+}
+
+/** Piani proposti per l'alimentazione scelta, con le caselle (S0 e nuovo veicolo). */
+function ProposedPlans({
+  plans,
+  unticked,
+  onToggle,
+  fuelLabel,
+}: {
+  plans: readonly StandardPlan[];
+  unticked: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  fuelLabel: string;
+}) {
+  const ticked = plans.filter((p) => !unticked.has(p.key)).length;
+  return (
+    <Card style={{ gap: SPACING.sm }}>
+      <AppText variant="subtitle">Piani di manutenzione</AppText>
+      <AppText variant="caption">
+        {`Quelli di solito previsti per un'auto ${fuelLabel.toLowerCase().replace('gpl', 'GPL')}. Togli la spunta a quelli che non vuoi: ` +
+          "dopo ti chiedo quando sono stati fatti l'ultima volta. Valori indicativi: confrontali col libretto, li puoi sempre cambiare."}
+      </AppText>
+      {plans.map((plan) => (
+        <CheckRow
+          key={plan.key}
+          label={plan.name}
+          subtitle={describeInterval(plan)}
+          checked={!unticked.has(plan.key)}
+          onToggle={() => onToggle(plan.key)}
+        />
+      ))}
+      <AppText variant="caption">
+        {`${ticked} piani su ${plans.length}, più le scadenze di assicurazione, bollo e revisione${plans.some((p) => p.key === 'filtro-gpl') ? ' e del serbatoio GPL' : ''}.`}
+      </AppText>
+    </Card>
   );
 }

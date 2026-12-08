@@ -13,10 +13,11 @@ import { confirm, notify } from '@/components/confirm';
 import { DueRow } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { useDb } from '@/db/provider';
-import { applyTemplateToVehicle } from '@/db/vehicles';
+import { addStandardPlansToVehicle } from '@/db/vehicles';
 import { today } from '@/domain/clock';
 import { describeInterval } from '@/domain/plan';
-import { findTemplate } from '@/domain/templates';
+import { proposePlans } from '@/domain/standard-plans';
+import { FUEL_LABELS } from '@/domain/vehicle';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
 import { SPACING } from '@/theme/colors';
@@ -59,21 +60,28 @@ export default function DeadlinesScreen() {
   }
   if (!dues) return <Screen>{null}</Screen>;
 
-  const template = findTemplate(selectedVehicle.templateKey);
   const hasPlans = dues.plans.length + dues.inactivePlans.length > 0;
   const otherVehicles = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
+  const proposed = proposePlans(selectedVehicle.fuelType, selectedVehicle);
+  const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase();
 
-  const createFromTemplate = async () => {
-    if (creating || !template) return;
+  const createProposed = async () => {
+    if (creating || proposed.length === 0) return;
     const ok = await confirm(
-      'Creare piani e scadenze?',
-      `Creo i ${template.plans.length} piani di manutenzione del modello "${template.label}" e le scadenze di assicurazione, bollo, revisione e serbatoio GPL. Poi ti chiedo quando sono stati fatti l'ultima volta.`,
+      'Creare i piani proposti?',
+      `Creo i ${proposed.length} piani di solito previsti per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
+        "e le scadenze che mancano. Poi ti chiedo quando sono stati fatti l'ultima volta. Li puoi sempre cambiare o eliminare.",
       { confirmLabel: 'Crea' },
     );
     if (!ok) return;
     setCreating(true);
     try {
-      await applyTemplateToVehicle(db, selectedVehicle.id, today());
+      await addStandardPlansToVehicle(
+        db,
+        selectedVehicle.id,
+        proposed.map((p) => p.key),
+        today(),
+      );
       await refresh();
       router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } });
     } catch (e) {
@@ -85,16 +93,16 @@ export default function DeadlinesScreen() {
 
   return (
     <Screen>
-      {template && !hasPlans ? (
+      {!hasPlans && proposed.length > 0 ? (
         <Card>
-          <AppText variant="subtitle">Piani del modello</AppText>
+          <AppText variant="subtitle">Piani proposti</AppText>
           <AppText color={palette.textSecondary}>
-            {`Questo veicolo usa il modello "${template.label}", ma non ha ancora i suoi piani di manutenzione.`}
+            {`Questo veicolo non ha ancora piani di manutenzione. Posso creare quelli di solito previsti per un'auto ${fuelLabel}.`}
           </AppText>
           <Button
-            label={creating ? 'Creo…' : 'Crea piani e scadenze dal modello'}
+            label={creating ? 'Creo…' : 'Crea i piani proposti'}
             icon="playlist_add"
-            onPress={createFromTemplate}
+            onPress={createProposed}
             disabled={creating}
           />
         </Card>

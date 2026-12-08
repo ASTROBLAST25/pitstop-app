@@ -64,6 +64,11 @@ export interface NotificationVehicle {
     rule: PlanRule;
     /** Base già scelta (ultima esecuzione o ultimo intervento collegato). */
     base: PlanBase | null;
+    /**
+     * v1.1: piano "a ogni tagliando" di un'auto con il tagliando attivo e completo. Non ha avvisi
+     * suoi: basta quello del tagliando (scelta dell'utente dell'08/12/2026).
+     */
+    coveredByTagliando?: boolean;
   }[];
   /** Solo le scadenze amministrative aperte. */
   deadlines: readonly {
@@ -194,6 +199,7 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
     const s = computePlanSchedule(plan.rule, plan.base, km, today);
     if (s.status === 'da_completare') continue;
     if (plan.rule.intervalKm !== null) hasKmPlans = true;
+    if (plan.coveredByTagliando) continue;
     const prefix = `${vehicle.name} · ${plan.name}`;
 
     // Giorno in cui una lettura reale ha raggiunto i km della scadenza (in quel caso D_k non esiste più).

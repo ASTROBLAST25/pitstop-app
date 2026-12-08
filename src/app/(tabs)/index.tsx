@@ -22,7 +22,6 @@ import { now, today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { fuelLogEnabled } from '@/domain/fuel';
 import { describeRate } from '@/domain/schedule';
-import { findTemplate } from '@/domain/templates';
 import { FUEL_LABELS, vehicleDescription } from '@/domain/vehicle';
 import { getPermission } from '@/notifications/system';
 import { useNotificationPermission } from '@/notifications/use-permission';
@@ -117,9 +116,8 @@ export default function HomeScreen() {
     );
   }
 
-  const template = findTemplate(selectedVehicle.templateKey);
   const others = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
-  const noPlansYet = dues !== null && template !== null && dues.plans.length + dues.inactivePlans.length === 0;
+  const noPlansYet = dues !== null && dues.plans.length + dues.inactivePlans.length === 0;
   const openWizard = () => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } });
 
   return (
@@ -210,7 +208,7 @@ export default function HomeScreen() {
         <Warning
           icon="playlist_add"
           color={palette.primary}
-          text={`Il veicolo usa il modello "${template.label}": crea i suoi piani di manutenzione e le scadenze dalla scheda Scadenze.`}
+          text={`Nessun piano di manutenzione: nella scheda Scadenze puoi creare quelli di solito previsti per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase()}.`}
           action="Vai alle scadenze"
           onPress={() => router.push('/scadenze')}
         />

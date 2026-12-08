@@ -4,7 +4,7 @@
  */
 import { createTestDb } from '@/test-utils/node-db';
 import { planNotifications } from '@/domain/notifications';
-import { FIAT_GRANDE_PUNTO_GPL } from '@/domain/templates';
+import { proposePlans } from '@/domain/standard-plans';
 import type { VehicleInput } from '@/domain/vehicle';
 
 import { prepareDatabase, type Db } from '../database';
@@ -23,6 +23,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: '2011-03-15',
   notes: null,
@@ -33,7 +35,7 @@ const NOW = new Date(2026, 11, 7, 10, 30);
 async function setup(): Promise<{ db: Db; id: string }> {
   const db = createTestDb();
   await prepareDatabase(db);
-  const id = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-07', templateKey: FIAT_GRANDE_PUNTO_GPL.key });
+  const id = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-07', planKeys: proposePlans('benzina_gpl', { timingDrive: null, hasAdblue: false }).map((p) => p.key) });
   return { db, id };
 }
 

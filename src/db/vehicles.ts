@@ -1,19 +1,20 @@
 /**
  * Veicoli nel database (SPEC.md §5.3, tabella vehicles; §4.1 fase 1).
  *
- * - Creare un veicolo salva anche la sua lettura "iniziale" dei km, nella stessa transazione;
- *   con un modello (§5.5) crea anche i suoi piani e le sue scadenze, tutti "da completare".
+ * - Creare un veicolo salva anche la sua lettura "iniziale" dei km, nella stessa transazione,
+ *   e i piani scelti tra quelli proposti per la sua alimentazione (v1.1, §5.5) con le scadenze
+ *   amministrative, tutti "da completare".
  * - Eliminare un veicolo cancella a cascata tutto ciò che lo riguarda.
  * - Archiviare (es. venduto) tiene lo storico ma lo toglie dal selettore.
  */
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
-import { findTemplate } from '@/domain/templates';
+import { proposeDeadlines, STANDARD_PLANS, type TimingDrive } from '@/domain/standard-plans';
 import type { FuelType, Vehicle, VehicleInput } from '@/domain/vehicle';
 
 import type { Db } from './database';
-import { insertTemplateDeadlines, refreshEstimatedRevision } from './deadlines';
+import { insertStandardDeadlines, refreshEstimatedRevision } from './deadlines';
 import { newId } from './ids';
-import { insertTemplatePlans } from './plans';
+import { insertStandardPlans } from './plans';
 
 interface VehicleRow {
   id: string;
@@ -25,6 +26,8 @@ interface VehicleRow {
   plate: string | null;
   registration_date: string | null;
   template_key: string | null;
+  timing_drive: string | null;
+  has_adblue: number;
   archived: number;
   notes: string | null;
   created_at: string;
@@ -42,6 +45,8 @@ function toVehicle(row: VehicleRow): Vehicle {
     plate: row.plate,
     registrationDate: row.registration_date,
     templateKey: row.template_key,
+    timingDrive: row.timing_drive === 'cinghia' || row.timing_drive === 'catena' ? (row.timing_drive as TimingDrive) : null,
+    hasAdblue: row.has_adblue === 1,
     archived: row.archived === 1,
     notes: row.notes,
     createdAt: row.created_at,
@@ -68,18 +73,23 @@ export async function getVehicle(db: Db, id: string): Promise<Vehicle | null> {
   return row ? toVehicle(row) : null;
 }
 
-/** Crea il veicolo, la lettura iniziale dei km (data = oggi) e, col modello, piani e scadenze. Restituisce l'id. */
+/**
+ * Crea il veicolo, la lettura iniziale dei km (data = oggi) e i piani scelti tra quelli proposti
+ * (chiavi di STANDARD_PLANS) con le scadenze amministrative. Senza piani scelti (null) non crea né
+ * piani né scadenze. Restituisce l'id.
+ */
 export async function createVehicle(
   db: Db,
   input: VehicleInput,
-  options: { initialKm: number; today: IsoDate; templateKey: string | null },
+  options: { initialKm: number; today: IsoDate; planKeys: readonly string[] | null },
 ): Promise<string> {
   const id = newId();
   const stamp = nowTimestamp();
   await db.transaction(async (tx) => {
     await tx.runAsync(
-      `INSERT INTO vehicles (id, name, make, model, year, fuel_type, plate, registration_date, template_key, archived, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+      `INSERT INTO vehicles (id, name, make, model, year, fuel_type, plate, registration_date, template_key,
+         timing_drive, has_adblue, archived, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, ?, ?, ?)`,
       [
         id,
         input.name,
@@ -89,7 +99,8 @@ export async function createVehicle(
         input.fuelType,
         input.plate,
         input.registrationDate,
-        options.templateKey,
+        input.timingDrive,
+        input.hasAdblue ? 1 : 0,
         input.notes,
         stamp,
         stamp,
@@ -100,41 +111,45 @@ export async function createVehicle(
        VALUES (?, ?, ?, ?, 'iniziale', NULL, ?, ?)`,
       [newId(), id, options.today, options.initialKm, stamp, stamp],
     );
-    const template = findTemplate(options.templateKey);
-    if (template) {
-      await insertTemplatePlans(tx, id, template.plans);
-      await insertTemplateDeadlines(tx, id, template.deadlines, { registrationDate: input.registrationDate, today: options.today });
+    if (options.planKeys !== null) {
+      await insertStandardPlans(tx, id, STANDARD_PLANS.filter((p) => options.planKeys?.includes(p.key)));
+      await insertStandardDeadlines(tx, id, proposeDeadlines(input.fuelType), {
+        registrationDate: input.registrationDate,
+        today: options.today,
+      });
     }
   });
   return id;
 }
 
 /**
- * Per un veicolo creato col modello prima della versione 3 del database (o a cui sono stati tolti tutti i piani):
- * crea piani e scadenze del modello. Non fa nulla se il veicolo ha già dei piani.
- * Restituisce true se ha creato qualcosa.
+ * Aggiunge a un veicolo esistente i piani proposti scelti (chiavi di STANDARD_PLANS) e le
+ * scadenze amministrative che gli mancano (per esempio il serbatoio GPL dopo aver messo il GPL).
+ * Restituisce quanti piani ha creato.
  */
-export async function applyTemplateToVehicle(db: Db, vehicleId: string, today: IsoDate): Promise<boolean> {
+export async function addStandardPlansToVehicle(
+  db: Db,
+  vehicleId: string,
+  planKeys: readonly string[],
+  today: IsoDate,
+): Promise<number> {
   const vehicle = await getVehicle(db, vehicleId);
-  const template = findTemplate(vehicle?.templateKey ?? null);
-  if (!vehicle || !template) return false;
-  let created = false;
+  if (!vehicle) return 0;
+  const plans = STANDARD_PLANS.filter((p) => planKeys.includes(p.key));
   await db.transaction(async (tx) => {
-    const row = await tx.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM maintenance_plans WHERE vehicle_id = ?', [
-      vehicleId,
-    ]);
-    if ((row?.n ?? 0) > 0) return;
-    await insertTemplatePlans(tx, vehicleId, template.plans);
-    await insertTemplateDeadlines(tx, vehicleId, template.deadlines, { registrationDate: vehicle.registrationDate, today });
-    created = true;
+    await insertStandardPlans(tx, vehicleId, plans);
+    await insertStandardDeadlines(tx, vehicleId, proposeDeadlines(vehicle.fuelType), {
+      registrationDate: vehicle.registrationDate,
+      today,
+    });
   });
-  return created;
+  return plans.length;
 }
 
 export async function updateVehicle(db: Db, id: string, input: VehicleInput): Promise<void> {
   await db.runAsync(
     `UPDATE vehicles SET name = ?, make = ?, model = ?, year = ?, fuel_type = ?, plate = ?,
-       registration_date = ?, notes = ?, updated_at = ?
+       registration_date = ?, notes = ?, timing_drive = ?, has_adblue = ?, updated_at = ?
      WHERE id = ?`,
     [
       input.name,
@@ -145,6 +160,8 @@ export async function updateVehicle(db: Db, id: string, input: VehicleInput): Pr
       input.plate,
       input.registrationDate,
       input.notes,
+      input.timingDrive,
+      input.hasAdblue ? 1 : 0,
       nowTimestamp(),
       id,
     ],

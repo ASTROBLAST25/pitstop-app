@@ -25,6 +25,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: null,
   notes: null,
@@ -55,8 +57,8 @@ const FUEL: FuelInput = {
 async function setup(): Promise<{ db: Db; punto: string; vecchia: string }> {
   const db = createTestDb();
   await prepareDatabase(db);
-  const punto = await createVehicle(db, VEHICLE, { initialKm: 180_000, today: '2025-01-01', templateKey: null });
-  const vecchia = await createVehicle(db, { ...VEHICLE, name: 'Vecchia' }, { initialKm: 50_000, today: '2025-01-01', templateKey: null });
+  const punto = await createVehicle(db, VEHICLE, { initialKm: 180_000, today: '2025-01-01', planKeys: null });
+  const vecchia = await createVehicle(db, { ...VEHICLE, name: 'Vecchia' }, { initialKm: 50_000, today: '2025-01-01', planKeys: null });
   return { db, punto, vecchia };
 }
 

@@ -23,6 +23,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: '2011-03-15',
   notes: null,
@@ -34,11 +36,11 @@ const lines = (text: string) => text.replace(/^﻿/, '').split('\r\n').slice(0, 
 async function setup() {
   const db = createTestDb();
   await prepareDatabase(db);
-  const punto = await createVehicle(db, VEHICLE, { initialKm: 190_000, today: '2026-01-10', templateKey: null });
+  const punto = await createVehicle(db, VEHICLE, { initialKm: 190_000, today: '2026-01-10', planKeys: null });
   const vecchia = await createVehicle(db, { ...VEHICLE, name: 'Vecchia', fuelType: 'diesel', registrationDate: null }, {
     initialKm: 50_000,
     today: '2025-01-01',
-    templateKey: null,
+    planKeys: null,
   });
   await setVehicleArchived(db, vecchia, true);
 
@@ -50,6 +52,7 @@ async function setup() {
     baselineDate: null,
     baselineKm: null,
     notes: null,
+    serviceSlot: 'parte',
   });
   await saveServiceRecord(db, {
     id: null,

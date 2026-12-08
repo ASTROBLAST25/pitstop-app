@@ -25,6 +25,8 @@ const car = (name: string): VehicleInput => ({
   model: 'Punto',
   year: 2011,
   fuelType: 'benzina',
+  timingDrive: null,
+  hasAdblue: false,
   plate: 'XX000XX',
   registrationDate: null,
   notes: 'nota privata',
@@ -45,7 +47,7 @@ async function freshDb(): Promise<Db> {
   return db;
 }
 
-const addCar = (db: Db, name: string) => createVehicle(db, car(name), { initialKm: 100_000, today: TODAY, templateKey: null });
+const addCar = (db: Db, name: string) => createVehicle(db, car(name), { initialKm: 100_000, today: TODAY, planKeys: null });
 
 describe('widget: cosa mostra', () => {
   test('senza veicoli chiede di aprire l\'app', async () => {
@@ -109,6 +111,7 @@ describe('widget: cosa mostra', () => {
         baselineDate,
         baselineKm: null,
         notes: null,
+        serviceSlot: 'parte',
       });
     await plan('Pastiglie', 'freni', '2026-10-01');
     await plan('Lavaggio completo', wash, '2026-11-01');
@@ -133,6 +136,7 @@ describe('widget: cosa mostra', () => {
         baselineDate,
         baselineKm: null,
         notes: null,
+        serviceSlot: 'parte',
       });
     await plan('Pastiglie', 'freni', '2026-10-01');
     await plan('Lavaggio completo', wash, '2026-11-01');
@@ -182,6 +186,7 @@ describe('widget: cosa mostra', () => {
       baselineDate: '2026-12-01',
       baselineKm: 100_000,
       notes: null,
+      serviceSlot: 'parte',
     });
     const model = await loadWidgetModel(db, TODAY);
     expect(model.kind === 'vehicle' ? model.rows.map((r) => [r.kind, r.summary]) : null).toEqual([

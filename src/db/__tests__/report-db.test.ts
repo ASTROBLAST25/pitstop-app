@@ -22,6 +22,8 @@ const VEHICLE: VehicleInput = {
   model: 'Grande Punto 1.4 8V GPL',
   year: 2011,
   fuelType: 'benzina_gpl',
+  timingDrive: null,
+  hasAdblue: false,
   plate: 'AB123CD',
   registrationDate: '2011-03-15',
   notes: null,
@@ -32,11 +34,11 @@ const TODAY = '2026-12-08';
 async function setup() {
   const db = createTestDb();
   await prepareDatabase(db);
-  const punto = await createVehicle(db, VEHICLE, { initialKm: 190_000, today: '2025-01-10', templateKey: null });
+  const punto = await createVehicle(db, VEHICLE, { initialKm: 190_000, today: '2025-01-10', planKeys: null });
   const other = await createVehicle(db, { ...VEHICLE, name: 'Altra', plate: null }, {
     initialKm: 50_000,
     today: '2025-01-01',
-    templateKey: null,
+    planKeys: null,
   });
 
   const oil = await createPlan(db, punto, {
@@ -47,6 +49,7 @@ async function setup() {
     baselineDate: null,
     baselineKm: null,
     notes: null,
+    serviceSlot: 'parte',
   });
   const belt = await createPlan(db, punto, {
     name: 'Cinghia',
@@ -56,6 +59,7 @@ async function setup() {
     baselineDate: '2020-01-01',
     baselineKm: 120_000,
     notes: null,
+    serviceSlot: 'parte',
   });
   await setPlanActive(db, belt, false);
 
@@ -143,7 +147,7 @@ describe('report PDF: dati dal database', () => {
     const id = await createVehicle(db, { ...VEHICLE, fuelType: 'altro', plate: null }, {
       initialKm: 10_000,
       today: '2026-01-01',
-      templateKey: null,
+      planKeys: null,
     });
     await setVehicleArchived(db, id, true);
     const data = await loadReportData(db, id, TODAY);

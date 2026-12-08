@@ -13,7 +13,6 @@ import { useDb } from '@/db/provider';
 import { getDataStats } from '@/db/services';
 import { APP_NAME } from '@/domain/app-name';
 import { groupThousands } from '@/domain/format';
-import { VEHICLE_TEMPLATES } from '@/domain/templates';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -79,16 +78,6 @@ export default function AboutScreen() {
             <AppText>{value}</AppText>
           </View>
         ))}
-      </Card>
-      <Card style={{ gap: SPACING.sm }}>
-        <AppText variant="subtitle">Modelli di manutenzione</AppText>
-        {VEHICLE_TEMPLATES.map((t) => (
-          <View key={t.key}>
-            <AppText>{t.label}</AppText>
-            <AppText variant="caption">{t.source}</AppText>
-          </View>
-        ))}
-        <AppText variant="caption">Confronta i valori con il libretto o con l&apos;officina: nell&apos;app restano modificabili.</AppText>
       </Card>
       <Card>
         <AppText variant="subtitle">I tuoi dati</AppText>

@@ -2,8 +2,7 @@
  * Interventi: categorie, validazione del modulo, suggerimenti delle officine,
  * raggruppamento per anno (SPEC.md §4.1 fase 2, §5.3 tabelle service_records e attachments).
  *
- * Le chiavi delle categorie coincidono con quelle dei piani dei modelli (templates.ts):
- * servono anche a proporre i piani della stessa categoria ("Piani eseguiti").
+ * Le categorie servono anche a proporre i piani della stessa categoria ("Piani eseguiti").
  *
  * Categorie dell'utente (v1.1, SPEC.md §5.3 tabella custom_categories, P36): si aggiungono a quelle
  * già pronte. La chiave è l'id della riga, che comincia con "c_". Delle categorie pronte l'utente
@@ -28,6 +27,7 @@ export type BuiltInCategory =
   | 'distribuzione'
   | 'batteria'
   | 'impianto_gpl'
+  | 'impianto_diesel'
   | 'carrozzeria'
   | 'altro';
 
@@ -63,6 +63,7 @@ export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string;
   { key: 'distribuzione', label: 'Distribuzione e cinghie', icon: 'settings', accent: 'indigo' },
   { key: 'batteria', label: 'Batteria', icon: 'battery_charging_full', accent: 'olive' },
   { key: 'impianto_gpl', label: 'Impianto GPL', icon: 'propane_tank', accent: 'sky' },
+  { key: 'impianto_diesel', label: 'Impianto diesel', icon: 'local_gas_station', accent: 'slate' },
   { key: 'carrozzeria', label: 'Carrozzeria e vetri', icon: 'car_repair', accent: 'teal' },
   { key: 'altro', label: 'Altro', icon: 'more_horiz', accent: null },
 ];
@@ -175,11 +176,32 @@ export function allCategories(): readonly CategoryInfo[] {
 }
 
 /**
- * Le scelte di un modulo: senza le categorie nascoste, tranne quella già scelta (un intervento
- * vecchio con una categoria nascosta la mostra ancora).
+ * Categorie pronte che servono solo ad alcune alimentazioni (v1.1): le candele non ci sono nel
+ * diesel, l'impianto GPL solo con il GPL, l'impianto diesel solo nel diesel. Con "altro"
+ * (metano, elettrico) si vedono tutte.
  */
-export function visibleCategories(categories: readonly CategoryInfo[], current: string | null = null): CategoryInfo[] {
-  return categories.filter((c) => !c.hidden || c.key === current);
+const FUEL_ONLY: Partial<Record<BuiltInCategory, readonly string[]>> = {
+  candele: ['benzina', 'benzina_gpl', 'altro'],
+  impianto_gpl: ['benzina_gpl', 'altro'],
+  impianto_diesel: ['diesel', 'altro'],
+};
+
+export function categoryFitsFuel(key: string, fuel: string | null): boolean {
+  const only = FUEL_ONLY[key as BuiltInCategory];
+  return !only || fuel === null || only.includes(fuel);
+}
+
+/**
+ * Le scelte di un modulo: senza le categorie nascoste e senza quelle che non servono
+ * all'alimentazione dell'auto, tranne quella già scelta (un intervento vecchio con una categoria
+ * nascosta la mostra ancora).
+ */
+export function visibleCategories(
+  categories: readonly CategoryInfo[],
+  current: string | null = null,
+  fuel: string | null = null,
+): CategoryInfo[] {
+  return categories.filter((c) => c.key === current || (!c.hidden && categoryFitsFuel(c.key, fuel)));
 }
 
 /** Solo le categorie dell'utente, in ordine di nome. */

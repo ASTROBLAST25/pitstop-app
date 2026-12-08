@@ -17,6 +17,7 @@ const PLAN: PlanDraft = {
   intervalMonthsText: '24',
   baselineDate: '2025-03-15',
   baselineKmText: '182000',
+  serviceSlot: 'parte',
   notes: '',
 };
 
@@ -38,6 +39,7 @@ describe('modulo del piano', () => {
         baselineDate: '2025-03-15',
         baselineKm: 182_000,
         notes: null,
+        serviceSlot: 'parte',
       },
     });
   });

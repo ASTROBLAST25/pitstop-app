@@ -35,6 +35,8 @@ const VEHICLE: VehicleInput = {
   model: 'Punto',
   year: 2011,
   fuelType: 'benzina',
+  timingDrive: null,
+  hasAdblue: false,
   plate: null,
   registrationDate: null,
   notes: null,
@@ -43,7 +45,7 @@ const VEHICLE: VehicleInput = {
 async function setup() {
   const db = createTestDb();
   await prepareDatabase(db);
-  const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 100_000, today: '2026-01-10', templateKey: null });
+  const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 100_000, today: '2026-01-10', planKeys: null });
   const service = (category: string, title: string, costCents: number | null) =>
     saveServiceRecord(db, {
       id: null,
@@ -62,6 +64,7 @@ async function setup() {
       baselineDate: null,
       baselineKm: null,
       notes: null,
+      serviceSlot: 'parte',
     });
   return { db, vehicleId, service, plan };
 }
