@@ -1,7 +1,7 @@
 /**
  * Struttura principale dell'app (SPEC.md §6.1).
  *
- * Ordine: tema → database → stato dell'app → blocco → navigazione.
+ * Ordine: database → tema scelto → stato dell'app → blocco → navigazione.
  * Se il blocco con impronta o PIN è attivo, la schermata di blocco sta davanti a tutto (S18).
  * Finché il primo avvio non è completato si vedono solo "benvenuto" e "primo-veicolo";
  * dopo, solo le schede e le altre schermate (Stack.Protected). La procedura guidata
@@ -24,6 +24,7 @@ import { useNotificationSync, useNotificationTap } from '@/notifications/hooks';
 import { LockProvider, useLock } from '@/security/lock';
 import { AppStateProvider, useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
+import { ThemePreferenceProvider, useThemePreference } from '@/theme/preference';
 import { usePalette } from '@/theme/use-palette';
 
 SplashScreen.preventAutoHideAsync();
@@ -49,11 +50,13 @@ export default function RootLayout() {
       <ThemeProvider value={navigationTheme}>
         <StatusBar style="auto" />
         <DatabaseProvider>
-          <AppStateProvider>
-            <LockProvider>
-              <RootNavigator />
-            </LockProvider>
-          </AppStateProvider>
+          <ThemePreferenceProvider>
+            <AppStateProvider>
+              <LockProvider>
+                <RootNavigator />
+              </LockProvider>
+            </AppStateProvider>
+          </ThemePreferenceProvider>
         </DatabaseProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
@@ -67,9 +70,11 @@ const styles = StyleSheet.create({
 function RootNavigator() {
   const { ready, loadError, onboardingDone } = useAppState();
   const lock = useLock();
+  const theme = useThemePreference();
   const palette = usePalette();
-  // La schermata iniziale resta finché non si sa se l'app è bloccata: niente dati intravisti.
-  const started = ready && lock.loaded;
+  // La schermata iniziale resta finché non si sa se l'app è bloccata (niente dati intravisti)
+  // e quale tema usare (niente lampo del tema sbagliato).
+  const started = ready && lock.loaded && theme.loaded;
   // Notifiche delle scadenze: riprogrammazione e apertura della scheda Scadenze al tocco.
   useNotificationSync();
   useNotificationTap();
@@ -108,6 +113,7 @@ function RootNavigator() {
             <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
             <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
             <Stack.Screen name="impostazioni/sicurezza" options={{ title: 'Sicurezza' }} />
+            <Stack.Screen name="impostazioni/tema" options={{ title: 'Tema' }} />
             <Stack.Screen name="impostazioni/esporta" options={{ title: 'Esporta CSV' }} />
             <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
             <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />

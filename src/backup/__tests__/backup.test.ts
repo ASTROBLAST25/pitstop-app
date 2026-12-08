@@ -237,16 +237,19 @@ describe('backup: andata e ritorno (CA-21)', () => {
 describe('impostazioni di questo telefono', () => {
   test('non entrano nel backup e il ripristino le conserva', async () => {
     const source = await populatedDb();
+    await setSetting(source, SETTING_KEYS.themePreference, 'chiaro');
     const data = await exportData(source);
     const keys = data.tables.settings.map((r) => r.key);
     expect(keys).toContain(SETTING_KEYS.onboardingDone);
     expect(keys).not.toContain(SETTING_KEYS.driveAccountEmail);
     expect(keys).not.toContain(SETTING_KEYS.notificationIntroShown);
+    expect(keys).not.toContain(SETTING_KEYS.themePreference);
 
     const target = await newDb();
     await setSetting(target, SETTING_KEYS.driveAccountEmail, 'altra@example.com');
     await setSetting(target, SETTING_KEYS.driveFolderId, 'cartella-123');
     await setSetting(target, SETTING_KEYS.selectedVehicleId, 'vecchio');
+    await setSetting(target, SETTING_KEYS.themePreference, 'scuro');
     await replaceAllData(target, data, { schemaVersion: LATEST_SCHEMA_VERSION }, openScratch);
 
     expect(await getSetting(target, SETTING_KEYS.driveAccountEmail)).toBe('altra@example.com');
@@ -254,6 +257,8 @@ describe('impostazioni di questo telefono', () => {
     expect(await getSetting(target, SETTING_KEYS.onboardingDone)).toBe(true);
     expect(await getSetting(target, SETTING_KEYS.selectedVehicleId)).not.toBe('vecchio');
     expect(await getSetting(target, SETTING_KEYS.notificationIntroShown)).toBeNull();
+    // Il tema scelto su questo telefono resta (P33).
+    expect(await getSetting(target, SETTING_KEYS.themePreference)).toBe('scuro');
   });
 });
 

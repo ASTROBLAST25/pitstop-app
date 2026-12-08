@@ -35,6 +35,8 @@ export const SETTING_KEYS = {
   /** Blocco con impronta o PIN (SPEC.md §10): attivo sì/no e secondi in background prima del blocco. */
   lockEnabled: 'lock_enabled',
   lockDelaySeconds: 'lock_delay_seconds',
+  /** Tema scelto (v1.1): 'sistema', 'chiaro' o 'scuro' (SPEC.md §10, P33). */
+  themePreference: 'theme_preference',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
@@ -43,8 +45,8 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
  * Impostazioni di QUESTO telefono: non vanno nei backup e un ripristino non le cambia.
  * Così ripristinare da Drive non scollega Drive, e su un telefono nuovo la spiegazione
  * delle notifiche compare comunque. Anche il blocco resta di questo telefono: ripristinare un
- * backup su un altro telefono non deve attivarlo da solo. Tutte le altre impostazioni
- * viaggiano con i dati.
+ * backup su un altro telefono non deve attivarlo da solo. Anche il tema scelto è di questo
+ * telefono (P33). Tutte le altre impostazioni viaggiano con i dati.
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.notificationIntroShown,
@@ -62,6 +64,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.backupFolderUri,
   SETTING_KEYS.lockEnabled,
   SETTING_KEYS.lockDelaySeconds,
+  SETTING_KEYS.themePreference,
 ]);
 
 export async function getSetting<T>(db: Db, key: SettingKey): Promise<T | null> {

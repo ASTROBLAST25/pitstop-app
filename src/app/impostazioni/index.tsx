@@ -1,18 +1,21 @@
 /**
  * Impostazioni (SPEC.md §6.1, §6.2 S12): veicoli, backup, esportazione CSV, notifiche,
- * sicurezza, tema (solo informativo: segue il telefono), informazioni.
+ * sicurezza, tema (come il telefono, chiaro o scuro: v1.1), informazioni.
  */
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { lockDelayLabel } from '@/domain/lock';
+import { describeThemePreference } from '@/domain/theme';
 import { useLock } from '@/security/lock';
+import { useThemePreference } from '@/theme/preference';
 import { useAppState } from '@/state/app-state';
 
 export default function SettingsScreen() {
   const { vehicles } = useAppState();
   const lock = useLock();
+  const theme = useThemePreference();
   return (
     <Screen>
       <View>
@@ -51,7 +54,12 @@ export default function SettingsScreen() {
           subtitle={lock.enabled ? `Blocco con impronta o PIN attivo · dopo ${lockDelayLabel(lock.delaySeconds)}` : 'Blocco con impronta o PIN disattivo'}
           onPress={() => router.push('/impostazioni/sicurezza')}
         />
-        <ListRow icon="dark_mode" title="Tema" subtitle="Automatico: segue il tema chiaro o scuro del telefono" />
+        <ListRow
+          icon="dark_mode"
+          title="Tema"
+          subtitle={describeThemePreference(theme.preference)}
+          onPress={() => router.push('/impostazioni/tema')}
+        />
       </View>
 
       <View>
