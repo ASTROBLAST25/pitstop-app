@@ -253,6 +253,22 @@ export async function setPlanBaseline(db: Db, id: string, baseline: { date: stri
   ]);
 }
 
+/**
+ * Procedura guidata: il tagliando e i suoi piani "A ogni tagliando" prendono la stessa ultima
+ * esecuzione, tutti insieme. Ai piani senza intervallo a km i km non si salvano.
+ */
+export async function setTagliandoBaseline(
+  db: Db,
+  tagliandoId: string,
+  followers: readonly { id: string; intervalKm: number | null }[],
+  baseline: { date: string; km: number | null },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await setPlanBaseline(tx, tagliandoId, baseline);
+    for (const f of followers) await setPlanBaseline(tx, f.id, { date: baseline.date, km: f.intervalKm !== null ? baseline.km : null });
+  });
+}
+
 /** Solo "Al tagliando" (pulsante "Metti nel tagliando" / "Togli dal tagliando" del dettaglio). */
 export async function setPlanServiceSlot(db: Db, id: string, slot: ServiceSlot): Promise<void> {
   await db.runAsync('UPDATE maintenance_plans SET service_slot = ?, updated_at = ? WHERE id = ?', [slot, nowTimestamp(), id]);

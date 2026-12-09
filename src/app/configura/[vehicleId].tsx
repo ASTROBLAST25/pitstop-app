@@ -6,6 +6,10 @@
  * - Si salva a ogni "Avanti": se l'app viene chiusa a metà, quanto inserito resta.
  * - Si usa al primo avvio (dopo il primo veicolo col modello) e dalla scheda Scadenze
  *   ("Completa ora"). Alla fine si torna alla Home.
+ * - I piani "A ogni tagliando" non si chiedono se si chiede il tagliando: prendono la sua data e i suoi
+ *   km (v1.1, P45). Con «Non lo so» al tagliando restano da completare.
+ * - Prima configurazione di un'auto nuova (parametro `prima`, v1.1, P46): solo tagliando, assicurazione,
+ *   bollo, revisione e serbatoio GPL. Il resto resta da completare, per «Completa ora».
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -18,7 +22,7 @@ import { AdminBubble, CategoryBubble } from '@/components/visuals';
 import { recordPastDone, setDeadlineDueDate, updateDeadline } from '@/db/deadlines';
 import { loadVehicleDues } from '@/db/dues';
 import { listReadings, type StoredReading } from '@/db/odometer';
-import { setPlanBaseline, type PlanWithLastService } from '@/db/plans';
+import { setPlanBaseline, setTagliandoBaseline, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { getVehicle } from '@/db/vehicles';
 import { today, type IsoDate } from '@/domain/clock';
@@ -34,6 +38,7 @@ import {
   SHORT_RECURRENCE_MAX_MONTHS,
   type AdminType,
 } from '@/domain/schedule';
+import { setupPlanQuestions } from '@/domain/tagliando';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -41,15 +46,23 @@ import { usePalette } from '@/theme/use-palette';
 type Step = { kind: 'piano'; plan: PlanWithLastService } | { kind: 'scadenza'; deadline: AdminDeadline };
 
 const TYPE_ORDER: AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'gomme_invernali', 'gomme_estive', 'altro'];
+/** Le scadenze chieste alla prima configurazione (P46). */
+const FIRST_SETUP_TYPES: readonly AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl'];
 
 interface Loaded {
   vehicleName: string;
   steps: Step[];
   readings: StoredReading[];
+  /** Il tagliando da chiedere e i piani "A ogni tagliando" che prendono la sua risposta. */
+  tagliandoId: string | null;
+  followers: PlanWithLastService[];
+  /** Voci da completare all'apertura, anche quelle non chieste (per il "Fatto!"). */
+  pendingCount: number;
 }
 
 export default function SetupWizardScreen() {
-  const { vehicleId } = useLocalSearchParams<{ vehicleId: string }>();
+  const { vehicleId, prima } = useLocalSearchParams<{ vehicleId: string; prima?: string }>();
+  const firstSetup = prima === '1';
   const db = useDb();
   const palette = usePalette();
   const { refresh } = useAppState();
@@ -70,20 +83,34 @@ export default function SetupWizardScreen() {
       }
       const [dues, readings] = await Promise.all([loadVehicleDues(db, vehicleId, today()), listReadings(db, vehicleId)]);
       // I piani nell'ordine del modello; le scadenze nell'ordine assicurazione, bollo, revisione, GPL.
-      const plans = dues.plans
+      const pending = dues.plans
         .filter((p) => p.status === 'da_completare')
-        .sort((a, b) => a.plan.position - b.plan.position)
-        .map((p): Step => ({ kind: 'piano', plan: p.plan }));
-      const deadlines = dues.deadlines
-        .filter((d) => d.deadline.dueDate === null || d.deadline.isEstimated)
+        .map((p) => p.plan)
+        .sort((a, b) => a.position - b.position);
+      const { asked, tagliando, followers } = setupPlanQuestions(
+        dues.plans.map((p) => p.plan),
+        pending,
+        firstSetup,
+      );
+      const plans = asked.map((p): Step => ({ kind: 'piano', plan: p }));
+      const pendingDeadlines = dues.deadlines.filter((d) => d.deadline.dueDate === null || d.deadline.isEstimated);
+      const deadlines = pendingDeadlines
+        .filter((d) => !firstSetup || FIRST_SETUP_TYPES.includes(d.deadline.type))
         .sort((a, b) => TYPE_ORDER.indexOf(a.deadline.type) - TYPE_ORDER.indexOf(b.deadline.type))
         .map((d): Step => ({ kind: 'scadenza', deadline: d.deadline }));
-      if (active) setLoaded({ vehicleName: vehicle.name, steps: [...plans, ...deadlines], readings });
+      if (active) setLoaded({
+          vehicleName: vehicle.name,
+          steps: [...plans, ...deadlines],
+          readings,
+          tagliandoId: tagliando?.id ?? null,
+          followers,
+          pendingCount: pending.length + pendingDeadlines.length,
+        });
     })();
     return () => {
       active = false;
     };
-  }, [db, vehicleId]);
+  }, [db, vehicleId, firstSetup]);
 
   if (missing) {
     return (
@@ -141,7 +168,10 @@ export default function SetupWizardScreen() {
   }
 
   if (index >= steps.length) {
-    const left = steps.length - savedIds.length;
+    // Restano da completare le voci non chieste e quelle con «Non lo so»; i piani "A ogni tagliando"
+    // sono completati se è stato salvato il tagliando.
+    const tagliandoSaved = loaded.tagliandoId !== null && savedIds.includes(loaded.tagliandoId);
+    const left = loaded.pendingCount - savedIds.length - (tagliandoSaved ? loaded.followers.length : 0);
     return (
       <Screen>
         <Card>
@@ -164,7 +194,14 @@ export default function SetupWizardScreen() {
     <Screen>
       <AppText variant="caption">{progress}</AppText>
       {step.kind === 'piano' ? (
-        <PlanStep key={step.plan.id} plan={step.plan} readings={loaded.readings} onNext={next} onBack={back} />
+        <PlanStep
+          key={step.plan.id}
+          plan={step.plan}
+          followers={step.plan.id === loaded.tagliandoId ? loaded.followers : []}
+          readings={loaded.readings}
+          onNext={next}
+          onBack={back}
+        />
       ) : (
         <DeadlineStep key={step.deadline.id} deadline={step.deadline} onNext={next} onBack={back} />
       )}
@@ -176,11 +213,14 @@ export default function SetupWizardScreen() {
 
 function PlanStep({
   plan,
+  followers,
   readings,
   onNext,
   onBack,
 }: {
   plan: PlanWithLastService;
+  /** Piani "A ogni tagliando" che prendono la stessa data (solo per il tagliando). */
+  followers: readonly PlanWithLastService[];
   readings: StoredReading[];
   onNext: (saved: boolean) => void;
   onBack: () => void;
@@ -218,7 +258,9 @@ function PlanStep({
     }
     setSaving(true);
     try {
-      await setPlanBaseline(db, plan.id, { date: result.value.baselineDate as IsoDate, km: result.value.baselineKm });
+      const baseline = { date: result.value.baselineDate as IsoDate, km: result.value.baselineKm };
+      if (followers.length > 0) await setTagliandoBaseline(db, plan.id, followers, baseline);
+      else await setPlanBaseline(db, plan.id, baseline);
       onNext(true);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
@@ -264,12 +306,26 @@ function PlanStep({
             hint="Li trovi sulla fattura o sul talloncino dell'officina."
           />
         ) : null}
+        {followers.length > 0 ? (
+          <AppText variant="caption" color={palette.textSecondary}>
+            {`Vale anche per: ${joinNames(followers.map((f) => lowerFirst(f.name)))}.`}
+          </AppText>
+        ) : null}
       </Card>
       <Button label={saving ? 'Salvataggio…' : 'Avanti'} icon="arrow_forward" onPress={save} disabled={saving} />
       <Button label="Non lo so" variant="secondary" onPress={() => onNext(false)} />
       <Button label="Indietro" variant="ghost" onPress={onBack} />
     </>
   );
+}
+
+/** "olio, filtro aria e controllo freni" */
+function joinNames(names: readonly string[]): string {
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 /** "quando sono stati fatti … e quando scadono assicurazione, bollo e revisione": solo ciò che c'è. */
@@ -283,7 +339,9 @@ function introTopics(steps: readonly Step[]): string {
   const names = steps.flatMap((s) => (s.kind === 'scadenza' ? [NAMES[s.deadline.type] ?? s.deadline.title ?? 'altre scadenze'] : []));
   const unique = [...new Set(names)];
   const parts: string[] = [];
-  if (steps.some((s) => s.kind === 'piano')) parts.push("quando sono stati fatti l'ultima volta i lavori di manutenzione");
+  const plans = steps.filter((s) => s.kind === 'piano');
+  if (plans.length === 1 && plans[0].plan.serviceSlot === 'tagliando') parts.push("quando è stato fatto l'ultimo tagliando");
+  else if (plans.length > 0) parts.push("quando sono stati fatti l'ultima volta i lavori di manutenzione");
   if (unique.length > 0) {
     const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(', ')} e ${unique[unique.length - 1]}`;
     parts.push(`quando ${unique.length === 1 ? 'scade' : 'scadono'} ${list}`);

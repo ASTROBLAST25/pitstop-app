@@ -12,7 +12,7 @@ import { createTestDb } from '@/test-utils/node-db';
 import { prepareDatabase, type Db } from '../database';
 import { loadVehicleDues } from '../dues';
 import { loadNotificationVehicles } from '../notification-data';
-import { applyTagliandoFixes, createPlan, listPlans, setPlanBaseline, setPlanServiceSlot } from '../plans';
+import { applyTagliandoFixes, createPlan, listPlans, setPlanBaseline, setPlanServiceSlot, setTagliandoBaseline } from '../plans';
 import { setSetting, SETTING_KEYS } from '../settings';
 import { isTagliandoReviewed, loadTagliandoFixes, markTagliandoReviewed } from '../tagliando';
 import { createVehicle, getVehicle } from '../vehicles';
@@ -140,5 +140,36 @@ describe('tagliando dal database', () => {
     const again = await loadTagliandoFixes(db, (await getVehicle(db, id))!);
     expect(again.changes).toEqual([]);
     expect(again.additions.map((a) => a.key)).toEqual(['dischi']);
+  });
+});
+
+describe('procedura guidata: il tagliando dà la data ai suoi piani (v1.1)', () => {
+  it('stessa data per tutti; i km solo ai piani a km; gli altri piani non cambiano', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, CAR, { initialKm: 193_000, today: TODAY, planKeys: null });
+    const t = await createPlan(db, id, { ...plan('Tagliando', 'tagliando', 'tagliando', 12, null), intervalKm: 15000 });
+    const olio = await createPlan(db, id, { ...plan('Olio', 'olio_filtri', 'ogni', 12, null), intervalKm: 15000 });
+    const liquido = await createPlan(db, id, plan('Liquido', 'freni', 'ogni', 24, null));
+    const pastiglie = await createPlan(db, id, { ...plan('Pastiglie', 'freni', 'alterno', 0, null), intervalMonths: null, intervalKm: 30000 });
+
+    await setTagliandoBaseline(
+      db,
+      t,
+      [
+        { id: olio, intervalKm: 15000 },
+        { id: liquido, intervalKm: null },
+      ],
+      { date: '2026-05-12', km: 185_000 },
+    );
+
+    const byId = new Map((await listPlans(db, id)).map((p) => [p.id, p]));
+    expect(byId.get(t)).toMatchObject({ baselineDate: '2026-05-12', baselineKm: 185_000 });
+    expect(byId.get(olio)).toMatchObject({ baselineDate: '2026-05-12', baselineKm: 185_000 });
+    expect(byId.get(liquido)).toMatchObject({ baselineDate: '2026-05-12', baselineKm: null });
+    expect(byId.get(pastiglie)).toMatchObject({ baselineDate: null, baselineKm: null });
+
+    const dues = await loadVehicleDues(db, id, TODAY);
+    const pending = dues.plans.filter((d) => d.status === 'da_completare').map((d) => d.plan.id);
+    expect(pending).toEqual([pastiglie]);
   });
 });

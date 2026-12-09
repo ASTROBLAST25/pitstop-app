@@ -19,7 +19,7 @@ export default function NewVehicleScreen() {
         onSaved={async (id, { needsSetup }) => {
           await selectVehicle(id);
           allowExit();
-          if (needsSetup) router.replace({ pathname: '/configura/[vehicleId]', params: { vehicleId: id } });
+          if (needsSetup) router.replace({ pathname: '/configura/[vehicleId]', params: { vehicleId: id, prima: '1' } });
           else router.dismissTo('/');
         }}
       />

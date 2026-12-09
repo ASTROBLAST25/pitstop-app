@@ -178,3 +178,47 @@ export function proposeTagliandoFixes(
 export function hasTagliandoFixes(fixes: TagliandoFixes): boolean {
   return fixes.changes.length + fixes.additions.length > 0;
 }
+
+interface SetupPlan {
+  id: string;
+  serviceSlot: ServiceSlot;
+  position: number;
+  intervalKm: number | null;
+}
+
+/**
+ * Procedura guidata (v1.1, idea dell'utente del 09/12/2026): se c'è da chiedere il tagliando, i piani
+ * "A ogni tagliando" ancora da completare non si chiedono: prendono la data (e i km) del tagliando.
+ * - `plans`: i piani attivi del veicolo; `pending`: quelli da completare.
+ * - Il tagliando è il primo piano "È il tagliando" per posizione, come nelle Scadenze.
+ * - Un piano a km non segue un tagliando senza km (non avrebbe i km di partenza): si chiede a parte.
+ */
+export function setupTagliandoFollowers<T extends SetupPlan>(
+  plans: readonly T[],
+  pending: readonly T[],
+): { tagliando: T | null; followers: T[] } {
+  const tagliando = [...plans].filter((p) => p.serviceSlot === 'tagliando').sort((a, b) => a.position - b.position)[0];
+  if (!tagliando || !pending.some((p) => p.id === tagliando.id)) return { tagliando: null, followers: [] };
+  const followers = pending.filter(
+    (p) => p.serviceSlot === 'ogni' && p.id !== tagliando.id && (p.intervalKm === null || tagliando.intervalKm !== null),
+  );
+  return { tagliando, followers };
+}
+
+/**
+ * Quali piani chiede la procedura guidata (v1.1, decisioni dell'utente del 09/12/2026, SPEC P45 e P46).
+ * - Prima configurazione di un'auto nuova (`firstSetup`): solo il tagliando; gli altri piani restano
+ *   da completare (si completano poi con «Completa ora»).
+ * - «Completa ora»: tutti i piani da completare.
+ * In tutti e due i casi i piani "A ogni tagliando" non si chiedono se si chiede il tagliando.
+ * `pending` va dato nell'ordine delle domande.
+ */
+export function setupPlanQuestions<T extends SetupPlan>(
+  plans: readonly T[],
+  pending: readonly T[],
+  firstSetup: boolean,
+): { asked: T[]; tagliando: T | null; followers: T[] } {
+  const { tagliando, followers } = setupTagliandoFollowers(plans, pending);
+  const asked = firstSetup ? (tagliando ? [tagliando] : []) : pending.filter((p) => !followers.includes(p));
+  return { asked, tagliando, followers };
+}

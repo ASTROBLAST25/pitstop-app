@@ -6,6 +6,8 @@ import {
   groupTagliando,
   partLabel,
   proposeTagliandoFixes,
+  setupPlanQuestions,
+  setupTagliandoFollowers,
   tagliandoParts,
   type FixablePlan,
   type GroupableDue,
@@ -148,5 +150,70 @@ describe('Sistema il tagliando', () => {
       plan('ad', 'adblue', 'ogni', 15000, 12),
     ]);
     expect(done).toEqual({ changes: [], additions: [] });
+  });
+});
+
+describe('procedura guidata: piani "A ogni tagliando" che seguono il tagliando', () => {
+  const sp = (id: string, slot: ServiceSlot, position: number, intervalKm: number | null = 15000) => ({
+    id,
+    serviceSlot: slot,
+    position,
+    intervalKm,
+  });
+  const T = sp('t', 'tagliando', 0);
+  const OLIO = sp('olio', 'ogni', 1);
+  const FRENI = sp('freni', 'ogni', 2);
+  const PASTIGLIE = sp('pastiglie', 'alterno', 3, 30000);
+  const CINGHIA = sp('cinghia', 'parte', 4, 120000);
+  const ALL = [T, OLIO, FRENI, PASTIGLIE, CINGHIA];
+
+  it('tagliando da chiedere: i piani "A ogni tagliando" da completare lo seguono, gli altri no', () => {
+    expect(setupTagliandoFollowers(ALL, ALL)).toEqual({ tagliando: T, followers: [OLIO, FRENI] });
+  });
+
+  it('solo i piani ancora da completare seguono il tagliando', () => {
+    expect(setupTagliandoFollowers(ALL, [T, FRENI, CINGHIA]).followers).toEqual([FRENI]);
+  });
+
+  it('tagliando già completato o assente: nessun piano lo segue (si chiedono tutti)', () => {
+    expect(setupTagliandoFollowers(ALL, [OLIO, FRENI])).toEqual({ tagliando: null, followers: [] });
+    expect(setupTagliandoFollowers([OLIO, FRENI], [OLIO, FRENI])).toEqual({ tagliando: null, followers: [] });
+  });
+
+  it('con due tagliandi conta il primo per posizione, come nelle Scadenze', () => {
+    const T2 = sp('t2', 'tagliando', 9);
+    expect(setupTagliandoFollowers([T2, ...ALL], [T2, OLIO])).toEqual({ tagliando: null, followers: [] });
+    expect(setupTagliandoFollowers([T2, ...ALL], [T2, T, OLIO])).toEqual({ tagliando: T, followers: [OLIO] });
+  });
+
+  it('un piano a km non segue un tagliando solo a mesi; uno a mesi sì', () => {
+    const T_MESI = sp('t', 'tagliando', 0, null);
+    const LIQUIDO = sp('liquido', 'ogni', 5, null);
+    const plans = [T_MESI, OLIO, LIQUIDO];
+    expect(setupTagliandoFollowers(plans, plans).followers).toEqual([LIQUIDO]);
+  });
+});
+
+describe('procedura guidata: quali piani si chiedono', () => {
+  const sp = (id: string, slot: ServiceSlot, position: number) => ({ id, serviceSlot: slot, position, intervalKm: 15000 });
+  const T = sp('t', 'tagliando', 0);
+  const OLIO = sp('olio', 'ogni', 1);
+  const PASTIGLIE = sp('pastiglie', 'alterno', 2);
+  const CINGHIA = sp('cinghia', 'parte', 3);
+  const ALL = [T, OLIO, PASTIGLIE, CINGHIA];
+
+  it('prima configurazione: solo il tagliando; i piani "A ogni tagliando" lo seguono', () => {
+    expect(setupPlanQuestions(ALL, ALL, true)).toEqual({ asked: [T], tagliando: T, followers: [OLIO] });
+  });
+
+  it('prima configurazione senza tagliando da chiedere: nessun piano', () => {
+    expect(setupPlanQuestions(ALL, [OLIO, PASTIGLIE, CINGHIA], true).asked).toEqual([]);
+    expect(setupPlanQuestions([OLIO, CINGHIA], [OLIO, CINGHIA], true).asked).toEqual([]);
+  });
+
+  it('«Completa ora»: tutti i piani da completare, tranne quelli che seguono il tagliando', () => {
+    expect(setupPlanQuestions(ALL, ALL, false).asked).toEqual([T, PASTIGLIE, CINGHIA]);
+    // Tagliando già completato: si chiedono anche i piani "A ogni tagliando".
+    expect(setupPlanQuestions(ALL, [OLIO, PASTIGLIE, CINGHIA], false).asked).toEqual([OLIO, PASTIGLIE, CINGHIA]);
   });
 });
