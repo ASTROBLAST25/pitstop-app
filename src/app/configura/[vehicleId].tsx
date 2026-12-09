@@ -10,6 +10,8 @@
  *   km (v1.1, P45). Con «Non lo so» al tagliando restano da completare.
  * - Prima configurazione di un'auto (parametro `prima`, v1.1, P46 e P48): solo tagliando, cinghia,
  *   assicurazione, bollo, revisione e serbatoio GPL. Il resto resta da completare, per «Completa ora».
+ * - «Stessa data e km di prima» (v1.1): dalla seconda manutenzione, compila data e km dell'ultima
+ *   manutenzione salvata prima di questa domanda; poi si controlla e si tocca «Avanti».
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -44,6 +46,8 @@ import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 type Step = { kind: 'piano'; plan: PlanWithLastService } | { kind: 'scadenza'; deadline: AdminDeadline };
+/** Data e km salvati per una manutenzione, per «Stessa data e km di prima». */
+type Baseline = { date: IsoDate; km: number | null };
 
 const TYPE_ORDER: AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'gomme_invernali', 'gomme_estive', 'altro'];
 /** Le scadenze chieste alla prima configurazione (P46). */
@@ -75,6 +79,8 @@ export default function SetupWizardScreen() {
   const [index, setIndex] = useState(-1);
   // Passi in cui l'utente ha salvato una risposta (anche se poi è tornato indietro).
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  // Data e km salvati in questa procedura, per manutenzione.
+  const [baselines, setBaselines] = useState<Record<string, Baseline>>({});
 
   useEffect(() => {
     let active = true;
@@ -134,10 +140,19 @@ export default function SetupWizardScreen() {
     router.dismissTo('/');
   };
   const stepId = (step: Step) => (step.kind === 'piano' ? step.plan.id : step.deadline.id);
-  const next = (saved: boolean) => {
+  const next = (saved: boolean, baseline?: Baseline) => {
     const current = steps[index];
     if (saved && current && !savedIds.includes(stepId(current))) setSavedIds((ids) => [...ids, stepId(current)]);
+    if (baseline && current) setBaselines((all) => ({ ...all, [stepId(current)]: baseline }));
     setIndex((i) => i + 1);
+  };
+  /** L'ultima manutenzione salvata prima della domanda `at` (tornando indietro, conta solo quelle prima). */
+  const previousBaseline = (at: number): Baseline | null => {
+    for (let i = at - 1; i >= 0; i--) {
+      const s = steps[i];
+      if (s.kind === 'piano' && baselines[s.plan.id]) return baselines[s.plan.id];
+    }
+    return null;
   };
   const back = () => setIndex((i) => Math.max(-1, i - 1));
 
@@ -204,6 +219,7 @@ export default function SetupWizardScreen() {
           plan={step.plan}
           followers={step.plan.id === loaded.tagliandoId ? loaded.followers : []}
           readings={loaded.readings}
+          previous={previousBaseline(index)}
           onNext={next}
           onBack={back}
         />
@@ -220,6 +236,7 @@ function PlanStep({
   plan,
   followers,
   readings,
+  previous,
   onNext,
   onBack,
 }: {
@@ -227,7 +244,9 @@ function PlanStep({
   /** Piani "A ogni tagliando" che prendono la stessa data (solo per il tagliando). */
   followers: readonly PlanWithLastService[];
   readings: StoredReading[];
-  onNext: (saved: boolean) => void;
+  /** Data e km dell'ultima manutenzione salvata prima di questa, se c'è. */
+  previous: Baseline | null;
+  onNext: (saved: boolean, baseline?: Baseline) => void;
   onBack: () => void;
 }) {
   const db = useDb();
@@ -266,7 +285,7 @@ function PlanStep({
       const baseline = { date: result.value.baselineDate as IsoDate, km: result.value.baselineKm };
       if (followers.length > 0) await setTagliandoBaseline(db, plan.id, followers, baseline);
       else await setPlanBaseline(db, plan.id, baseline);
-      onNext(true);
+      onNext(true, baseline);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
@@ -286,6 +305,18 @@ function PlanStep({
         <AppText color={palette.textSecondary}>{`Da fare ${describeInterval(plan)}.`}</AppText>
         {plan.notes ? <AppText variant="caption">{plan.notes}</AppText> : null}
         <AppText variant="label">Quando è stato fatto l&apos;ultima volta?</AppText>
+        {previous ? (
+          <Button
+            label={needsKm && previous.km !== null ? 'Stessa data e km di prima' : 'Stessa data di prima'}
+            icon="content_copy"
+            variant="secondary"
+            onPress={() => {
+              setDate(previous.date);
+              if (needsKm && previous.km !== null) setKmText(String(previous.km));
+              setErrors({});
+            }}
+          />
+        ) : null}
         <DateField
           label="Data"
           value={date}

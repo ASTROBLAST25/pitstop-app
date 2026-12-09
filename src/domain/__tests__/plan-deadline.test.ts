@@ -2,7 +2,7 @@
  * Controllo dei moduli di piano, scadenza e "segna come fatta".
  */
 import { newDeadlineTypes, validateDeadlineDraft, validateDoneDraft, type DeadlineDraft } from '../deadline';
-import { describeInterval, validatePlanDraft, type PlanDraft } from '../plan';
+import { canCountFromRegistration, describeInterval, validatePlanDraft, type PlanDraft } from '../plan';
 
 describe('tipi proposti da «+ Scadenza»', () => {
   it('serbatoio GPL solo per le auto a benzina + GPL', () => {
@@ -155,5 +155,42 @@ describe('modulo "segna come pagata/fatta"', () => {
   it('data nel futuro rifiutata', () => {
     const result = validateDoneDraft({ doneDate: '2026-12-08', amountText: '', nextDueDate: '2027-12-08' }, { type: 'bollo', today: TODAY });
     expect(!result.ok && result.errors.doneDate).toMatch('futuro');
+  });
+});
+
+describe("«Mai fatta: conta dall'immatricolazione»", () => {
+  const base = { registrationDate: '2025-06-01', intervalKm: null, intervalMonths: null, currentKm: 19_300, today: '2026-12-09' } as const;
+
+  it("auto recente: sì per la cinghia, no per l'olio già superato", () => {
+    expect(canCountFromRegistration({ ...base, intervalKm: 120_000, intervalMonths: 72 })).toBe(true);
+    expect(canCountFromRegistration({ ...base, intervalKm: 15_000, intervalMonths: 12 })).toBe(false);
+  });
+
+  it('auto usata da 248.000 km: mai', () => {
+    const used = { ...base, registrationDate: '2009-03-01', currentKm: 248_000 };
+    expect(canCountFromRegistration({ ...used, intervalKm: 120_000, intervalMonths: 72 })).toBe(false);
+    expect(canCountFromRegistration({ ...used, intervalKm: null, intervalMonths: 120 })).toBe(false);
+    expect(canCountFromRegistration({ ...used, intervalKm: null, intervalMonths: 240 })).toBe(true);
+  });
+
+  it('a tempo: il giorno della scadenza va ancora bene, quello dopo no (come le Scadenze)', () => {
+    const r = { ...base, registrationDate: '2025-12-09', intervalMonths: 12 };
+    expect(canCountFromRegistration({ ...r, today: '2026-12-09' })).toBe(true);
+    expect(canCountFromRegistration({ ...r, today: '2026-12-10' })).toBe(false);
+  });
+
+  it("a km: raggiunti i km dell'intervallo è già scaduta", () => {
+    expect(canCountFromRegistration({ ...base, intervalKm: 19_301 })).toBe(true);
+    expect(canCountFromRegistration({ ...base, intervalKm: 19_300 })).toBe(false);
+  });
+
+  it('senza immatricolazione o con una data futura: no', () => {
+    expect(canCountFromRegistration({ ...base, registrationDate: null, intervalKm: 120_000 })).toBe(false);
+    expect(canCountFromRegistration({ ...base, registrationDate: '2027-01-01', intervalKm: 120_000 })).toBe(false);
+  });
+
+  it("intervallo non ancora scritto o km sconosciuti: si giudica solo su quello che c'è", () => {
+    expect(canCountFromRegistration(base)).toBe(true);
+    expect(canCountFromRegistration({ ...base, currentKm: null, intervalKm: 15_000 })).toBe(true);
   });
 });

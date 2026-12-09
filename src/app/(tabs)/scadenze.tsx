@@ -72,7 +72,7 @@ export default function DeadlinesScreen() {
 
   const hasPlans = dues.plans.length + dues.inactivePlans.length > 0;
   const proposed = basePlans(selectedVehicle.fuelType, selectedVehicle);
-  const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase();
+  const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase().replace('gpl', 'GPL');
   const { next, overdue, later } = dueLayout(dues.grouped);
   const undated = undatedText(dues.undated);
   const kmOld = dues.kmStale && dues.plans.some((p) => p.plan.intervalKm !== null);

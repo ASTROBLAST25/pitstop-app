@@ -233,7 +233,7 @@ export default function HomeScreen() {
         <Warning
           icon="playlist_add"
           color={palette.primary}
-          text={`Nessuna manutenzione: nella scheda Scadenze puoi creare quelle di base per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase()}.`}
+          text={`Nessuna manutenzione: nella scheda Scadenze puoi creare quelle di base per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase().replace('gpl', 'GPL')}.`}
           action="Vai alle scadenze"
           onPress={() => router.push('/scadenze')}
         />

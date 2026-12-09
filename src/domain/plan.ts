@@ -5,7 +5,7 @@
 import { isValidIsoDate, type IsoDate } from './clock';
 import { formatDate, groupThousands, parseIntegerInput } from './format';
 import { checkReading, type Reading } from './odometer';
-import type { PlanBase } from './schedule';
+import { plusMonths, type PlanBase } from './schedule';
 import { categoryLabel, isServiceCategory, type ServiceCategory } from './service';
 import type { ServiceSlot } from './standard-plans';
 import { MAX_KM } from './vehicle';
@@ -174,4 +174,24 @@ export function describeInterval(plan: Pick<MaintenancePlan, 'intervalKm' | 'int
   if (plan.intervalKm !== null) parts.push(`${groupThousands(plan.intervalKm)} km`);
   if (plan.intervalMonths !== null) parts.push(plan.intervalMonths === 1 ? '1 mese' : `${plan.intervalMonths} mesi`);
   return `ogni ${parts.join(' o ')}`;
+}
+
+/**
+ * «Mai fatta: conta dall'immatricolazione» (v1.1): il pulsante c'è solo se, contando da quel giorno a
+ * 0 km, la manutenzione non sarebbe già scaduta (stessa regola delle Scadenze: data passata o km
+ * raggiunti). Su un'auto usata, per esempio a 248.000 km, la farebbe risultare scaduta da subito.
+ * Senza l'immatricolazione no; senza un intervallo (ancora da scrivere) non si può dire: sì.
+ */
+export function canCountFromRegistration(input: {
+  registrationDate: IsoDate | null;
+  intervalKm: number | null;
+  intervalMonths: number | null;
+  currentKm: number | null;
+  today: IsoDate;
+}): boolean {
+  const { registrationDate, intervalKm, intervalMonths, currentKm, today } = input;
+  if (!registrationDate || registrationDate > today) return false;
+  if (intervalKm !== null && currentKm !== null && currentKm >= intervalKm) return false;
+  if (intervalMonths !== null && today > plusMonths(registrationDate, intervalMonths)) return false;
+  return true;
 }

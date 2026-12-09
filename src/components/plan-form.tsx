@@ -1,7 +1,7 @@
 /**
  * Modulo del piano di manutenzione (SPEC.md §6.2, S6). Dalla v1.1 (P48) è corto: nome, ogni quanto e
- * ultima volta, con «Non lo so: conta da oggi» (e, se c'è l'immatricolazione, «Mai fatta: conta
- * dall'immatricolazione»). Categoria, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
+ * ultima volta, con «Non lo so: conta da oggi» (e «Mai fatta: conta dall'immatricolazione», solo se
+ * contando da lì non sarebbe già scaduta). Categoria, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
  * - Nuova: nome e ultima volta obbligatori (così non resta "da completare"). Da una consigliata
  *   (`standard`) è già tutto compilato tranne l'ultima volta.
  * - Modifica: l'ultima volta si può lasciare vuota (il piano resta "da completare").
@@ -16,8 +16,8 @@ import { getCurrentKm, listReadings } from '@/db/odometer';
 import { createPlan, listPlans, updatePlan } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
-import { formatDate, formatKm } from '@/domain/format';
-import { describeInterval, validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
+import { formatDate, formatKm, parseIntegerInput } from '@/domain/format';
+import { canCountFromRegistration, describeInterval, validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
 import { SERVICE_SLOT_LABELS, SERVICE_SLOTS, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
@@ -112,6 +112,19 @@ export function PlanForm(props: Props) {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
+  // I km attuali, per sapere se «Mai fatta: conta dall'immatricolazione» ha senso.
+  const [currentKm, setCurrentKm] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    getCurrentKm(db, vehicleId)
+      .then((km) => {
+        if (active) setCurrentKm(km?.km ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [db, vehicleId]);
 
   const update = <K extends PlanField>(field: K, value: PlanDraft[K]) => {
     setDirty(true);
@@ -262,7 +275,13 @@ export function PlanForm(props: Props) {
           hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché la manutenzione è a km.' : undefined}
         />
         <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
-        {vehicle?.registrationDate ? (
+        {canCountFromRegistration({
+          registrationDate: vehicle?.registrationDate ?? null,
+          intervalKm: followsTagliando && tagliando ? tagliando.intervalKm : parseIntegerInput(draft.intervalKmText),
+          intervalMonths: followsTagliando && tagliando ? tagliando.intervalMonths : parseIntegerInput(draft.intervalMonthsText),
+          currentKm,
+          today: today(),
+        }) ? (
           <Button label="Mai fatta: conta dall'immatricolazione" variant="ghost" onPress={countFromRegistration} />
         ) : null}
       </Card>
