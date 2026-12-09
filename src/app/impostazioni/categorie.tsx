@@ -96,8 +96,8 @@ export default function CategoriesScreen() {
       <Card style={{ gap: SPACING.sm }}>
         <AppText variant="subtitle">Già pronte</AppText>
         <AppText variant="caption">
-          Toccane una per cambiare icona e colore. Con l&apos;interruttore la togli dai moduli di interventi e piani: quelli
-          che la usano già restano come sono. Se elimini una delle tue, i suoi interventi e piani passano ad «Altro».
+          Toccane una per cambiare icona e colore. Con l&apos;interruttore la togli dai moduli di interventi e manutenzioni: quelli
+          che la usano già restano come sono. Se elimini una delle tue, i suoi interventi e manutenzioni passano ad «Altro».
         </AppText>
         {builtIn.map((c) => (
           <CategoryRow

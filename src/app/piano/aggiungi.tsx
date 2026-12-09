@@ -1,7 +1,9 @@
 /**
  * «+ Manutenzione» (v1.1, SPEC P48, PROGETTO-SCADENZE-09-12-2026): le manutenzioni consigliate per
  * l'auto che non ha ancora (domain/standard-plans.ts, suggestedPlans), con l'intervallo.
- * Toccandone una si apre il modulo già compilato; in fondo «Non c'è? Creane una» apre il modulo vuoto.
+ * Toccandone una si apre il modulo già compilato; in fondo «Non c'è? Creane una» apre il modulo vuoto
+ * e, se ci sono altre auto, «Copia da un'altra auto» (spostato qui dal fondo delle Scadenze il
+ * 09/12/2026, scelta dell'utente).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -20,7 +22,7 @@ import { usePalette } from '@/theme/use-palette';
 export default function AddPlanScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { selectedVehicle } = useAppState();
+  const { selectedVehicle, vehicles } = useAppState();
   const [suggested, setSuggested] = useState<StandardPlan[] | null>(null);
 
   useFocusEffect(
@@ -75,6 +77,9 @@ export default function AddPlanScreen() {
       )}
       <AppText variant="caption">I valori sono indicativi: confrontali con il libretto, li puoi sempre cambiare.</AppText>
       <Button label="Non c'è? Creane una" icon="add" variant="secondary" onPress={() => router.push('/piano/nuovo')} />
+      {vehicles.some((v) => v.id !== selectedVehicle.id) ? (
+        <Button label="Copia da un'altra auto" icon="content_copy" variant="ghost" onPress={() => router.push('/piano/copia')} />
+      ) : null}
     </Screen>
   );
 }

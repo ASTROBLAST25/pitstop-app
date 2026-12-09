@@ -116,7 +116,8 @@ function RootNavigator() {
             <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
             <Stack.Screen name="impostazioni/sicurezza" options={{ title: 'Sicurezza' }} />
             <Stack.Screen name="impostazioni/tema" options={{ title: 'Tema' }} />
-            <Stack.Screen name="impostazioni/esporta" options={{ title: 'Esporta CSV' }} />
+            <Stack.Screen name="impostazioni/esportazioni" options={{ title: 'Esporta' }} />
+            <Stack.Screen name="impostazioni/esporta" options={{ title: 'Tabelle per Excel' }} />
             <Stack.Screen name="impostazioni/report" options={{ title: 'Report PDF' }} />
             <Stack.Screen name="impostazioni/categorie" options={{ title: 'Categorie' }} />
             <Stack.Screen name="impostazioni/categoria" options={{ title: 'Categoria' }} />
@@ -135,12 +136,14 @@ function RootNavigator() {
             <Stack.Screen name="piano/aggiungi" options={{ title: 'Aggiungi una manutenzione' }} />
             <Stack.Screen name="piano/nuovo" options={{ title: 'Nuova manutenzione' }} />
             <Stack.Screen name="piano/[id]" options={{ title: 'Manutenzione' }} />
+            <Stack.Screen name="piano/modifica/[id]" options={{ title: 'Modifica la manutenzione' }} />
             <Stack.Screen name="piano/copia" options={{ title: 'Copia manutenzioni' }} />
             <Stack.Screen name="tagliando/[vehicleId]" options={{ title: 'Tagliando' }} />
             <Stack.Screen name="tagliando/modifica" options={{ title: 'Modifica il tagliando' }} />
             <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />
             <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
             <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />
+            <Stack.Screen name="scadenza/modifica/[id]" options={{ title: 'Modifica la scadenza' }} />
             <Stack.Screen
               name="foto"
               options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}

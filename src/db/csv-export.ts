@@ -112,7 +112,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
         csvDate(schedule?.dueDate),
         csvInt(schedule?.dueKm),
         csvDate(schedule?.estDueDate),
-        schedule ? statusLabel(schedule.status, { dueToday: schedule.dueToday }) : 'Disattivato',
+        schedule ? statusLabel(schedule.status, { dueToday: schedule.dueToday }) : 'Disattivata',
         csvText(plan.notes),
       ]);
     }
@@ -223,7 +223,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
   return [
     { name: 'veicoli.csv', text: veicoli },
     { name: 'interventi.csv', text: interventi },
-    { name: 'piani.csv', text: piani },
+    { name: 'manutenzioni.csv', text: piani },
     { name: 'scadenze.csv', text: scadenze },
     { name: 'rifornimenti.csv', text: rifornimenti },
   ];

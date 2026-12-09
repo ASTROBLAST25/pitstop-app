@@ -1,5 +1,5 @@
 /**
- * "Esporta CSV" (SPEC.md §9.3): un unico ZIP con veicoli.csv, interventi.csv, piani.csv,
+ * "Esporta CSV" (SPEC.md §9.3): un unico ZIP con veicoli.csv, interventi.csv, manutenzioni.csv,
  * scadenze.csv e rifornimenti.csv, condiviso con il menu di Android (Drive, Gmail…).
  *
  * Non è un backup: non cambia la data dell'ultimo backup e non si può ripristinare.

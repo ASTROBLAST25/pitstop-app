@@ -4,6 +4,7 @@
 import {
   filterFuel,
   filterServices,
+  jobsFound,
   fuelFiltersActive,
   matchesSearch,
   NO_FUEL_FILTERS,
@@ -76,6 +77,31 @@ describe('filtri degli interventi', () => {
     expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, period: spring }, label))).toEqual(['b']);
     expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, period: { from: '2026-01-01', to: null } }, label))).toEqual(['b', 'c']);
     expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'rossi', category: 'freni' }, label))).toEqual(['c']);
+  });
+
+  it('trova anche i lavori spuntati (v1.1): "filtro aria" trova il tagliando', () => {
+    const withJobs = [
+      { ...records[0], jobNames: [] },
+      { ...records[1], jobNames: ['Tagliando', 'Olio motore e filtro', 'Filtro aria'] },
+      { ...records[2], jobNames: ['Pastiglie freni anteriori'] },
+    ];
+    expect(ids(filterServices(withJobs, { ...NO_SERVICE_FILTERS, query: 'filtro aria' }, label))).toEqual(['b']);
+    expect(ids(filterServices(withJobs, { ...NO_SERVICE_FILTERS, query: 'FILTRO' }, label))).toEqual(['b']);
+    // Senza jobNames (vecchi elenchi) la ricerca funziona come prima.
+    expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'filtro' }, label))).toEqual([]);
+  });
+
+  it('jobsFound: i lavori trovati che non si leggono già nel titolo', () => {
+    const jobs = ['Tagliando', 'Olio motore e filtro', 'Filtro aria'];
+    expect(jobsFound('filtro aria', 'Tagliando', jobs)).toEqual(['Filtro aria']);
+    expect(jobsFound('filtro', 'Tagliando', jobs)).toEqual(['Olio motore e filtro', 'Filtro aria']);
+    expect(jobsFound('aria', 'Tagliando', jobs)).toEqual(['Filtro aria']);
+    expect(jobsFound('tagliando', 'Tagliando', jobs)).toEqual([]);
+    expect(jobsFound('', 'Tagliando', jobs)).toEqual([]);
+    expect(jobsFound('olio', 'Tagliando + Olio motore e filtro', jobs)).toEqual([]);
+    expect(jobsFound('freni', 'Tagliando', jobs)).toEqual([]);
+    // La parola è già nel titolo: niente "Comprende", anche se un lavoro la contiene (09/12/2026).
+    expect(jobsFound('tagliando', 'Tagliando', ['Tagliando: controlli generali e impianto GPL'])).toEqual([]);
   });
 });
 

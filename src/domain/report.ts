@@ -281,7 +281,7 @@ function plansSection(plans: readonly ReportPlan[]): string {
       : e(DASH);
     const status = p.schedule
       ? statusCell(p.schedule.status, statusLabel(p.schedule.status, { dueToday: p.schedule.dueToday }))
-      : statusCell('off', 'Disattivato');
+      : statusCell('off', 'Disattivata');
     return [
       text(p.name),
       text(keepUnits(describeInterval(p).replace(/^ogni /, ''))),

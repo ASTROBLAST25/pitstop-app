@@ -17,6 +17,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { DueLine, NextDueCard, openDue } from '@/components/due-row';
+import { UndatedCard } from '@/components/undated-card';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { dueLayout, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
@@ -34,7 +35,7 @@ import { parseWidgetTarget } from '@/widget/link';
 export default function DeadlinesScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { selectedVehicle, activeVehicles, refresh } = useAppState();
+  const { selectedVehicle, refresh } = useAppState();
   const categoryOf = useCategoryInfo();
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues, error } = useVehicleDues(vehicleId);
@@ -70,7 +71,6 @@ export default function DeadlinesScreen() {
   if (!dues) return <Screen>{null}</Screen>;
 
   const hasPlans = dues.plans.length + dues.inactivePlans.length > 0;
-  const otherVehicles = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
   const proposed = basePlans(selectedVehicle.fuelType, selectedVehicle);
   const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase();
   const { next, overdue, later } = dueLayout(dues.grouped);
@@ -179,27 +179,7 @@ export default function DeadlinesScreen() {
         </AppText>
       ) : null}
 
-      {undated ? (
-        <Card>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${undated.title}. ${undated.caption}. Completa`}
-            onPress={() => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
-            style={styles.undated}>
-            <View style={[styles.question, { backgroundColor: palette.surfaceAlt }]}>
-              <Icon name="question_mark" size={18} color={palette.muted} />
-            </View>
-            <View style={styles.flex}>
-              <AppText style={styles.bold}>{undated.title}</AppText>
-              <AppText variant="caption">{undated.caption}</AppText>
-            </View>
-            <AppText color={palette.primary} style={styles.bold}>
-              Completa
-            </AppText>
-            <Icon name="chevron_right" color={palette.primary} />
-          </Pressable>
-        </Card>
-      ) : null}
+      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} /> : null}
 
       <View style={styles.actions}>
         <View style={styles.flex}>
@@ -209,14 +189,6 @@ export default function DeadlinesScreen() {
           <Button label="Scadenza" icon="add" variant="secondary" onPress={() => router.push('/scadenza/nuova')} />
         </View>
       </View>
-      {otherVehicles.length > 0 ? (
-        <Button
-          label="Copia manutenzioni da un'altra auto"
-          icon="content_copy"
-          variant="ghost"
-          onPress={() => router.push('/piano/copia')}
-        />
-      ) : null}
 
       {dues.inactivePlans.length > 0 ? (
         <View>
@@ -246,9 +218,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
   },
-  undated: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
   more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
-  question: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   bold: { fontWeight: '600' },
   actions: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },

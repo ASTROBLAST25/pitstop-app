@@ -22,6 +22,7 @@ const RULES = [
   'Scadenze a data (revisione, assicurazione, bollo, manutenzioni a tempo): 30 giorni prima, 7 giorni prima e il giorno stesso.',
   'Scadenze che si ripetono ogni 1 o 2 mesi (es. assicurazione pagata a rate mensili): 7 giorni prima e il giorno stesso.',
   'Manutenzioni a km: quando mancano circa 2.000 km e quando probabilmente li hai raggiunti, secondo la tua media.',
+  'Tagliando: un avviso solo per tutto il tagliando. I lavori che si fanno al tagliando (olio, filtri, controllo freni…) non avvisano da soli, a meno che scadano prima del tagliando.',
   'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
   'Km non aggiornati da 30 giorni: un promemoria, poi ogni 30 giorni.',
   'Al massimo una notifica al giorno: se gli avvisi sono più di uno, arrivano tutti insieme.',

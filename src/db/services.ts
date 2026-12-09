@@ -50,6 +50,8 @@ function toServiceRecord(row: ServiceRow): ServiceRecord {
 
 export interface ServiceListItem extends ServiceRecord {
   photoCount: number;
+  /** Nomi delle manutenzioni spuntate in "Cosa hai fatto?" (per la ricerca, v1.1). */
+  jobNames: string[];
 }
 
 export interface Attachment {
@@ -79,7 +81,22 @@ export async function listServiceRecords(db: Db, vehicleId: string): Promise<Ser
      ORDER BY s.date DESC, s.km DESC, s.created_at DESC`,
     [vehicleId],
   );
-  return rows.map((row) => ({ ...toServiceRecord(row), photoCount: row.photo_count }));
+  // Lavori spuntati (manutenzioni collegate): la ricerca trova "filtro aria" anche nel tagliando.
+  const links = await db.getAllAsync<{ id: string; name: string }>(
+    `SELECT l.service_record_id AS id, p.name FROM service_record_plans l
+     JOIN maintenance_plans p ON p.id = l.plan_id
+     JOIN service_records s ON s.id = l.service_record_id
+     WHERE s.vehicle_id = ?
+     ORDER BY p.position, p.created_at`,
+    [vehicleId],
+  );
+  const jobs = new Map<string, string[]>();
+  for (const link of links) {
+    const list = jobs.get(link.id);
+    if (list) list.push(link.name);
+    else jobs.set(link.id, [link.name]);
+  }
+  return rows.map((row) => ({ ...toServiceRecord(row), photoCount: row.photo_count, jobNames: jobs.get(row.id) ?? [] }));
 }
 
 export async function getServiceRecord(db: Db, id: string): Promise<ServiceRecord | null> {

@@ -1,5 +1,6 @@
 /**
- * Impostazioni (SPEC.md §6.1, §6.2 S12): veicoli, backup, esportazione CSV, report PDF (v1.1), notifiche,
+ * Impostazioni (SPEC.md §6.1, §6.2 S12): veicoli, backup, esporta (report PDF e tabelle per Excel, una
+ * voce sola dalla v1.1), notifiche,
  * sicurezza, tema (come il telefono, chiaro o scuro: v1.1), informazioni.
  */
 import { router } from 'expo-router';
@@ -39,16 +40,10 @@ export default function SettingsScreen() {
           onPress={() => router.push('/impostazioni/backup')}
         />
         <ListRow
-          icon="table_view"
-          title="Esporta CSV"
-          subtitle="Tabelle da aprire con Excel"
-          onPress={() => router.push('/impostazioni/esporta')}
-        />
-        <ListRow
-          icon="picture_as_pdf"
-          title="Report PDF"
-          subtitle="Storico di un veicolo da salvare, stampare o inviare"
-          onPress={() => router.push('/impostazioni/report')}
+          icon="ios_share"
+          title="Esporta"
+          subtitle="Report PDF o tabelle per Excel"
+          onPress={() => router.push('/impostazioni/esportazioni')}
         />
       </View>
 

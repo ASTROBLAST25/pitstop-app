@@ -5,12 +5,15 @@
  * - Serbatoio GPL: 10 anni dopo la data del nuovo collaudo.
  * La data proposta resta modificabile; cambiando la data sopra viene ricalcolata,
  * finché l'utente non la cambia a mano.
+ * Dopo il salvataggio (v1.1, scelta dell'utente del 09/12/2026) un avviso dice la prossima scadenza
+ * ("Pagata. Prossima: 31/01/2028"). Aperta dalla pagina della scadenza (`da=scadenza`) si passa alla
+ * scadenza nuova, invece di tornare a quella appena chiusa; dall'elenco si torna all'elenco.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { notify } from '@/components/confirm';
+import { notify, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { getDeadline, markDeadlineDone } from '@/db/deadlines';
@@ -34,7 +37,7 @@ const DATE_LABELS: Record<AdminType, string> = {
 };
 
 export default function MarkDoneScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, da } = useLocalSearchParams<{ id: string; da?: string }>();
   const db = useDb();
   const { refresh } = useAppState();
   const [deadline, setDeadline] = useState<AdminDeadline | null>(null);
@@ -101,10 +104,14 @@ export default function MarkDoneScreen() {
     }
     setSaving(true);
     try {
-      await markDeadlineDone(db, deadline.id, result.value);
+      const nextId = await markDeadlineDone(db, deadline.id, result.value);
       await refresh();
       allowExit();
       router.back();
+      // Dalla pagina della scadenza: al suo posto si apre quella nuova.
+      if (da === 'scadenza' && nextId) router.replace({ pathname: '/scadenza/[id]', params: { id: nextId } });
+      const next = result.value.nextDueDate;
+      toast(next ? `${verb.past}. Prossima: ${formatDate(next)}` : `${verb.past}.`);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {

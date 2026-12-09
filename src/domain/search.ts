@@ -3,8 +3,8 @@
  *
  * - La ricerca trova tutte le parole scritte, in qualsiasi ordine, senza badare a maiuscole e
  *   accenti ("perche" trova "perché").
- * - Interventi: descrizione, officina, note e nome della categoria; filtri per anno o periodo
- *   e per categoria.
+ * - Interventi: descrizione, officina, note, nome della categoria e lavori spuntati (dalla v1.1:
+ *   "filtro aria" trova il tagliando che lo comprendeva); filtri per anno o periodo e per categoria.
  * - Rifornimenti: distributore e note; filtri per anno e per carburante.
  */
 import type { IsoDate } from './clock';
@@ -79,7 +79,11 @@ export function serviceFiltersActive(f: ServiceFilters): boolean {
   return searchWords(f.query).length > 0 || f.year !== null || f.period !== null || f.category !== null;
 }
 
-export function filterServices<T extends Pick<ServiceRecord, 'date' | 'category' | 'title' | 'workshop' | 'notes'>>(
+type SearchableService = Pick<ServiceRecord, 'date' | 'category' | 'title' | 'workshop' | 'notes'> & {
+  jobNames?: readonly string[];
+};
+
+export function filterServices<T extends SearchableService>(
   records: readonly T[],
   f: ServiceFilters,
   categoryLabel: (key: string) => string,
@@ -90,8 +94,24 @@ export function filterServices<T extends Pick<ServiceRecord, 'date' | 'category'
       (f.year === null || r.date.startsWith(f.year)) &&
       (f.period === null || inPeriod(r.date, f.period)) &&
       (f.category === null || r.category === f.category) &&
-      matchesSearch(words, [r.title, r.workshop, r.notes, categoryLabel(r.category)]),
+      matchesSearch(words, [r.title, r.workshop, r.notes, categoryLabel(r.category), ...(r.jobNames ?? [])]),
   );
+}
+
+/**
+ * I lavori spuntati che la ricerca ha trovato, da scrivere sotto il risultato ("Comprende: Filtro
+ * aria"): quelli che non si leggono già nel titolo e contengono tutte le parole cercate; se
+ * nessuno le contiene tutte, quelli che ne contengono almeno una.
+ */
+export function jobsFound(query: string, title: string, jobNames: readonly string[]): string[] {
+  const words = searchWords(query);
+  if (words.length === 0) return [];
+  const inTitle = normalizeSearch(title);
+  // Se la parola cercata si legge già nel titolo, "Comprende" non spiega niente di nuovo.
+  if (words.every((w) => inTitle.includes(w))) return [];
+  const candidates = jobNames.map((name) => ({ name, n: normalizeSearch(name) })).filter((j) => !inTitle.includes(j.n));
+  const all = candidates.filter((j) => words.every((w) => j.n.includes(w)));
+  return (all.length > 0 ? all : candidates.filter((j) => words.some((w) => j.n.includes(w)))).map((j) => j.name);
 }
 
 /* ---------- Rifornimenti ---------- */

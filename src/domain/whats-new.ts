@@ -56,7 +56,13 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         icon: 'search',
         accent: 'indigo',
         title: 'Cerca e filtra',
-        text: 'Negli Interventi e nei Rifornimenti cerca una parola (officina, distributore, note) e filtra per periodo, anno, categoria o carburante.',
+        text: 'Negli Interventi e nei Rifornimenti cerca una parola (officina, distributore, note) e filtra per periodo, anno, categoria o carburante. Cercando "filtro aria" trovi anche il tagliando in cui l\'hai cambiato.',
+      },
+      {
+        icon: 'home',
+        accent: 'sky',
+        title: 'Home e pagine più ordinate',
+        text: 'In Home le prossime scadenze sono come nella scheda Scadenze, con un solo avviso per i km. Manutenzioni e scadenze si cambiano con il pulsante "Modifica", come gli interventi.',
       },
       {
         icon: 'chat_bubble',
@@ -68,19 +74,19 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         icon: 'widgets',
         accent: 'blue',
         title: 'Widget "Prossime scadenze"',
-        text: 'Le scadenze della tua auto sulla schermata Home del telefono. Tieni premuto su uno spazio vuoto, poi Widget → PitStop.',
+        text: 'Le scadenze della tua auto sulla schermata Home del telefono. Tieni premuto su uno spazio vuoto, poi Widget → PitStop. La spiegazione è anche in Impostazioni → Informazioni.',
       },
       {
         icon: 'picture_as_pdf',
         accent: 'pink',
         title: 'Report PDF',
-        text: 'Tutta la storia di un\'auto in un PDF da stampare, inviare o salvare sul telefono. Lo trovi in Impostazioni → Report PDF.',
+        text: 'Tutta la storia di un\'auto in un PDF da stampare, inviare o salvare sul telefono. Lo trovi in Impostazioni → Esporta, insieme alle tabelle per Excel.',
       },
       {
         icon: 'event',
         accent: 'teal',
         title: 'Aggiungi al calendario',
-        text: 'Nelle scadenze e nelle manutenzioni, un pulsante mette la data nel calendario del telefono.',
+        text: 'Nelle scadenze (assicurazione, bollo, revisione…) un pulsante mette la data nel calendario del telefono.',
       },
       {
         icon: 'category',

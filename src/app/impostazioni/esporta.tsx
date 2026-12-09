@@ -12,7 +12,7 @@ import { shareCsvExport } from '@/export/csv';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-const FILES = ['veicoli.csv', 'interventi.csv', 'piani.csv', 'scadenze.csv', 'rifornimenti.csv'];
+const FILES = ['veicoli.csv', 'interventi.csv', 'manutenzioni.csv', 'scadenze.csv', 'rifornimenti.csv'];
 
 export default function ExportScreen() {
   const db = useDb();

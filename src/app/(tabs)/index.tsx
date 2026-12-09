@@ -6,6 +6,11 @@
  * Alla prima apertura dopo il primo avvio si mostra, una volta sola, la spiegazione delle notifiche.
  * Avvisi del backup (SPEC.md §9.4, S1): nessun backup da più di 30 giorni, backup automatico su
  * Drive che non riesce da 3 volte; mentre il backup automatico lavora, una riga discreta lo dice.
+ * Dal 09/12/2026 (scelta dell'utente, REVISIONE-09-12-2026 punto 4) più pulita e uguale alle Scadenze:
+ * - i due avvisi dei km (non aggiornati, media non disponibile) diventano una riga gialla sotto i km,
+ *   sopra il pulsante «Aggiorna km»; la media si scrive solo quando c'è;
+ * - "N voci senza data · Completa" come in fondo alle Scadenze (components/undated-card.tsx);
+ * - le prossime scadenze con le righe delle Scadenze (DueLine: pallino, "tra 12 mesi · 30/11/2027").
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -13,7 +18,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
-import { DueRow, TagliandoRow } from '@/components/due-row';
+import { DueLine, openDue } from '@/components/due-row';
+import { UndatedCard } from '@/components/undated-card';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
 import { countUrgent, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
@@ -118,7 +124,13 @@ export default function HomeScreen() {
 
   const others = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
   const noPlansYet = dues !== null && dues.plans.length + dues.inactivePlans.length === 0;
-  const openWizard = () => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } });
+  const undated = dues && dues.incompleteCount > 0 ? undatedText(dues.undated) : null;
+  // Km vecchi o media non ancora calcolabile: una riga sola sotto i km (prima erano due riquadri).
+  const kmStale = !!dues && dues.kmStale && dues.lastReadingDate !== null;
+  const kmHint = kmStale || !!dues?.needsRate;
+  // Km già aggiornati ma media non ancora calcolabile: si spiega il perché, se no la riga sembra
+  // un errore (scelta dell'utente del 09/12/2026).
+  const kmHintWhy = !kmStale && !!dues?.needsRate;
 
   return (
     <Screen>
@@ -134,9 +146,22 @@ export default function HomeScreen() {
           <View style={styles.flex}>
             <AppText variant="big">{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
             {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato del ${formatDate(dues.lastReadingDate)}`}</AppText> : null}
-            {dues ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
+            {dues?.rate ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
           </View>
         </View>
+        {kmHint ? (
+          <View style={styles.kmHint}>
+            <Icon name="warning" size={18} color={palette.warning} />
+            <View style={styles.flex}>
+              <AppText color={palette.warning} style={styles.bold}>
+                Aggiorna i km per stimare meglio le scadenze
+              </AppText>
+              {kmHintWhy ? (
+                <AppText variant="caption">Serve un&apos;altra lettura tra almeno 30 giorni dall&apos;ultima.</AppText>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
         {fuelLogEnabled(selectedVehicle.fuelType) ? (
           <>
             <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
@@ -213,33 +238,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/scadenze')}
         />
       ) : null}
-      {dues && dues.incompleteCount > 0 ? (
-        <Warning
-          icon="edit_calendar"
-          color={palette.muted}
-          text={`${undatedText(dues.undated)?.title ?? ''}: senza la data non posso avvisarti in tempo.`}
-          action="Completa ora"
-          onPress={openWizard}
-        />
-      ) : null}
-      {dues?.kmStale && dues.lastReadingDate ? (
-        <Warning
-          icon="speed"
-          color={palette.warning}
-          text={`I km non sono aggiornati dal ${formatDate(dues.lastReadingDate)}.`}
-          action="Aggiorna km"
-          onPress={() => router.push('/km')}
-        />
-      ) : null}
-      {dues?.needsRate ? (
-        <Warning
-          icon="info"
-          color={palette.warning}
-          text="Aggiorna i km per stimare le scadenze a km: servono due letture distanti almeno 30 giorni."
-          action="Aggiorna km"
-          onPress={() => router.push('/km')}
-        />
-      ) : null}
+      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} /> : null}
 
       <Card>
         <View style={styles.cardTitle}>
@@ -253,19 +252,19 @@ export default function HomeScreen() {
             Nessuna scadenza con una data. Aggiungi manutenzioni e scadenze dalla scheda Scadenze.
           </AppText>
         ) : (
-          dues.next.map((due) =>
-            due.kind === 'tagliando' ? (
-              <TagliandoRow
-                key={due.id}
-                due={due}
-                today={dues.today}
-                compact
-                onPress={() => router.navigate({ pathname: '/scadenze', params: { apri: `tagliando-${due.id}` } })}
-              />
-            ) : (
-              <DueRow key={due.id} due={due} today={dues.today} compact />
-            ),
-          )
+          dues.next.map((due) => (
+            <DueLine
+              key={`${due.kind}-${due.id}`}
+              due={due}
+              today={dues.today}
+              onPress={() =>
+                // Il tagliando si apre sopra la scheda Scadenze, così "Indietro" torna all'elenco (come prima).
+                due.kind === 'tagliando'
+                  ? router.navigate({ pathname: '/scadenze', params: { apri: `tagliando-${due.id}` } })
+                  : openDue(due, selectedVehicle.id)
+              }
+            />
+          ))
         )}
         <Button label="Tutte le scadenze" variant="ghost" onPress={() => router.push('/scadenze')} />
       </Card>
@@ -334,6 +333,8 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm },
+  kmHint: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs, marginBottom: SPACING.xs },
+  bold: { fontWeight: '600' },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },

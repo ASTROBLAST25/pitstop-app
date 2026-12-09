@@ -180,7 +180,7 @@ test('interventi: dal più recente, costo mancante come trattino, totale', () =>
 test('piani: intervallo, ultima volta, prossima scadenza, stato; i disattivati in fondo', () => {
   const text = visible(buildReportHtml(data(), { includeFuelList: false }));
   expect(text).toContain('Olio motore 15.000 km o 12 mesi 20/06/2026 180.000 km 20/06/2027 o 195.000 km OK');
-  expect(text).toContain('Cinghia 120.000 km — — Disattivato');
+  expect(text).toContain('Cinghia 120.000 km — — Disattivata');
 });
 
 test('scadenze aperte con stato, storico dei pagamenti con totale', () => {

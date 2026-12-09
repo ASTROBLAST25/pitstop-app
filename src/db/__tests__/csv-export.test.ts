@@ -96,7 +96,7 @@ describe('esportazione CSV', () => {
   it('cinque file, con intestazioni e valori nel formato di Excel', async () => {
     const db = await setup();
     const files = await buildCsvFiles(db, '2026-12-08');
-    expect(files.map((f) => f.name)).toEqual(['veicoli.csv', 'interventi.csv', 'piani.csv', 'scadenze.csv', 'rifornimenti.csv']);
+    expect(files.map((f) => f.name)).toEqual(['veicoli.csv', 'interventi.csv', 'manutenzioni.csv', 'scadenze.csv', 'rifornimenti.csv']);
     for (const file of files) expect(file.text.startsWith('﻿')).toBe(true);
     const byName = Object.fromEntries(files.map((f) => [f.name, lines(f.text)]));
 
@@ -114,10 +114,10 @@ describe('esportazione CSV', () => {
     ]);
 
     // Piani: ultima esecuzione dall'intervento collegato, scadenza calcolata a oggi.
-    expect(byName['piani.csv'][0]).toBe(
+    expect(byName['manutenzioni.csv'][0]).toBe(
       'Veicolo;Manutenzione;Categoria;Ogni km;Ogni mesi;Ultima esecuzione;Km ultima esecuzione;Scade il;Scade a km;Data stimata dei km;Stato al 08/12/2026;Note',
     );
-    expect(byName['piani.csv'][1]).toMatch(/^Punto;Olio motore;Olio e filtri;15000;12;20\/06\/2026;193500;20\/06\/2027;208500;[^;]*;OK;$/);
+    expect(byName['manutenzioni.csv'][1]).toMatch(/^Punto;Olio motore;Olio e filtri;15000;12;20\/06\/2026;193500;20\/06\/2027;208500;[^;]*;OK;$/);
 
     // Scadenze: quella pagata e la successiva aperta.
     expect(byName['scadenze.csv']).toEqual([

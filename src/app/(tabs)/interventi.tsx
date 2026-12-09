@@ -17,6 +17,7 @@ import { listServiceRecords, type ServiceListItem } from '@/db/services';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
 import {
   filterServices,
+  jobsFound,
   NO_SERVICE_FILTERS,
   periodLabel,
   serviceFiltersActive,
@@ -129,7 +130,7 @@ export default function InterventionsScreen() {
             </AppText>
           </View>
         )}
-        renderItem={({ item }) => <ServiceRow item={item} />}
+        renderItem={({ item }) => <ServiceRow item={item} found={jobsFound(active.query, item.title, item.jobNames)} />}
         ListEmptyComponent={
           <View style={styles.emptyList}>
             <Icon name="build" size={48} color={palette.muted} />
@@ -158,15 +159,17 @@ export default function InterventionsScreen() {
   );
 }
 
-function ServiceRow({ item }: { item: ServiceListItem }) {
+function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] }) {
   const palette = usePalette();
   const details = [formatDate(item.date), formatKm(item.km), item.workshop].filter(Boolean).join(' · ');
+  // Trovato per un lavoro spuntato (v1.1): si dice quale, perché il titolo non lo mostra.
+  const foundText = found.length > 0 ? `Comprende: ${found.join(', ')}` : null;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${item.title}, ${details}${item.costCents !== null ? `, ${formatEuro(item.costCents)}` : ''}${
         item.photoCount > 0 ? `, ${item.photoCount} foto` : ''
-      }`}
+      }${foundText ? `. ${foundText}` : ''}`}
       onPress={() => router.push({ pathname: '/intervento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
@@ -176,6 +179,11 @@ function ServiceRow({ item }: { item: ServiceListItem }) {
         <AppText variant="caption" numberOfLines={1}>
           {details}
         </AppText>
+        {foundText ? (
+          <AppText variant="caption" color={palette.primary} numberOfLines={2}>
+            {foundText}
+          </AppText>
+        ) : null}
       </View>
       <View style={styles.rowRight}>
         {item.costCents !== null ? <AppText variant="label" color={palette.text}>{formatEuro(item.costCents)}</AppText> : null}

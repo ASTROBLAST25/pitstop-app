@@ -1,7 +1,9 @@
 /**
- * Scadenza amministrativa: dettaglio e modifica (SPEC.md §6.2, S7).
+ * Scadenza amministrativa: dettaglio (SPEC.md §6.2, S7).
  * Stato, data (stimata o confermata), ricorrenza, storico dei pagamenti;
- * "Segna come pagata/fatta", "Aggiungi al calendario" (v1.1, §9.6), Modifica, Elimina.
+ * "Segna come pagata/fatta", "Aggiungi al calendario" (v1.1, §9.6), in fondo Modifica ed Elimina.
+ * Dal 09/12/2026 (scelta dell'utente) il modulo si apre a parte con «Modifica» (scadenza/modifica/[id]).
+ * Da qui "Segna come pagata" passa `da=scadenza`: dopo il salvataggio si apre la scadenza nuova.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -9,7 +11,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { StatusBadge } from '@/components/due-row';
-import { DeadlineForm } from '@/components/deadline-form';
 import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
 import { AdminBubble } from '@/components/visuals';
 import { deleteDeadline, getDeadline, listDeadlineHistory, setDeadlineDueDate } from '@/db/deadlines';
@@ -32,6 +33,8 @@ import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { allowExit } from '@/components/unsaved';
 
+/** "Segna come pagata" aperto da questa pagina: dopo il salvataggio si apre la scadenza nuova. */
+const markDone = (id: string) => router.push({ pathname: '/scadenza/fatta/[id]', params: { id, da: 'scadenza' } });
 interface Loaded {
   deadline: AdminDeadline;
   schedule: AdminSchedule;
@@ -160,7 +163,7 @@ export default function DeadlineScreen() {
             label="Inserisci l'ultima revisione fatta"
             icon="history"
             variant="secondary"
-            onPress={() => router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })}
+            onPress={() => markDone(d.id)}
           />
         </Card>
       ) : null}
@@ -174,7 +177,7 @@ export default function DeadlineScreen() {
             // che chiude questa scadenza; il costo va solo nell'intervento.
             isTyreType(d.type)
               ? router.push({ pathname: '/intervento/nuovo', params: { gomme: d.id } })
-              : router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })
+              : markDone(d.id)
           }
         />
       ) : null}
@@ -204,19 +207,12 @@ export default function DeadlineScreen() {
       ) : null}
 
       {isOpen ? (
-        <>
-          <AppText variant="subtitle">Modifica</AppText>
-          <DeadlineForm
-            key={d.updatedAt}
-            mode="edit"
-            deadline={d}
-            onSaved={async () => {
-              await refresh();
-              allowExit();
-              router.back();
-            }}
-          />
-        </>
+        <Button
+          label="Modifica"
+          icon="edit"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/scadenza/modifica/[id]', params: { id: d.id } })}
+        />
       ) : null}
       <Button label="Elimina la scadenza" icon="delete" variant="danger" onPress={remove} />
     </Screen>

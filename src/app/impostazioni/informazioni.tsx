@@ -1,13 +1,14 @@
 /**
  * Informazioni (SPEC.md §6.2, S17): versione dell'app e del database, quanti dati ci sono,
- * spazio occupato dalle foto, dove stanno i dati. Dalla v1.1 anche la voce "Novità" (S21).
+ * spazio occupato dalle foto, dove stanno i dati. Dalla v1.1 anche la voce "Novità" (S21) e come
+ * aggiungere il widget sulla schermata Home (§9.7: prima lo spiegava solo la pagina Novità).
  */
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { AppText, Card, ListRow, Screen } from '@/components/ui';
+import { AppText, Card, Icon, ListRow, Screen } from '@/components/ui';
 import { getSchemaVersion } from '@/db/database';
 import { useDb } from '@/db/provider';
 import { getDataStats } from '@/db/services';
@@ -47,6 +48,12 @@ export default function AboutScreen() {
   }, [db]);
 
   const version = Constants.expoConfig?.version ?? '—';
+  const appName = Constants.expoConfig?.name ?? APP_NAME;
+  const widgetSteps = [
+    'Tieni premuto su uno spazio vuoto della schermata Home del telefono.',
+    `Tocca «Widget» e cerca ${appName}.`,
+    'Tieni premuto «Prossime scadenze» e trascinalo dove vuoi.',
+  ];
   const rows: [string, string][] = info
     ? [
         ['Veicoli', groupThousands(info.vehicles)],
@@ -69,6 +76,21 @@ export default function AboutScreen() {
       </Card>
       <Card style={{ paddingVertical: 0 }}>
         <ListRow icon="campaign" title="Novità" subtitle="Cosa è cambiato in ogni versione" onPress={() => router.push('/novita')} />
+      </Card>
+      <Card style={{ gap: SPACING.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
+          <Icon name="widgets" color={palette.primary} />
+          <AppText variant="subtitle" style={{ flex: 1 }}>
+            Widget sulla schermata Home
+          </AppText>
+        </View>
+        <AppText color={palette.textSecondary}>Le prossime scadenze dell&apos;auto selezionata, senza aprire l&apos;app.</AppText>
+        {widgetSteps.map((step, index) => (
+          <View key={step} style={{ flexDirection: 'row', gap: SPACING.sm }}>
+            <AppText color={palette.textSecondary}>{`${index + 1}.`}</AppText>
+            <AppText style={{ flex: 1 }}>{step}</AppText>
+          </View>
+        ))}
       </Card>
       <Card>
         <AppText variant="subtitle">Dati salvati</AppText>
