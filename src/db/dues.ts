@@ -7,6 +7,7 @@
  */
 import type { IsoDate } from '@/domain/clock';
 import type { AdminDeadline } from '@/domain/deadline';
+import { planSummary, whenText } from '@/domain/due-text';
 import { manualBase } from '@/domain/plan';
 import { groupTagliando, type TagliandoGroup } from '@/domain/tagliando';
 import {
@@ -15,6 +16,7 @@ import {
   computeAdminSchedule,
   computePlanSchedule,
   daysBetween,
+  isTyreType,
   kmContextFrom,
   STALE_KM_DAYS,
   type AdminSchedule,
@@ -91,6 +93,10 @@ export interface VehicleDues {
   urgentCount: number;
   /** Le prossime 5 (escluse quelle da completare), per la Home: il tagliando è una voce sola. */
   next: NextDue[];
+  /** Tutte le voci, ordinate per urgenza, con il tagliando come voce sola (scheda Scadenze, v1.1). */
+  grouped: NextDue[];
+  /** Quante manutenzioni e quante scadenze amministrative sono senza data ("da completare"). */
+  undated: { plans: number; deadlines: number };
   /** Km non aggiornati da più di 30 giorni. */
   kmStale: boolean;
   /** Ci sono piani a km attivi ma la media non è disponibile. */
@@ -176,6 +182,11 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
     incompleteCount: all.filter((d) => d.status === 'da_completare').length,
     urgentCount: grouped.filter((d) => URGENT.includes(d.status)).length,
     next: grouped.filter((d) => d.status !== 'da_completare').slice(0, 5),
+    grouped,
+    undated: {
+      plans: plans.filter((d) => d.status === 'da_completare').length,
+      deadlines: deadlines.filter((d) => d.status === 'da_completare').length,
+    },
     kmStale: lastReadingDate !== null && daysBetween(lastReadingDate, today) > STALE_KM_DAYS,
     needsRate: plans.some((p) => p.plan.intervalKm !== null) && (km.rate === null || km.rate.kmPerDay <= 0),
   };
@@ -184,4 +195,57 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
 /** Solo il numero di scadenze urgenti (riquadro "Altri veicoli" della Home). */
 export async function countUrgent(db: Db, vehicleId: string, today: IsoDate): Promise<number> {
   return (await loadVehicleDues(db, vehicleId, today)).urgentCount;
+}
+
+/* ---------- Scheda Scadenze divisa per urgenza (v1.1, SPEC.md P43) ---------- */
+
+export interface DueSections {
+  /** Scadute e probabilmente raggiunte. */
+  now: NextDue[];
+  /** In arrivo. */
+  soon: NextDue[];
+  /** A posto. */
+  ok: NextDue[];
+  /** Il tagliando quando è ancora senza data: si vede sopra la riga "senza data". */
+  undatedTagliando: TagliandoDue | null;
+}
+
+/** Le voci (già in ordine di urgenza) divise in "Da fare ora", "Prossimamente", "Tutto a posto". */
+export function dueSections(grouped: readonly NextDue[]): DueSections {
+  const tagliando = grouped.find((d): d is TagliandoDue => d.kind === 'tagliando');
+  return {
+    now: grouped.filter((d) => d.status === 'scaduto' || d.status === 'probabile'),
+    soon: grouped.filter((d) => d.status === 'in_arrivo'),
+    ok: grouped.filter((d) => d.status === 'ok'),
+    undatedTagliando: tagliando && tagliando.status === 'da_completare' ? tagliando : null,
+  };
+}
+
+/** "12 manutenzioni senza data", "1 scadenza senza data"; null se non ce ne sono. */
+export function undatedText(undated: { plans: number; deadlines: number }): string | null {
+  const total = undated.plans + undated.deadlines;
+  if (total === 0) return null;
+  if (undated.deadlines === 0) return total === 1 ? '1 manutenzione senza data' : `${total} manutenzioni senza data`;
+  return total === 1 ? '1 scadenza senza data' : `${total} scadenze senza data`;
+}
+
+/**
+ * Il testo sotto il nome, con quanto manca e la data insieme (come nel widget):
+ * "tra 23 giorni · 01/01/2027 o tra 8.000 km", "tra 8 giorni · 17/12/2026 (stimata)".
+ * Per il tagliando quello del piano messo peggio ("Filtro aria: scaduto da 5 giorni · …").
+ */
+export function nextDueSummary(due: NextDue, today: IsoDate): string {
+  if (due.kind === 'tagliando') {
+    const { lead, tagliando } = due.group;
+    if (lead.status === 'da_completare') return "manca l'ultima volta";
+    const summary = planSummary(lead.schedule, today);
+    return lead === tagliando ? summary : `${lead.plan.name}: ${summary}`;
+  }
+  if (due.kind === 'piano') {
+    return due.status === 'da_completare' ? "manca l'ultima volta" : planSummary(due.schedule, today);
+  }
+  const d = due.deadline;
+  if (d.dueDate === null) return 'manca la data';
+  const when = whenText(d.dueDate, today, { feminine: true, tyres: isTyreType(d.type) });
+  return d.isEstimated ? `${when} (stimata)` : when;
 }

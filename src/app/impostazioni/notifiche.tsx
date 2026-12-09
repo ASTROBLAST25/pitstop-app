@@ -19,9 +19,9 @@ import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 const RULES = [
-  'Scadenze a data (revisione, assicurazione, bollo, piani a tempo): 30 giorni prima, 7 giorni prima e il giorno stesso.',
+  'Scadenze a data (revisione, assicurazione, bollo, manutenzioni a tempo): 30 giorni prima, 7 giorni prima e il giorno stesso.',
   'Scadenze che si ripetono ogni 1 o 2 mesi (es. assicurazione pagata a rate mensili): 7 giorni prima e il giorno stesso.',
-  'Piani a km: quando mancano circa 2.000 km e quando probabilmente li hai raggiunti, secondo la tua media.',
+  'Manutenzioni a km: quando mancano circa 2.000 km e quando probabilmente li hai raggiunti, secondo la tua media.',
   'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
   'Km non aggiornati da 30 giorni: un promemoria, poi ogni 30 giorni.',
   'Al massimo una notifica al giorno: se gli avvisi sono più di uno, arrivano tutti insieme.',
@@ -118,7 +118,7 @@ export default function NotificationsScreen() {
             <AppText style={styles.flex}>{rule}</AppText>
           </View>
         ))}
-        <AppText variant="caption">Piani e scadenze &quot;da completare&quot; non mandano avvisi: compaiono solo nell&apos;app.</AppText>
+        <AppText variant="caption">Manutenzioni e scadenze senza data non mandano avvisi: compaiono solo nell&apos;app.</AppText>
       </Card>
 
       <Card style={{ gap: SPACING.sm }}>

@@ -240,6 +240,6 @@ export function firstFreeAccent(used: readonly (AccentName | null)[]): AccentNam
 export function describeCategoryUse(services: number, plans: number): string {
   const parts: string[] = [];
   if (services > 0) parts.push(services === 1 ? '1 intervento' : `${services} interventi`);
-  if (plans > 0) parts.push(plans === 1 ? '1 piano' : `${plans} piani`);
-  return parts.length > 0 ? parts.join(' e ') : 'nessun intervento o piano';
+  if (plans > 0) parts.push(plans === 1 ? '1 manutenzione' : `${plans} manutenzioni`);
+  return parts.length > 0 ? parts.join(' e ') : 'nessun intervento o manutenzione';
 }

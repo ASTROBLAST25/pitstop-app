@@ -115,7 +115,7 @@ export default function SetupWizardScreen() {
           <Icon name="checklist" size={40} color={palette.primary} />
           <AppText variant="title">{`Configura ${loaded.vehicleName}`}</AppText>
           {steps.length === 0 ? (
-            <AppText>Non c&apos;è niente da completare: piani e scadenze hanno già le loro date.</AppText>
+            <AppText>Non c&apos;è niente da completare: manutenzioni e scadenze hanno già le loro date.</AppText>
           ) : (
             <>
               <AppText>

@@ -130,7 +130,7 @@ export function validatePlanDraft(
     errors.baselineDate = "Inserisci anche la data dell'ultima esecuzione.";
   }
   if (date !== null && draft.intervalKmText.trim() && !draft.baselineKmText.trim()) {
-    errors.baselineKmText = 'Il piano è a km: inserisci anche i km di quel giorno.';
+    errors.baselineKmText = 'La manutenzione è a km: inserisci anche i km di quel giorno.';
   }
 
   if (date !== null && baselineKm !== null && !errors.baselineDate && !errors.baselineKmText) {

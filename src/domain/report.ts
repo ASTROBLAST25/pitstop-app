@@ -274,7 +274,7 @@ function planNext(schedule: PlanSchedule): string {
 }
 
 function plansSection(plans: readonly ReportPlan[]): string {
-  if (plans.length === 0) return section('Manutenzione programmata', empty('Nessun piano di manutenzione.'));
+  if (plans.length === 0) return section('Manutenzione programmata', empty('Nessuna manutenzione.'));
   const rows = plans.map((p): Cell[] => {
     const last = p.base
       ? [formatDate(p.base.date), ...(p.base.km !== null ? [keepUnits(formatKm(p.base.km))] : [])].map(e).join('<br>')
@@ -290,7 +290,7 @@ function plansSection(plans: readonly ReportPlan[]): string {
       status,
     ];
   });
-  return section('Manutenzione programmata', table(['Piano', 'Ogni', 'Ultima volta', 'Prossima', 'Stato'], rows));
+  return section('Manutenzione programmata', table(['Manutenzione', 'Ogni', 'Ultima volta', 'Prossima', 'Stato'], rows));
 }
 
 function deadlinesSection(deadlines: readonly ReportDeadline[], payments: readonly ReportPayment[]): string {

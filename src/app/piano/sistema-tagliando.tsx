@@ -91,12 +91,12 @@ export default function FixTagliandoScreen() {
     <Screen>
       <AppText>
         {`Modifiche proposte per il tagliando di "${loaded.name}". Togli la spunta a quelle che non vuoi. ` +
-          'I valori sono indicativi: confrontali con il libretto o con la tua officina. Potrai sempre cambiarli in ogni piano.'}
+          'I valori sono indicativi: confrontali con il libretto o con la tua officina. Potrai sempre cambiarli in ogni manutenzione.'}
       </AppText>
 
       {changes.length > 0 ? (
         <Card style={styles.card}>
-          <AppText variant="subtitle">{`Piani da cambiare (${changes.length})`}</AppText>
+          <AppText variant="subtitle">{`Manutenzioni da cambiare (${changes.length})`}</AppText>
           {changes.map((c) => {
             const slotText =
               c.from.slot === c.to.slot ? SERVICE_SLOT_LABELS[c.to.slot] : `${SERVICE_SLOT_LABELS[c.from.slot]} → ${SERVICE_SLOT_LABELS[c.to.slot]}`;
@@ -118,7 +118,7 @@ export default function FixTagliandoScreen() {
 
       {additions.length > 0 ? (
         <Card style={styles.card}>
-          <AppText variant="subtitle">{`Piani da aggiungere al tagliando (${additions.length})`}</AppText>
+          <AppText variant="subtitle">{`Manutenzioni da aggiungere al tagliando (${additions.length})`}</AppText>
           <AppText variant="caption">Dopo ti chiedo quando sono stati fatti l&apos;ultima volta (se non lo sai, va bene lo stesso).</AppText>
           {additions.map((a) => (
             <CheckRow
@@ -133,7 +133,7 @@ export default function FixTagliandoScreen() {
       ) : null}
 
       <AppText variant="caption" color={palette.textSecondary}>
-        Con &quot;Non ora&quot; questa pagina non compare più da sola: la ritrovi in fondo alla tendina del tagliando, nelle Scadenze.
+        Con &quot;Non ora&quot; questa pagina non compare più da sola: la ritrovi in fondo alla pagina del Tagliando, nelle Scadenze.
       </AppText>
       <View style={styles.actions}>
         <View style={styles.flex}>

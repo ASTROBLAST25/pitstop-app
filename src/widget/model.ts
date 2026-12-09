@@ -11,14 +11,13 @@ import { loadCategoryData } from '@/db/categories';
 import { MIGRATIONS } from '@/db/migrations';
 import type { Db } from '@/db/database';
 import { getSchemaVersion } from '@/db/database';
-import { loadVehicleDues, type NextDue, type VehicleDues } from '@/db/dues';
+import { loadVehicleDues, nextDueSummary, type NextDue, type VehicleDues } from '@/db/dues';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { listVehicles } from '@/db/vehicles';
 import type { IsoDate } from '@/domain/clock';
 import { isCustomCategoryIcon } from '@/domain/categories';
 import { deadlineTitle } from '@/domain/deadline';
-import { formatDate, groupThousands } from '@/domain/format';
-import { daysBetween, describePlan, isTyreType, statusLabel, type DueStatus, type PlanSchedule } from '@/domain/schedule';
+import { statusLabel, type DueStatus } from '@/domain/schedule';
 import { categoryInfo, resolveCategories, type CategoryInfo } from '@/domain/service';
 import { ADMIN_ACCENTS, ADMIN_ICONS, planIcon } from '@/theme/accents';
 import type { AccentName } from '@/theme/colors';
@@ -59,48 +58,20 @@ const LATEST_VERSION = Math.max(...MIGRATIONS.map((m) => m.version));
 /** Nome, icona e colore di una categoria: ad app chiusa si leggono dal database (loadWidgetModel). */
 type InfoOf = (category: string) => CategoryInfo;
 
-/** "9 giorni", "5 mesi", "2 anni": fino a 60 giorni in giorni, poi in mesi, da 2 anni in anni. */
-export function spanText(days: number): string {
-  if (days <= 60) return days === 1 ? '1 giorno' : `${days} giorni`;
-  const months = Math.round(days / 30.44);
-  if (months < 24) return `${months} mesi`;
-  return `${Math.round(days / 365.25)} anni`;
-}
-
-/** Quanto manca e la data: "tra 9 giorni · 17/12/2026", "scaduta da 3 giorni · 05/12/2026", "da montare entro 5 mesi · 15/05/2027". */
-export function whenText(date: IsoDate, today: IsoDate, options: { feminine?: boolean; tyres?: boolean } = {}): string {
-  const days = daysBetween(today, date);
-  let relative: string;
-  if (options.tyres) {
-    relative = days === 0 ? 'da montare entro oggi' : days > 0 ? `da montare entro ${spanText(days)}` : `da montare, in ritardo di ${spanText(-days)}`;
-  } else {
-    relative = days === 0 ? 'scade oggi' : days > 0 ? `tra ${spanText(days)}` : `${options.feminine ? 'scaduta' : 'scaduto'} da ${spanText(-days)}`;
-  }
-  return `${relative} · ${formatDate(date)}`;
-}
-
-/** Come describePlan della Home, ma con quanto manca e la data insieme. */
-function planSummary(schedule: PlanSchedule, today: IsoDate): string {
-  const kmLeft = schedule.kmLeft;
-  if (schedule.status === 'scaduto' && schedule.dueDate !== null && today > schedule.dueDate) return whenText(schedule.dueDate, today);
-  if (schedule.status !== 'in_arrivo' && schedule.status !== 'ok') return describePlan(schedule, today);
-  if (schedule.dueDate === null) return kmLeft !== null ? `mancano ${groupThousands(kmLeft)} km` : describePlan(schedule, today);
-  const date = whenText(schedule.dueDate, today);
-  return kmLeft !== null ? `${date} o tra ${groupThousands(kmLeft)} km` : date;
-}
+export { spanText, whenText } from '@/domain/due-text';
 
 function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
+  const summary = nextDueSummary(due, today);
   if (due.kind === 'tagliando') {
     // Il tagliando è una voce sola, con stato e scadenza del piano messo peggio (v1.1).
     const { lead, tagliando } = due.group;
-    const summary = planSummary(lead.schedule, today);
     return {
       id: due.id,
       kind: 'tagliando',
       title: 'Tagliando',
       status: due.status,
       statusText: statusLabel(due.status, { dueToday: lead.schedule.dueToday }),
-      summary: lead === tagliando ? summary : `${lead.plan.name}: ${summary}`,
+      summary,
       icon: planIcon(tagliando.plan, infoOf),
       accent: infoOf(tagliando.plan.category).accent,
     };
@@ -112,21 +83,19 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
       title: due.plan.name,
       status: due.status,
       statusText: statusLabel(due.status, { dueToday: due.schedule.dueToday }),
-      summary: planSummary(due.schedule, today),
+      summary,
       icon: planIcon(due.plan, infoOf),
       accent: infoOf(due.plan.category).accent,
     };
   }
   const d = due.deadline;
-  // Le scadenze del widget hanno sempre la data (quelle da completare non ci sono).
-  const when = d.dueDate === null ? '' : whenText(d.dueDate, today, { feminine: true, tyres: isTyreType(d.type) });
   return {
     id: due.id,
     kind: 'scadenza',
     title: deadlineTitle(d),
     status: due.status,
     statusText: statusLabel(due.status, { feminine: true, dueToday: due.schedule.dueToday }),
-    summary: d.isEstimated ? `${when} (stimata)` : when,
+    summary,
     icon: ADMIN_ICONS[d.type],
     accent: ADMIN_ACCENTS[d.type],
   };

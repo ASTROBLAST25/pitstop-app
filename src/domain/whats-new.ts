@@ -37,14 +37,20 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
       {
         icon: 'build',
         accent: 'brown',
-        title: 'Il tagliando tutto insieme',
-        text: 'Nelle Scadenze il tagliando è una tendina con dentro olio, filtri, freni e gli altri piani. Registrando un tagliando sono già spuntati quelli da fare: togli o aggiungi quelli fatti davvero.',
+        title: 'Registrare un lavoro è più semplice',
+        text: 'Nel nuovo intervento spunti quello che hai fatto: tagliando, freni, gomme, carrozzeria o altro. Le scadenze si aggiornano da sole, e in ogni manutenzione trovi il pulsante "Ho fatto questo lavoro".',
+      },
+      {
+        icon: 'event',
+        accent: 'blue',
+        title: 'Scadenze più chiare',
+        text: 'Le scadenze sono divise in "Da fare ora", "Prossimamente" e "Tutto a posto", con un pallino colorato. Il tagliando ha la sua pagina, con olio, filtri e gli altri pezzi.',
       },
       {
         icon: 'local_gas_station',
         accent: 'teal',
-        title: 'Piani su misura per la tua auto',
-        text: 'Aggiungendo un\'auto ti proponiamo i piani giusti per la sua alimentazione (benzina, GPL, diesel) e per le sue parti, come la cinghia o l\'AdBlue.',
+        title: 'Manutenzioni su misura per la tua auto',
+        text: 'Aggiungendo un\'auto ti proponiamo le manutenzioni giuste per la sua alimentazione (benzina, GPL, diesel) e per le sue parti, come la cinghia o l\'AdBlue.',
       },
       {
         icon: 'search',
@@ -74,7 +80,7 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         icon: 'event',
         accent: 'teal',
         title: 'Aggiungi al calendario',
-        text: 'Nelle scadenze e nei piani, un pulsante mette la data nel calendario del telefono.',
+        text: 'Nelle scadenze e nelle manutenzioni, un pulsante mette la data nel calendario del telefono.',
       },
       {
         icon: 'category',

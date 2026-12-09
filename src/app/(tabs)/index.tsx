@@ -208,7 +208,7 @@ export default function HomeScreen() {
         <Warning
           icon="playlist_add"
           color={palette.primary}
-          text={`Nessun piano di manutenzione: nella scheda Scadenze puoi creare quelli di solito previsti per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase()}.`}
+          text={`Nessuna manutenzione: nella scheda Scadenze puoi creare quelle di solito previste per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase()}.`}
           action="Vai alle scadenze"
           onPress={() => router.push('/scadenze')}
         />
@@ -250,7 +250,7 @@ export default function HomeScreen() {
         </View>
         {dues === null ? null : dues.next.length === 0 ? (
           <AppText color={palette.textSecondary}>
-            Nessuna scadenza con una data. Aggiungi piani di manutenzione e scadenze dalla scheda Scadenze.
+            Nessuna scadenza con una data. Aggiungi manutenzioni e scadenze dalla scheda Scadenze.
           </AppText>
         ) : (
           dues.next.map((due) =>

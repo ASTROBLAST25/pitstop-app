@@ -185,9 +185,9 @@ export function VehicleForm(props: Props) {
     );
     if (missing.length === 0) return;
     const add = await confirm(
-      'Aggiungere i piani che mancano?',
+      'Aggiungere le manutenzioni che mancano?',
       `Per un'auto ${FUEL_LABELS[fuel].toLowerCase().replace('gpl', 'GPL')} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
-        "I piani che non servono più restano: se vuoi, eliminali da Scadenze. Quelli nuovi sono da completare con l'ultima volta che sono stati fatti.",
+        "Le manutenzioni che non servono più restano: se vuoi, eliminale da Scadenze. Quelle nuove sono da completare con l'ultima volta che sono state fatte.",
       { confirmLabel: 'Aggiungi' },
     );
     if (!add) return;
@@ -236,7 +236,7 @@ export function VehicleForm(props: Props) {
           options={TIMING_OPTIONS}
           value={draft.timingDrive}
           onChange={(v) => update('timingDrive', v)}
-          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il piano della cinghia: lo elimini quando lo scopri."
+          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo la manutenzione della cinghia: la elimini quando lo scopri."
         />
         {draft.fuelType === 'diesel' ? (
           <ChoiceField<'si' | 'no'>
@@ -326,7 +326,7 @@ function ProposedPlans({
   const ticked = plans.filter((p) => !unticked.has(p.key)).length;
   return (
     <Card style={{ gap: SPACING.sm }}>
-      <AppText variant="subtitle">Piani di manutenzione</AppText>
+      <AppText variant="subtitle">Manutenzioni</AppText>
       <AppText variant="caption">
         {`Quelli di solito previsti per un'auto ${fuelLabel.toLowerCase().replace('gpl', 'GPL')}. Togli la spunta a quelli che non vuoi: ` +
           "dopo ti chiedo quando sono stati fatti l'ultima volta. Valori indicativi: confrontali col libretto, li puoi sempre cambiare."}
@@ -341,7 +341,7 @@ function ProposedPlans({
         />
       ))}
       <AppText variant="caption">
-        {`${ticked} piani su ${plans.length}, più le scadenze di assicurazione, bollo e revisione${plans.some((p) => p.key === 'filtro-gpl') ? ' e del serbatoio GPL' : ''}.`}
+        {`${ticked} manutenzioni su ${plans.length}, più le scadenze di assicurazione, bollo e revisione${plans.some((p) => p.key === 'filtro-gpl') ? ' e del serbatoio GPL' : ''}.`}
       </AppText>
     </Card>
   );

@@ -159,7 +159,7 @@ export default function CategoryScreen() {
       use && total > 0
         ? `«${name}» verrà eliminata: ${describeCategoryUse(use.services, use.plans)} ${total === 1 ? 'passa' : 'passano'} alla categoria «Altro». ` +
             "Non si perde nient'altro. L'operazione non si può annullare."
-        : `«${name}» verrà eliminata. Non la usa nessun intervento o piano.`,
+        : `«${name}» verrà eliminata. Non la usa nessun intervento o manutenzione.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
@@ -205,7 +205,7 @@ export default function CategoryScreen() {
             maxLength={MAX_CATEGORY_NAME}
             hint={
               editing
-                ? 'Il nuovo nome vale subito per tutti gli interventi e i piani di questa categoria. Le descrizioni già scritte restano come sono.'
+                ? 'Il nuovo nome vale subito per tutti gli interventi e le manutenzioni di questa categoria. Le descrizioni già scritte restano come sono.'
                 : undefined
             }
           />

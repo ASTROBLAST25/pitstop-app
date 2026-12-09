@@ -7,7 +7,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Due, TagliandoDue } from '@/db/dues';
+import { nextDueSummary, type Due, type NextDue, type TagliandoDue } from '@/db/dues';
 import type { IsoDate } from '@/domain/clock';
 import { deadlineTitle } from '@/domain/deadline';
 import { formatDate, groupThousands } from '@/domain/format';
@@ -154,7 +154,7 @@ export function TagliandoRow({
     <Pressable
       accessibilityRole="button"
       accessibilityState={open === undefined ? undefined : { expanded: open }}
-      accessibilityLabel={`Tagliando, ${count} piani: ${statusLabel(due.status, { dueToday: due.group.lead.schedule.dueToday })}, ${summary}`}
+      accessibilityLabel={`Tagliando, ${count} manutenzioni: ${statusLabel(due.status, { dueToday: due.group.lead.schedule.dueToday })}, ${summary}`}
       onPress={onPress}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
@@ -170,9 +170,72 @@ export function TagliandoRow({
         <AppText variant="caption" color={palette.text}>
           {summary}
         </AppText>
-        {compact ? null : <AppText variant="caption">{`${count} piani: ${open ? 'tocca per chiudere' : 'tocca per vederli'}`}</AppText>}
+        {compact ? null : <AppText variant="caption">{`${count} manutenzioni: ${open ? 'tocca per chiudere' : 'tocca per vederli'}`}</AppText>}
         {progress !== null && !compact ? <ProgressBar value={progress} status={due.status} /> : null}
       </View>
+    </Pressable>
+  );
+}
+
+/** Il pallino dello stato (v1.1, P43): rosso, arancio, grigio o verde, come l'etichetta. */
+export function StatusDot({ status }: { status: DueStatus }) {
+  const palette = usePalette();
+  return <View style={[styles.dot, { backgroundColor: statusColor(status, palette) }]} />;
+}
+
+/** Dove porta il tocco su una voce: il tagliando alla sua pagina, il resto al dettaglio. */
+export function openDue(due: NextDue, vehicleId: string): void {
+  if (due.kind === 'tagliando') router.push({ pathname: '/tagliando/[vehicleId]', params: { vehicleId } });
+  else if (due.kind === 'piano') router.push({ pathname: '/piano/[id]', params: { id: due.id } });
+  else router.push({ pathname: '/scadenza/[id]', params: { id: due.id } });
+}
+
+/**
+ * Riga compatta della scheda Scadenze (v1.1, SPEC.md P43): icona piccola, nome, sotto quanto manca
+ * e la data ("tra 23 giorni · 01/01/2027 o tra 8.000 km"), a destra il pallino dello stato.
+ * Niente etichetta e niente barra. Il tagliando ha la freccia: apre la sua pagina.
+ */
+export function DueLine({
+  due,
+  today,
+  onPress,
+  subtitle,
+}: {
+  due: NextDue;
+  today: IsoDate;
+  onPress: () => void;
+  /** Testo sotto il nome al posto di quello calcolato (pagina del tagliando: "con il tagliando"). */
+  subtitle?: string;
+}) {
+  const palette = usePalette();
+  const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
+  const summary = subtitle ?? nextDueSummary(due, today);
+  const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
+  const status = statusLabel(due.status, { feminine: due.kind === 'scadenza', dueToday });
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}: ${status}, ${summary}`}
+      onPress={onPress}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={[styles.line, { borderBottomColor: palette.border }]}>
+      {due.kind === 'scadenza' ? (
+        <AdminBubble type={due.deadline.type} size={36} />
+      ) : (
+        <CategoryBubble
+          category={due.kind === 'tagliando' ? due.group.tagliando.plan.category : due.plan.category}
+          templateItemKey={due.kind === 'tagliando' ? due.group.tagliando.plan.templateItemKey : due.plan.templateItemKey}
+          size={36}
+        />
+      )}
+      <View style={styles.text}>
+        <AppText style={styles.title} numberOfLines={2}>
+          {title}
+        </AppText>
+        <AppText variant="caption">{summary}</AppText>
+      </View>
+      <StatusDot status={due.status} />
+      {due.kind === 'tagliando' ? <Icon name="chevron_right" color={palette.textSecondary} /> : null}
     </Pressable>
   );
 }
@@ -191,4 +254,12 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
   title: { flex: 1, fontWeight: '600' },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
 });

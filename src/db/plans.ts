@@ -240,7 +240,7 @@ export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<
       id,
     ],
   );
-  if (result.changes === 0) throw new Error('Questo piano non esiste più.');
+  if (result.changes === 0) throw new Error('Questa manutenzione non esiste più.');
 }
 
 /** Solo l'ultima esecuzione (procedura guidata). */

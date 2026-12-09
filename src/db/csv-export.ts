@@ -78,7 +78,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
      FROM service_records s ORDER BY s.date, s.km, s.created_at`,
   );
   const interventi = toCsv(
-    ['Veicolo', 'Data', 'Km', 'Categoria', 'Descrizione', 'Officina', 'Costo (€)', 'Piani eseguiti', 'Foto', 'Note'],
+    ['Veicolo', 'Data', 'Km', 'Categoria', 'Descrizione', 'Officina', 'Costo (€)', 'Scadenze aggiornate', 'Foto', 'Note'],
     byVehicle(services).map((s) => [
       vehicleName(s.vehicle_id),
       csvDate(s.date),
@@ -120,7 +120,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
   const piani = toCsv(
     [
       'Veicolo',
-      'Piano',
+      'Manutenzione',
       'Categoria',
       'Ogni km',
       'Ogni mesi',

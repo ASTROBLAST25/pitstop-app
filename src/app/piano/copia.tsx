@@ -57,16 +57,16 @@ export default function CopyPlansScreen() {
   if (!source) {
     return (
       <Screen>
-        <AppText>{`Da quale veicolo vuoi copiare i piani in "${selectedVehicle.name}"?`}</AppText>
+        <AppText>{`Da quale veicolo vuoi copiare le manutenzioni in "${selectedVehicle.name}"?`}</AppText>
         {sources.length === 0 ? (
-          <AppText variant="caption">Nessun altro veicolo ha piani di manutenzione.</AppText>
+          <AppText variant="caption">Nessun altro veicolo ha manutenzioni.</AppText>
         ) : (
           sources.map((s) => (
             <ListRow
               key={s.vehicle.id}
               icon="directions_car"
               title={s.vehicle.name}
-              subtitle={`${s.plans.length} ${s.plans.length === 1 ? 'piano' : 'piani'}${s.vehicle.archived ? ' · archiviato' : ''}`}
+              subtitle={`${s.plans.length} ${s.plans.length === 1 ? 'manutenzione' : 'manutenzioni'}${s.vehicle.archived ? ' · archiviato' : ''}`}
               onPress={() => {
                 setSourceId(s.vehicle.id);
                 setExcluded([]);
@@ -92,8 +92,8 @@ export default function CopyPlansScreen() {
       );
       await refresh();
       notify(
-        'Piani copiati',
-        `${count} ${count === 1 ? 'piano copiato' : 'piani copiati'}. Ora indica quando sono stati fatti l'ultima volta (tocca "Completa ora" nella scheda Scadenze).`,
+        'Manutenzioni copiate',
+        `${count} ${count === 1 ? 'manutenzione copiata' : 'manutenzioni copiate'}. Ora indica quando sono state fatte l'ultima volta (tocca "Completa" in fondo alla scheda Scadenze).`,
         'success',
       );
       router.back();
@@ -106,7 +106,7 @@ export default function CopyPlansScreen() {
 
   return (
     <Screen>
-      <AppText>{`Piani di "${source.vehicle.name}" da copiare in "${selectedVehicle.name}":`}</AppText>
+      <AppText>{`Manutenzioni di "${source.vehicle.name}" da copiare in "${selectedVehicle.name}":`}</AppText>
       <Card>
         {source.plans.map((p) => (
           <CheckRow
@@ -120,7 +120,7 @@ export default function CopyPlansScreen() {
       </Card>
       <AppText variant="caption">Le copie non hanno la data dell&apos;ultima esecuzione: restano da completare.</AppText>
       <Button
-        label={saving ? 'Copio…' : `Copia ${chosen.length} ${chosen.length === 1 ? 'piano' : 'piani'}`}
+        label={saving ? 'Copio…' : `Copia ${chosen.length} ${chosen.length === 1 ? 'manutenzione' : 'manutenzioni'}`}
         icon="content_copy"
         onPress={copy}
         disabled={saving || chosen.length === 0}

@@ -26,11 +26,11 @@ import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 const SLOT_OPTIONS = SERVICE_SLOTS.map((value) => ({ value, label: SERVICE_SLOT_LABELS[value] }));
 
 const SLOT_HINTS: Record<ServiceSlot, string> = {
-  tagliando: 'Questo piano è il tagliando: nelle Scadenze raccoglie i piani che stanno nel tagliando, con un avviso solo.',
-  ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntato. Ti avvisa il tagliando.',
+  tagliando: 'È il tagliando stesso: raccoglie le manutenzioni che si fanno al tagliando, con un avviso solo.',
+  ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntata. Ti avvisa il tagliando.',
   alterno:
-    "Sta nel tagliando, ma registrando un tagliando è già spuntato solo quando la sua scadenza è vicina. Ti avvisa il tagliando, oppure lui se scade prima.",
-  parte: 'Un lavoro a parte, in "Altra manutenzione", con il suo avviso.',
+    "Sta nel tagliando, ma registrando un tagliando è già spuntata solo quando la sua scadenza è vicina. Ti avvisa il tagliando, oppure lei se scade prima.",
+  parte: 'Un lavoro a parte, con il suo avviso.',
 };
 
 type Props =
@@ -140,7 +140,7 @@ export function PlanForm(props: Props) {
           value={draft.category}
           onChange={(v) => update('category', v)}
           error={errors.category}
-          hint="Quando registri un intervento di questa categoria, il piano viene proposto tra i lavori fatti."
+          hint="Quando registri un intervento di questa categoria, la manutenzione si trova tra i lavori da spuntare."
           extra={
             canAddCategory
               ? {
@@ -181,7 +181,7 @@ export function PlanForm(props: Props) {
       <Card style={{ gap: SPACING.lg }}>
         <AppText variant="subtitle">Ultima esecuzione</AppText>
         <AppText variant="caption">
-          Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: il piano resta &quot;da completare&quot;.
+          Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la manutenzione resta senza data.
         </AppText>
         {lastService ? (
           <AppText variant="caption">
@@ -202,7 +202,7 @@ export function PlanForm(props: Props) {
           error={errors.baselineKmText}
           keyboardType="number-pad"
           placeholder="Es. 182000"
-          hint={draft.intervalKmText.trim() ? 'Servono perché il piano è a km.' : undefined}
+          hint={draft.intervalKmText.trim() ? 'Servono perché la manutenzione è a km.' : undefined}
         />
       </Card>
 

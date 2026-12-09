@@ -127,10 +127,10 @@ describe('modulo della categoria', () => {
   });
 
   test('testo di quanti interventi e piani la usano', () => {
-    expect(describeCategoryUse(0, 0)).toBe('nessun intervento o piano');
+    expect(describeCategoryUse(0, 0)).toBe('nessun intervento o manutenzione');
     expect(describeCategoryUse(1, 0)).toBe('1 intervento');
-    expect(describeCategoryUse(3, 1)).toBe('3 interventi e 1 piano');
-    expect(describeCategoryUse(0, 2)).toBe('2 piani');
+    expect(describeCategoryUse(3, 1)).toBe('3 interventi e 1 manutenzione');
+    expect(describeCategoryUse(0, 2)).toBe('2 manutenzioni');
   });
 });
 

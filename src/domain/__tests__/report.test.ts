@@ -260,7 +260,7 @@ test('veicolo senza dati: ogni sezione lo dice', () => {
   );
   for (const message of [
     'Nessun intervento registrato.',
-    'Nessun piano di manutenzione.',
+    'Nessuna manutenzione.',
     'Nessuna scadenza aperta.',
     'Nessun pagamento registrato.',
     'Nessun rifornimento registrato.',
