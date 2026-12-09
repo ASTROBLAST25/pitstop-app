@@ -181,7 +181,7 @@ export default function EditTagliandoScreen() {
       {others.length > 0 ? (
         <View>
           <SectionTitle>Si fa a ogni tagliando</SectionTitle>
-          <AppText variant="caption">Togliendo la spunta, il lavoro resta nel tagliando come «Quando tocca».</AppText>
+          <AppText variant="caption">Togliendo la spunta, il lavoro resta nel tagliando come «Al tagliando, se serve».</AppText>
           {others.map((p) => (
             <CheckRow
               key={p.id}

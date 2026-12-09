@@ -9,12 +9,21 @@ import {
   missingStandardPlans,
   proposeDeadlines,
   proposePlans,
+  serviceSlotChoices,
   STANDARD_PLANS,
   toServiceSlot,
 } from '../standard-plans';
 
 const keys = (list: { key: string }[]) => list.map((p) => p.key);
 const NO_PARTS = { timingDrive: null, hasAdblue: false } as const;
+
+describe('serviceSlotChoices', () => {
+  it("«È il tagliando» non si propone, tranne a chi lo è già", () => {
+    expect(serviceSlotChoices('parte')).toEqual(['ogni', 'alterno', 'parte']);
+    expect(serviceSlotChoices('ogni')).toEqual(['ogni', 'alterno', 'parte']);
+    expect(serviceSlotChoices('tagliando')).toEqual(['tagliando', 'ogni', 'alterno', 'parte']);
+  });
+});
 
 describe('proposePlans', () => {
   it('benzina: candele sì, niente GPL né diesel', () => {

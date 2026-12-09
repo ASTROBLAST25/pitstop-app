@@ -20,7 +20,7 @@ import { formatDate, formatKm, parseIntegerInput } from '@/domain/format';
 import { canCountFromRegistration, describeInterval, validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
-import { SERVICE_SLOT_LABELS, SERVICE_SLOTS, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
+import { SERVICE_SLOT_LABELS, serviceSlotChoices, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { SPACING } from '@/theme/colors';
@@ -31,13 +31,11 @@ import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, Icon, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
-const SLOT_OPTIONS = SERVICE_SLOTS.map((value) => ({ value, label: SERVICE_SLOT_LABELS[value] }));
 
 const SLOT_HINTS: Record<ServiceSlot, string> = {
   tagliando: 'È il tagliando stesso: raccoglie le manutenzioni che si fanno al tagliando, con un avviso solo.',
   ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntata. Ti avvisa il tagliando.',
-  alterno:
-    "Sta nel tagliando, ma registrando un tagliando è già spuntata solo quando la sua scadenza è vicina. Ti avvisa il tagliando, oppure lei se scade prima.",
+  alterno: 'Si fa al tagliando, ma non ogni volta: solo quando è il momento.',
   parte: 'Un lavoro a parte, con il suo avviso.',
 };
 
@@ -107,6 +105,11 @@ export function PlanForm(props: Props) {
   }));
   const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
   const [draft, setDraft] = useState<PlanDraft>(() => initialDraft(props));
+  // «È il tagliando» solo se la manutenzione lo è già (v1.1).
+  const slotOptions = serviceSlotChoices(props.mode === 'edit' ? props.plan.serviceSlot : 'parte').map((value) => ({
+    value,
+    label: SERVICE_SLOT_LABELS[value],
+  }));
   const followsTagliando = draft.serviceSlot === 'ogni' && tagliando !== null;
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -321,7 +324,7 @@ export function PlanForm(props: Props) {
             />
             <ChoiceField<ServiceSlot>
               label="Al tagliando"
-              options={SLOT_OPTIONS}
+              options={slotOptions}
               value={draft.serviceSlot}
               onChange={(v) => update('serviceSlot', v)}
               hint={SLOT_HINTS[draft.serviceSlot]}

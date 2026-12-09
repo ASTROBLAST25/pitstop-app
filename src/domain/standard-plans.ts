@@ -25,9 +25,18 @@ export const SERVICE_SLOTS: readonly ServiceSlot[] = ['tagliando', 'ogni', 'alte
 export const SERVICE_SLOT_LABELS: Record<ServiceSlot, string> = {
   tagliando: 'È il tagliando',
   ogni: 'A ogni tagliando',
-  alterno: 'Quando tocca',
+  alterno: 'Al tagliando, se serve',
   parte: 'A parte',
 };
+
+/**
+ * Le scelte di "Al tagliando" nel modulo della manutenzione (v1.1): «È il tagliando» non si propone più,
+ * perché ogni auto ha già il suo tagliando e sceglierlo su un'altra manutenzione ne farebbe un secondo.
+ * Resta solo per la manutenzione che è già il tagliando, così la scelta attuale si vede.
+ */
+export function serviceSlotChoices(current: ServiceSlot): ServiceSlot[] {
+  return SERVICE_SLOTS.filter((slot) => slot !== 'tagliando' || current === 'tagliando');
+}
 
 /** Un valore sconosciuto (o NULL, non ancora dedotto) vale "a parte". */
 export function toServiceSlot(value: unknown): ServiceSlot {

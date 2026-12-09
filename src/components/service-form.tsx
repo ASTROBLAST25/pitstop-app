@@ -256,7 +256,7 @@ export function ServiceForm(props: Props) {
   const childSubtitle = (parent: CategoryJob, plan: JobPlan): string | undefined => {
     if (!plan.active) return 'Manutenzione disattivata';
     if (parent.category !== 'tagliando' || plan.serviceSlot !== 'alterno') return undefined;
-    return isDueThisTime(plan) ? 'Tocca questa volta' : 'Non tocca questa volta';
+    return isDueThisTime(plan) ? 'Serve questa volta' : 'Non serve questa volta';
   };
 
   const update = <K extends ServiceField>(field: K, value: ServiceDraft[K]) => {

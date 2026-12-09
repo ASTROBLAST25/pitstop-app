@@ -2,7 +2,7 @@
  * Pagina del Tagliando (v1.1, SPEC.md P43): si apre toccando la riga "Tagliando" nelle Scadenze,
  * nella Home e nel widget, al posto della tendina.
  * - In alto il tagliando con lo stato, ogni quanto si fa e quando scade.
- * - I suoi pezzi divisi in "Si fa ogni volta" (a ogni tagliando) e "Solo quando tocca".
+ * - I suoi pezzi divisi in "Si fa ogni volta" (a ogni tagliando) e "Solo se serve".
  * - "Ho fatto il tagliando" apre il nuovo intervento con il Tagliando già spuntato.
  * - «Modifica il tagliando» (v1.1, P50) apre tagliando/modifica: ogni quanto, ultima volta e i lavori
  *   che si fanno ogni volta. "Sistema il tagliando" non c'è più.
@@ -98,7 +98,7 @@ export default function TagliandoScreen() {
       />
 
       {list('Si fa ogni volta', everyTime)}
-      {list('Solo quando tocca', whenDue)}
+      {list('Solo se serve', whenDue)}
 
       <Button
         label="Modifica il tagliando"

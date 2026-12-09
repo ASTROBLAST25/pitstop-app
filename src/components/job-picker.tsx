@@ -81,7 +81,7 @@ export function JobPicker({
   error?: string;
   /** "Scrivi cosa è stato fatto." */
   altroError?: string;
-  /** Il testo piccolo sotto un pezzo (Tagliando: "Tocca questa volta"…). */
+  /** Il testo piccolo sotto un pezzo (Tagliando: "Serve questa volta"…). */
   childSubtitle: (parent: CategoryJob, plan: JobPlan) => string | undefined;
   onToggleCategory: (job: CategoryJob) => void;
   onTogglePlan: (planId: string) => void;
