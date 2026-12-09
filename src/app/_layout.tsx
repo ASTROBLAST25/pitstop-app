@@ -137,7 +137,7 @@ function RootNavigator() {
             <Stack.Screen name="piano/[id]" options={{ title: 'Manutenzione' }} />
             <Stack.Screen name="piano/copia" options={{ title: 'Copia manutenzioni' }} />
             <Stack.Screen name="tagliando/[vehicleId]" options={{ title: 'Tagliando' }} />
-            <Stack.Screen name="piano/sistema-tagliando" options={{ title: 'Sistema il tagliando' }} />
+            <Stack.Screen name="tagliando/modifica" options={{ title: 'Modifica il tagliando' }} />
             <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />
             <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
             <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />

@@ -5,17 +5,19 @@
  * - Nuova: nome e ultima volta obbligatori (così non resta "da completare"). Da una consigliata
  *   (`standard`) è già tutto compilato tranne l'ultima volta.
  * - Modifica: l'ultima volta si può lasciare vuota (il piano resta "da completare").
+ * - Un lavoro "A ogni tagliando" segue l'intervallo del tagliando (P50): al posto dei due campi la
+ *   scritta "Segue il tagliando: ogni …"; si cambia da «Modifica il tagliando».
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { getCurrentKm, listReadings } from '@/db/odometer';
-import { createPlan, updatePlan } from '@/db/plans';
+import { createPlan, listPlans, updatePlan } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
-import { validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
+import { describeInterval, validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
 import { SERVICE_SLOT_LABELS, SERVICE_SLOTS, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
@@ -80,6 +82,23 @@ export function PlanForm(props: Props) {
   const fuel = vehicle?.fuelType ?? null;
   const isCreate = props.mode === 'create';
   const [moreOpen, setMoreOpen] = useState(false);
+  // L'intervallo del tagliando dell'auto: i lavori "A ogni tagliando" lo seguono (P50).
+  const [tagliando, setTagliando] = useState<{ intervalKm: number | null; intervalMonths: number | null } | null>(null);
+  const editedId = props.mode === 'edit' ? props.plan.id : null;
+  useEffect(() => {
+    let active = true;
+    listPlans(db, vehicleId)
+      .then((plans) => {
+        const t = plans
+          .filter((p) => p.active && p.serviceSlot === 'tagliando' && p.id !== editedId)
+          .sort((a, b) => a.position - b.position)[0];
+        if (active) setTagliando(t ? { intervalKm: t.intervalKm, intervalMonths: t.intervalMonths } : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [db, vehicleId, editedId]);
   // Le categorie nascoste (P38) e quelle che non servono all'alimentazione dell'auto non si
   // propongono, tranne quella che il piano ha già.
   const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.plan.category : null, fuel).map((c) => ({
@@ -88,6 +107,7 @@ export function PlanForm(props: Props) {
   }));
   const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
   const [draft, setDraft] = useState<PlanDraft>(() => initialDraft(props));
+  const followsTagliando = draft.serviceSlot === 'ogni' && tagliando !== null;
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -115,7 +135,16 @@ export function PlanForm(props: Props) {
     setSaving(true);
     try {
       const readings = await listReadings(db, vehicleId);
-      const result = validatePlanDraft(draft, { today: today(), readings });
+      // "A ogni tagliando": l'intervallo è quello del tagliando (lo riallinea anche il salvataggio).
+      const checked =
+        followsTagliando && tagliando
+          ? {
+              ...draft,
+              intervalKmText: tagliando.intervalKm !== null ? String(tagliando.intervalKm) : '',
+              intervalMonthsText: tagliando.intervalMonths !== null ? String(tagliando.intervalMonths) : '',
+            }
+          : draft;
+      const result = validatePlanDraft(checked, { today: today(), readings });
       // Nuova: nome e ultima volta obbligatori (P48).
       const extra: Partial<Record<PlanField, string>> = {};
       if (isCreate && !draft.name.trim()) extra.name = 'Scrivi il nome, per esempio «Batteria».';
@@ -175,23 +204,32 @@ export function PlanForm(props: Props) {
           maxLength={80}
           hint={isCreate ? undefined : 'Facoltativo: se lo lasci vuoto uso il nome della categoria.'}
         />
-        <TextField
-          label="Ogni quanti km"
-          value={draft.intervalKmText}
-          onChangeText={(t) => update('intervalKmText', t)}
-          error={errors.intervalKmText}
-          keyboardType="number-pad"
-          placeholder="Es. 15000"
-        />
-        <TextField
-          label="Ogni quanti mesi"
-          value={draft.intervalMonthsText}
-          onChangeText={(t) => update('intervalMonthsText', t)}
-          error={errors.intervalMonthsText}
-          keyboardType="number-pad"
-          placeholder="Es. 12"
-          hint="Puoi indicare i km, i mesi o entrambi: vale quello che arriva prima."
-        />
+        {followsTagliando && tagliando ? (
+          <View style={{ gap: SPACING.xs }}>
+            <AppText style={styles.bold}>{`Segue il tagliando: ${describeInterval(tagliando)}.`}</AppText>
+            <AppText variant="caption">Per cambiarlo: pagina del tagliando, «Modifica il tagliando».</AppText>
+          </View>
+        ) : (
+          <>
+            <TextField
+              label="Ogni quanti km"
+              value={draft.intervalKmText}
+              onChangeText={(t) => update('intervalKmText', t)}
+              error={errors.intervalKmText}
+              keyboardType="number-pad"
+              placeholder="Es. 15000"
+            />
+            <TextField
+              label="Ogni quanti mesi"
+              value={draft.intervalMonthsText}
+              onChangeText={(t) => update('intervalMonthsText', t)}
+              error={errors.intervalMonthsText}
+              keyboardType="number-pad"
+              placeholder="Es. 12"
+              hint="Puoi indicare i km, i mesi o entrambi: vale quello che arriva prima."
+            />
+          </>
+        )}
       </Card>
 
       <Card style={{ gap: SPACING.lg }}>
@@ -221,7 +259,7 @@ export function PlanForm(props: Props) {
           error={errors.baselineKmText}
           keyboardType="number-pad"
           placeholder="Es. 182000"
-          hint={draft.intervalKmText.trim() ? 'Servono perché la manutenzione è a km.' : undefined}
+          hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché la manutenzione è a km.' : undefined}
         />
         <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
         {vehicle?.registrationDate ? (
@@ -289,4 +327,5 @@ export function PlanForm(props: Props) {
 const styles = StyleSheet.create({
   moreHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
   flex: { flex: 1 },
+  bold: { fontWeight: '600' },
 });

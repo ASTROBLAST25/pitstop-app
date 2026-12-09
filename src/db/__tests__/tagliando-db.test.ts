@@ -12,10 +12,9 @@ import { createTestDb } from '@/test-utils/node-db';
 import { prepareDatabase, type Db } from '../database';
 import { loadVehicleDues } from '../dues';
 import { loadNotificationVehicles } from '../notification-data';
-import { applyTagliandoFixes, createPlan, listPlans, setPlanBaseline, setPlanServiceSlot, setTagliandoBaseline } from '../plans';
+import { createPlan, listPlans, setPlanServiceSlot, setTagliandoBaseline, updatePlan } from '../plans';
 import { setSetting, SETTING_KEYS } from '../settings';
-import { isTagliandoReviewed, loadTagliandoFixes, markTagliandoReviewed } from '../tagliando';
-import { createVehicle, getVehicle } from '../vehicles';
+import { createVehicle } from '../vehicles';
 
 jest.mock('../ids', () => {
   let counter = 0;
@@ -56,14 +55,10 @@ const plan = (name: string, category: PlanInput['category'], slot: ServiceSlot, 
 });
 
 describe('tagliando dal database', () => {
-  it('auto creata con i piani proposti: "Sistema il tagliando" già visto e niente da proporre', async () => {
+  it('auto creata con i piani proposti: i freni ci sono, nel tagliando', async () => {
     const db = await freshDb();
     const keys = proposePlans('benzina_gpl', { timingDrive: null, hasAdblue: false }).map((p) => p.key);
     const id = await createVehicle(db, CAR, { initialKm: 193_000, today: TODAY, planKeys: keys });
-    expect(await isTagliandoReviewed(db, id)).toBe(true);
-    const fixes = await loadTagliandoFixes(db, (await getVehicle(db, id))!);
-    expect(fixes).toEqual({ changes: [], additions: [] });
-    // I freni nuovi ci sono, nel tagliando.
     const plans = await listPlans(db, id);
     expect(plans.filter((p) => p.category === 'freni').map((p) => [p.templateItemKey, p.serviceSlot])).toEqual([
       ['controllo-freni', 'ogni'],
@@ -113,42 +108,36 @@ describe('tagliando dal database', () => {
     expect(dues.next.every((d) => d.kind !== 'tagliando')).toBe(true);
   });
 
-  it('Sistema il tagliando: modifiche e aggiunte applicate insieme; i piani aggiunti sono da completare', async () => {
+  it('i lavori "a ogni tagliando" seguono il tagliando: creandoli, cambiando il tagliando, mettendoli nel tagliando (P50)', async () => {
     const db = await freshDb();
     const id = await createVehicle(db, CAR, { initialKm: 193_000, today: TODAY, planKeys: null });
-    expect(await isTagliandoReviewed(db, id)).toBe(false);
-    await createPlan(db, id, { ...plan('Tagliando', 'tagliando', 'tagliando', 12, '2026-03-01'), intervalKm: 15000 });
-    const olio = await createPlan(db, id, { ...plan('Olio', 'olio_filtri', 'alterno', 24, '2025-03-01'), intervalKm: 30000 });
-    // createPlan non salva la voce di provenienza: la si mette come farebbe un vecchio modello.
-    await db.runAsync("UPDATE maintenance_plans SET template_item_key = 'olio' WHERE id = ?", [olio]);
-    await setPlanBaseline(db, olio, { date: '2025-03-01', km: 180_000 });
-
-    const fixes = await loadTagliandoFixes(db, (await getVehicle(db, id))!);
-    expect(fixes.changes.map((c) => c.planId)).toEqual([olio]);
-    const keep = fixes.additions.filter((a) => a.key !== 'controllo-freni');
-    expect(await applyTagliandoFixes(db, id, fixes.changes, keep)).toBe(keep.length);
-    await markTagliandoReviewed(db, id);
-
-    const plans = await listPlans(db, id);
-    expect(plans.find((p) => p.id === olio)).toMatchObject({ serviceSlot: 'ogni', intervalKm: 15000, intervalMonths: 12, baselineDate: '2025-03-01' });
-    expect(plans.some((p) => p.templateItemKey === 'controllo-freni')).toBe(false);
-    const added = plans.filter((p) => keep.some((k) => k.key === p.templateItemKey));
-    expect(added.length).toBe(keep.length);
-    expect(added.every((p) => p.baselineDate === null)).toBe(true);
-    expect(await isTagliandoReviewed(db, id)).toBe(true);
-    // Resta solo l'aggiunta scartata.
-    const again = await loadTagliandoFixes(db, (await getVehicle(db, id))!);
-    expect(again.changes).toEqual([]);
-    expect(again.additions.map((a) => a.key)).toEqual(['controllo-freni']);
+    const t = await createPlan(db, id, { ...plan('Tagliando', 'tagliando', 'tagliando', 12, '2026-03-01'), intervalKm: 15000 });
+    const olio = await createPlan(db, id, { ...plan('Olio', 'olio_filtri', 'ogni', 24, '2026-03-01'), intervalKm: 30000, baselineKm: 188_000 });
+    const candele = await createPlan(db, id, { ...plan('Candele', 'candele', 'alterno', 24, '2025-03-01'), intervalKm: 30000, baselineKm: 180_000 });
+    const interval = async (pid: string) => {
+      const p = (await listPlans(db, id)).find((x) => x.id === pid)!;
+      return [p.intervalKm, p.intervalMonths];
+    };
+    expect(await interval(olio)).toEqual([15000, 12]);
+    expect(await interval(candele)).toEqual([30000, 24]); // "quando tocca": il suo intervallo
+    const tPlan = (await listPlans(db, id)).find((x) => x.id === t)!;
+    await updatePlan(db, t, { ...tPlan, intervalKm: 20000, intervalMonths: 24 });
+    expect(await interval(olio)).toEqual([20000, 24]);
+    await setPlanServiceSlot(db, candele, 'ogni');
+    expect(await interval(candele)).toEqual([20000, 24]);
+    // Le date dell'ultima volta non cambiano.
+    expect((await listPlans(db, id)).find((x) => x.id === olio)?.baselineDate).toBe('2026-03-01');
   });
 });
 
 describe('procedura guidata: il tagliando dà la data ai suoi piani (v1.1)', () => {
   it('stessa data per tutti; i km solo ai piani a km; gli altri piani non cambiano', async () => {
+    // Dalla P50 i lavori "a ogni tagliando" prendono l'intervallo del tagliando: il liquido qui è
+    // "a ogni tagliando" con un tagliando solo a mesi, quindi resta senza km.
     const db = await freshDb();
     const id = await createVehicle(db, CAR, { initialKm: 193_000, today: TODAY, planKeys: null });
-    const t = await createPlan(db, id, { ...plan('Tagliando', 'tagliando', 'tagliando', 12, null), intervalKm: 15000 });
-    const olio = await createPlan(db, id, { ...plan('Olio', 'olio_filtri', 'ogni', 12, null), intervalKm: 15000 });
+    const t = await createPlan(db, id, plan('Tagliando', 'tagliando', 'tagliando', 12, null));
+    const olio = await createPlan(db, id, { ...plan('Olio', 'olio_filtri', 'parte', 12, null), intervalKm: 15000 });
     const liquido = await createPlan(db, id, plan('Liquido', 'freni', 'ogni', 24, null));
     const pastiglie = await createPlan(db, id, { ...plan('Pastiglie', 'freni', 'alterno', 0, null), intervalMonths: null, intervalKm: 30000 });
 

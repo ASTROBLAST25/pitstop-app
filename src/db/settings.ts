@@ -44,7 +44,7 @@ export const SETTING_KEYS = {
   /**
    * Veicoli (id) per cui "Sistema il tagliando" è già stato visto: applicato, rimandato con
    * "Non ora" o non necessario perché creati con i piani proposti (v1.1, SPEC.md §5.7).
-   * Viaggia con i dati.
+   * Viaggia con i dati. Non più usato dalla P50 ("Sistema il tagliando" tolto): resta per i backup.
    */
   tagliandoReviewed: 'tagliando_reviewed_vehicles',
   /** Tendina "Tagliando" della scheda Scadenze aperta (true) o chiusa (v1.1, SPEC.md §6.2 S5). */

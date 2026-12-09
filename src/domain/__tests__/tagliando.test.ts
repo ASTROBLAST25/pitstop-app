@@ -1,19 +1,15 @@
 /**
- * Test: il tagliando come gruppo e "Sistema il tagliando" (v1.1, SPEC.md §5.7 e §6.2 S5).
+ * Test: il tagliando come gruppo e la procedura guidata (v1.1, SPEC.md §5.7 e §6.2 S5).
  */
 import type { ServiceSlot } from '../standard-plans';
 import {
   groupTagliando,
   partLabel,
-  proposeTagliandoFixes,
   setupPlanQuestions,
   setupTagliandoFollowers,
   tagliandoParts,
-  type FixablePlan,
   type GroupableDue,
 } from '../tagliando';
-
-const NO_PARTS = { timingDrive: null, hasAdblue: false };
 
 function due(
   id: string,
@@ -53,6 +49,16 @@ describe('gruppo del tagliando', () => {
     expect(groupTagliando([t2, nuovo]).group?.lead).toBe(t2);
   });
 
+  it('tagliando senza data: il gruppo è da completare, se nessun lavoro è scaduto o in arrivo (P50)', () => {
+    const t = due('t', 'tagliando', 'da_completare', null, 'tagliando');
+    const aria = due('a', 'ogni', 'ok', '2027-05-12');
+    expect(groupTagliando([t, aria]).group?.lead).toBe(t);
+    const scaduto = due('s', 'alterno', 'scaduto', '2026-11-01', 'freni');
+    expect(groupTagliando([scaduto, t, aria]).group?.lead).toBe(scaduto);
+    const arrivo = due('r', 'alterno', 'in_arrivo', '2026-12-20', 'freni');
+    expect(groupTagliando([arrivo, t, aria]).group?.lead).toBe(arrivo);
+  });
+
   it('con due piani "È il tagliando" vale il primo per posizione; l\'altro resta fuori', () => {
     const t1 = due('t1', 'tagliando', 'ok', '2027-03-01', 'tagliando', 5);
     const t2 = due('t2', 'tagliando', 'scaduto', '2026-01-01', 'tagliando', 1);
@@ -70,84 +76,6 @@ describe('gruppo del tagliando', () => {
     expect(parts[1].items.map((i) => i.id)).toEqual(['1', '5']);
     expect(partLabel('tagliando', labelOf)).toBe('Controlli');
     expect(partLabel('freni', labelOf)).toBe('Freni');
-  });
-});
-
-function plan(id: string, key: string | null, slot: ServiceSlot, km: number | null, months: number | null, active = true): FixablePlan {
-  return { id, name: key ?? id, templateItemKey: key, serviceSlot: slot, intervalKm: km, intervalMonths: months, active };
-}
-
-describe('Sistema il tagliando', () => {
-  // Come la Grande Punto dell'app vera dopo la migrazione 8 (vecchio modello Fiat).
-  const grandePunto = [
-    plan('t', 'tagliando', 'tagliando', 15000, 12),
-    plan('olio', 'olio', 'alterno', 30000, 24),
-    plan('aria', 'filtro-aria', 'alterno', 30000, 24),
-    plan('abitacolo', 'filtro-abitacolo', 'alterno', 30000, 24),
-    plan('gpl', 'filtro-gpl', 'alterno', 30000, 24),
-    plan('candele', 'candele', 'alterno', 30000, 24),
-    plan('punterie', 'punterie', 'alterno', 30000, 24),
-    plan('freni', 'liquido-freni', 'alterno', null, 24),
-    plan('cinghia', 'distribuzione', 'parte', 120000, 72),
-    plan('acqua', 'liquido-refrigerante', 'parte', 210000, 120),
-  ];
-
-  it('Grande Punto: olio e filtri a ogni tagliando con l\'intervallo del tagliando', () => {
-    const fixes = proposeTagliandoFixes('benzina_gpl', NO_PARTS, grandePunto);
-    expect(fixes.changes.map((c) => c.planId).sort()).toEqual(['abitacolo', 'aria', 'gpl', 'olio']);
-    expect(fixes.changes.find((c) => c.planId === 'olio')).toMatchObject({
-      from: { slot: 'alterno', intervalKm: 30000, intervalMonths: 24 },
-      to: { slot: 'ogni', intervalKm: 15000, intervalMonths: 12 },
-    });
-  });
-
-  it('Grande Punto: si aggiunge solo il controllo freni (di base); le facoltative no (P48)', () => {
-    const fixes = proposeTagliandoFixes('benzina_gpl', NO_PARTS, grandePunto);
-    expect(fixes.additions.map((a) => a.key)).toEqual(['controllo-freni']);
-    expect(fixes.additions[0]).toMatchObject({ slot: 'ogni', intervalKm: 15000, intervalMonths: 12 });
-  });
-
-  it('un piano "a parte" che sta nel tagliando passa a "quando tocca" con il suo intervallo', () => {
-    const rio = [
-      plan('t', 'tagliando', 'tagliando', 15000, 12),
-      plan('aria', 'filtro-aria', 'parte', 60000, 48),
-      plan('candele', 'candele', 'parte', 150000, null),
-    ];
-    const fixes = proposeTagliandoFixes('benzina_gpl', NO_PARTS, rio);
-    expect(fixes.changes.find((c) => c.planId === 'candele')).toMatchObject({
-      to: { slot: 'alterno', intervalKm: 150000, intervalMonths: null },
-    });
-    expect(fixes.changes.find((c) => c.planId === 'aria')?.to).toEqual({ slot: 'ogni', intervalKm: 15000, intervalMonths: 12 });
-  });
-
-  it('non tocca i piani disattivati, quelli fatti a mano e i lavori a parte; un piano disattivato non si ripropone', () => {
-    const list = [
-      plan('t', 'tagliando', 'tagliando', 15000, 12),
-      plan('olio', 'olio', 'alterno', 30000, 24, false),
-      plan('mio', null, 'alterno', 30000, 24),
-      plan('cinghia', 'distribuzione', 'parte', 120000, 72),
-    ];
-    const fixes = proposeTagliandoFixes('benzina', NO_PARTS, list);
-    expect(fixes.changes).toEqual([]);
-    expect(fixes.additions.map((a) => a.key)).not.toContain('olio');
-  });
-
-  it('senza un tagliando attivo, o con i piani già a posto, nessuna proposta', () => {
-    expect(proposeTagliandoFixes('benzina_gpl', NO_PARTS, grandePunto.slice(1))).toEqual({ changes: [], additions: [] });
-    const done = proposeTagliandoFixes('diesel', { timingDrive: 'catena', hasAdblue: true }, [
-      plan('t', 'tagliando', 'tagliando', 15000, 12),
-      plan('olio', 'olio', 'ogni', 15000, 12),
-      plan('aria', 'filtro-aria', 'ogni', 15000, 12),
-      plan('abitacolo', 'filtro-abitacolo', 'ogni', 15000, 12),
-      plan('cf', 'controllo-freni', 'ogni', 15000, 12),
-      plan('past', 'pastiglie', 'alterno', 30000, null),
-      plan('disc', 'dischi', 'alterno', 60000, null),
-      plan('lf', 'liquido-freni', 'alterno', null, 24),
-      plan('gas', 'filtro-gasolio', 'alterno', 30000, 24),
-      plan('fap', 'fap', 'ogni', 15000, 12),
-      plan('ad', 'adblue', 'ogni', 15000, 12),
-    ]);
-    expect(done).toEqual({ changes: [], additions: [] });
   });
 });
 

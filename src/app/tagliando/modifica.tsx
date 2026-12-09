@@ -1,0 +1,200 @@
+/**
+ * «Modifica il tagliando» (v1.1, SPEC P50; scelte dell'utente del 09/12/2026): al posto di
+ * "Impostazioni del tagliando" e "Sistema il tagliando".
+ * - Ogni quanti km e mesi e l'ultima volta (con «Non lo so: conta da oggi»).
+ * - "Si fa a ogni tagliando": tutti i lavori attivi dell'auto con la casella. Spuntato = a ogni
+ *   tagliando (prende l'intervallo del tagliando); togliendo la spunta diventa "Quando tocca".
+ * - Niente categoria né "Al tagliando". Salvando si torna alla pagina del tagliando (db/plans.ts, saveTagliando).
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { notify } from '@/components/confirm';
+import { DateField } from '@/components/date-field';
+import { AppText, Button, Card, CheckRow, Screen, SectionTitle, TextField } from '@/components/ui';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
+import { getCurrentKm, listReadings } from '@/db/odometer';
+import { listPlans, saveTagliando, type PlanWithLastService } from '@/db/plans';
+import { useDb } from '@/db/provider';
+import { today } from '@/domain/clock';
+import { formatDate, formatKm } from '@/domain/format';
+import { describeInterval, validatePlanDraft, type PlanDraft, type PlanField } from '@/domain/plan';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+
+interface Loaded {
+  tagliando: PlanWithLastService;
+  others: PlanWithLastService[];
+}
+
+export default function EditTagliandoScreen() {
+  const db = useDb();
+  const { refresh } = useAppState();
+  const { vehicleId } = useLocalSearchParams<{ vehicleId: string }>();
+  const [loaded, setLoaded] = useState<Loaded | null | 'none'>(null);
+  const [draft, setDraft] = useState<Pick<PlanDraft, 'intervalKmText' | 'intervalMonthsText' | 'baselineDate' | 'baselineKmText'>>({
+    intervalKmText: '',
+    intervalMonthsText: '',
+    baselineDate: null,
+    baselineKmText: '',
+  });
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
+
+  useEffect(() => {
+    let active = true;
+    listPlans(db, vehicleId)
+      .then((plans) => {
+        if (!active) return;
+        const live = plans.filter((p) => p.active);
+        const tagliando = live.filter((p) => p.serviceSlot === 'tagliando').sort((a, b) => a.position - b.position)[0];
+        if (!tagliando) {
+          setLoaded('none');
+          return;
+        }
+        const others = live.filter((p) => p.serviceSlot !== 'tagliando');
+        setLoaded({ tagliando, others });
+        setDraft({
+          intervalKmText: tagliando.intervalKm !== null ? String(tagliando.intervalKm) : '',
+          intervalMonthsText: tagliando.intervalMonths !== null ? String(tagliando.intervalMonths) : '',
+          baselineDate: tagliando.baselineDate,
+          baselineKmText: tagliando.baselineKm !== null ? String(tagliando.baselineKm) : '',
+        });
+        setTicked(new Set(others.filter((p) => p.serviceSlot === 'ogni').map((p) => p.id)));
+      })
+      .catch((e) => notify('Non riuscito', e instanceof Error ? e.message : String(e)));
+    return () => {
+      active = false;
+    };
+  }, [db, vehicleId]);
+
+  if (loaded === null) return <Screen>{null}</Screen>;
+  if (loaded === 'none') {
+    return (
+      <Screen>
+        <AppText>Questa auto non ha un tagliando attivo.</AppText>
+      </Screen>
+    );
+  }
+  const { tagliando, others } = loaded;
+
+  const update = <K extends keyof typeof draft>(field: K, value: (typeof draft)[K]) => {
+    setDirty(true);
+    setDraft((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const toggle = (id: string) => {
+    setDirty(true);
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const countFromToday = async () => {
+    const km = await getCurrentKm(db, vehicleId);
+    setDirty(true);
+    setDraft((prev) => ({ ...prev, baselineDate: today(), baselineKmText: km ? String(km.km) : prev.baselineKmText }));
+    setErrors((prev) => ({ ...prev, baselineDate: undefined, baselineKmText: undefined }));
+  };
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const readings = await listReadings(db, vehicleId);
+      const result = validatePlanDraft(
+        { ...draft, name: tagliando.name, category: tagliando.category, serviceSlot: 'tagliando', notes: tagliando.notes ?? '' },
+        { today: today(), readings },
+      );
+      if (!result.ok) {
+        setErrors(result.errors);
+        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+        return;
+      }
+      await saveTagliando(db, vehicleId, tagliando.id, result.value, [...ticked]);
+      await refresh();
+      allowExit();
+      setDirty(false);
+      router.back();
+    } catch (e) {
+      notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <Card style={{ gap: SPACING.lg }}>
+        <TextField
+          label="Ogni quanti km"
+          value={draft.intervalKmText}
+          onChangeText={(t) => update('intervalKmText', t)}
+          error={errors.intervalKmText}
+          keyboardType="number-pad"
+          placeholder="Es. 15000"
+        />
+        <TextField
+          label="Ogni quanti mesi"
+          value={draft.intervalMonthsText}
+          onChangeText={(t) => update('intervalMonthsText', t)}
+          error={errors.intervalMonthsText}
+          keyboardType="number-pad"
+          placeholder="Es. 12"
+          hint="Vale quello che arriva prima. I lavori spuntati qui sotto seguono lo stesso intervallo."
+        />
+      </Card>
+
+      <Card style={{ gap: SPACING.lg }}>
+        <AppText variant="subtitle">Ultima volta</AppText>
+        {tagliando.lastService ? (
+          <AppText variant="caption">
+            {`C'è un tagliando registrato il ${formatDate(tagliando.lastService.date)} a ${formatKm(tagliando.lastService.km)}: se è più recente, conta quello.`}
+          </AppText>
+        ) : null}
+        <DateField
+          label="Data"
+          value={draft.baselineDate}
+          onChange={(v) => update('baselineDate', v)}
+          maximumDate={today()}
+          error={errors.baselineDate}
+        />
+        <TextField
+          label="Km di quel giorno"
+          value={draft.baselineKmText}
+          onChangeText={(t) => update('baselineKmText', t)}
+          error={errors.baselineKmText}
+          keyboardType="number-pad"
+          placeholder="Es. 182000"
+        />
+        <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
+      </Card>
+
+      {others.length > 0 ? (
+        <View>
+          <SectionTitle>Si fa a ogni tagliando</SectionTitle>
+          <AppText variant="caption">Togliendo la spunta, il lavoro resta nel tagliando come «Quando tocca».</AppText>
+          {others.map((p) => (
+            <CheckRow
+              key={p.id}
+              label={p.name}
+              subtitle={ticked.has(p.id) ? 'a ogni tagliando' : describeInterval(p)}
+              checked={ticked.has(p.id)}
+              onToggle={() => toggle(p.id)}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+    </Screen>
+  );
+}

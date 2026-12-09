@@ -15,7 +15,6 @@ import type { Db } from './database';
 import { insertStandardDeadlines, refreshEstimatedRevision } from './deadlines';
 import { newId } from './ids';
 import { insertStandardPlans } from './plans';
-import { markTagliandoReviewed } from './tagliando';
 
 interface VehicleRow {
   id: string;
@@ -131,8 +130,6 @@ export async function createVehicle(
         today: options.today,
         isNew: options.isNew,
       });
-      // I piani proposti sono già "a posto": "Sistema il tagliando" non serve (v1.1, SPEC.md §5.7).
-      await markTagliandoReviewed(tx, id);
     }
   });
   return id;

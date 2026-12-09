@@ -281,4 +281,26 @@ export const MIGRATIONS: readonly Migration[] = [
         AND id NOT IN (SELECT plan_id FROM service_record_plans);
     `,
   },
+  {
+    version: 10,
+    name: "I lavori a ogni tagliando prendono l'intervallo del tagliando",
+    // v1.1, SPEC P50: "Sistema il tagliando" non c'è più, i lavori "a ogni tagliando" seguono da
+    // soli l'intervallo del tagliando dell'auto. Una volta per tutte le auto; le date non cambiano.
+    // Stessa regola di db/plans.ts, SYNC_EVERY_TIME_SQL (un test le confronta).
+    sql: `
+      UPDATE maintenance_plans SET
+        interval_km = CASE
+          WHEN baseline_date IS NOT NULL AND baseline_km IS NULL
+            AND id NOT IN (SELECT plan_id FROM service_record_plans) THEN interval_km
+          ELSE (SELECT t.interval_km FROM maintenance_plans t
+            WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1
+            ORDER BY t.position, t.created_at LIMIT 1) END,
+        interval_months = (SELECT t.interval_months FROM maintenance_plans t
+          WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1
+          ORDER BY t.position, t.created_at LIMIT 1)
+      WHERE service_slot = 'ogni'
+        AND EXISTS (SELECT 1 FROM maintenance_plans t
+          WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1);
+    `,
+  },
 ];

@@ -7,20 +7,13 @@
  * - La voce chiusa ha il colore del piano messo peggio (il "piano guida"); nella Home e nel
  *   widget il tagliando è una voce sola.
  * - Un'auto senza un piano attivo "È il tagliando" non ha il gruppo: tutto come prima.
- * - "Sistema il tagliando": una volta sola per auto, le modifiche proposte ai piani già presenti
- *   (olio e filtri a ogni tagliando, freni nel tagliando), da spuntare.
+ * - "Sistema il tagliando" non c'è più (v1.1, P50): i lavori "a ogni tagliando" seguono da soli
+ *   l'intervallo del tagliando (db/plans.ts, syncEveryTimeIntervals).
  *
  * Solo calcoli: nessun accesso ai dati.
  */
 import { compareDue, type DueStatus } from './schedule';
-import {
-  isBasePlan,
-  proposePlans,
-  type ServiceSlot,
-  type StandardPlan,
-  type VehicleParts,
-} from './standard-plans';
-import type { FuelType } from './vehicle';
+import type { ServiceSlot } from './standard-plans';
 
 interface GroupablePlan {
   serviceSlot: ServiceSlot;
@@ -41,7 +34,11 @@ export interface TagliandoGroup<T extends GroupableDue> {
   tagliando: T;
   /** I piani "a ogni tagliando" e "quando tocca", nell'ordine di urgenza. */
   members: T[];
-  /** Il piano messo peggio tra il tagliando e i suoi piani (escluse le voci da completare). */
+  /**
+   * Il piano messo peggio tra il tagliando e i suoi piani (escluse le voci da completare). Se il
+   * tagliando è senza data e nessun suo lavoro è scaduto o in arrivo, il tagliando stesso: così il
+   * gruppo è "Da completare" e non "OK" (v1.1, P50).
+   */
   lead: T;
 }
 
@@ -61,7 +58,9 @@ export function groupTagliando<T extends GroupableDue>(plans: readonly T[]): { g
   const members = plans.filter((d) => d !== tagliando && isInTagliando(d.plan.serviceSlot));
   const others = plans.filter((d) => d !== tagliando && !members.includes(d));
   const candidates = [tagliando, ...members].filter((d) => d.status !== 'da_completare').sort(compareDue);
-  return { group: { tagliando, members, lead: candidates[0] ?? tagliando }, others };
+  const worst = candidates[0] ?? tagliando;
+  const lead = tagliando.status === 'da_completare' && worst.status === 'ok' ? tagliando : worst;
+  return { group: { tagliando, members, lead }, others };
 }
 
 /** Ordine delle parti dentro la tendina; le altre categorie dopo, in ordine di nome. */
@@ -95,90 +94,6 @@ export function tagliandoParts<T extends { plan: { category: string } }>(
 /** Nome della parte dentro la tendina: la categoria "Tagliando" lì si chiama "Controlli". */
 export function partLabel(category: string, labelOf: (category: string) => string): string {
   return category === 'tagliando' ? 'Controlli' : labelOf(category);
-}
-
-/* ---------- "Sistema il tagliando" ---------- */
-
-interface Interval {
-  intervalKm: number | null;
-  intervalMonths: number | null;
-}
-
-export interface FixablePlan extends Interval {
-  id: string;
-  name: string;
-  templateItemKey: string | null;
-  serviceSlot: ServiceSlot;
-  active: boolean;
-}
-
-export interface TagliandoChange {
-  planId: string;
-  name: string;
-  from: Interval & { slot: ServiceSlot };
-  to: Interval & { slot: ServiceSlot };
-}
-
-export interface TagliandoFixes {
-  changes: TagliandoChange[];
-  /** Piani proposti che l'auto non ha ancora (freni, filtri…), da aggiungere al tagliando. */
-  additions: StandardPlan[];
-}
-
-/** Stessa voce con un altro nome nei vecchi modelli (la Fiat chiama "punterie" il controllo valvole). */
-const SAME_AS: Record<string, string> = { punterie: 'valvole' };
-
-function sameInterval(a: Interval, b: Interval): boolean {
-  return a.intervalKm === b.intervalKm && a.intervalMonths === b.intervalMonths;
-}
-
-/**
- * Le modifiche proposte ai piani di un'auto per sistemare il tagliando:
- * - un piano che di solito si fa a ogni tagliando (olio, filtri, controllo freni…) passa ad
- *   "A ogni tagliando", con lo stesso intervallo del tagliando dell'auto;
- * - un piano che di solito sta nel tagliando "quando tocca" (candele, liquido freni…) e oggi è
- *   "a parte" passa a "Quando tocca", con il suo intervallo;
- * - i piani del tagliando che l'auto non ha (neanche disattivati) si propongono da aggiungere.
- * I piani disattivati, quelli creati a mano e quelli già "a ogni tagliando" non si toccano.
- * Senza un tagliando attivo non si propone nulla.
- */
-export function proposeTagliandoFixes(
-  fuel: FuelType,
-  parts: VehicleParts,
-  plans: readonly FixablePlan[],
-): TagliandoFixes {
-  const tagliando = plans.find((p) => p.active && p.serviceSlot === 'tagliando');
-  if (!tagliando) return { changes: [], additions: [] };
-  const standard = proposePlans(fuel, parts).filter((s) => isInTagliando(s.slot));
-  const byKey = new Map(standard.map((s) => [s.key, s]));
-
-  const changes: TagliandoChange[] = [];
-  for (const plan of plans) {
-    if (!plan.active || plan.templateItemKey === null || plan.serviceSlot === 'tagliando') continue;
-    const s = byKey.get(SAME_AS[plan.templateItemKey] ?? plan.templateItemKey);
-    if (!s) continue;
-    const from = { slot: plan.serviceSlot, intervalKm: plan.intervalKm, intervalMonths: plan.intervalMonths };
-    if (s.slot === 'ogni') {
-      const to = { slot: 'ogni' as const, intervalKm: tagliando.intervalKm, intervalMonths: tagliando.intervalMonths };
-      if (plan.serviceSlot !== 'ogni' || !sameInterval(plan, tagliando)) {
-        changes.push({ planId: plan.id, name: plan.name, from, to });
-      }
-    } else if (plan.serviceSlot === 'parte') {
-      changes.push({ planId: plan.id, name: plan.name, from, to: { ...from, slot: 'alterno' } });
-    }
-  }
-
-  const have = new Set(plans.flatMap((p) => (p.templateItemKey === null ? [] : [SAME_AS[p.templateItemKey] ?? p.templateItemKey])));
-  // Quelli "a ogni tagliando" prendono l'intervallo del tagliando dell'auto.
-  // Si aggiungono solo le manutenzioni di base (P48): le facoltative stanno in «+ Manutenzione».
-  const additions = standard
-    .filter((s) => !have.has(s.key) && isBasePlan(s))
-    .map((s) => (s.slot === 'ogni' ? { ...s, intervalKm: tagliando.intervalKm, intervalMonths: tagliando.intervalMonths } : s));
-  return { changes, additions };
-}
-
-export function hasTagliandoFixes(fixes: TagliandoFixes): boolean {
-  return fixes.changes.length + fixes.additions.length > 0;
 }
 
 interface SetupPlan {

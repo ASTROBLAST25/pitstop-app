@@ -8,7 +8,6 @@
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import type { MaintenancePlan, PlanInput } from '@/domain/plan';
 import type { ServiceCategory } from '@/domain/service';
-import type { TagliandoChange } from '@/domain/tagliando';
 import { findTagliandoPlan, inferServiceSlot, toServiceSlot, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
 
 import type { Db } from './database';
@@ -156,9 +155,42 @@ async function insertPlan(
   return id;
 }
 
+/**
+ * I lavori "A ogni tagliando" seguono da soli l'intervallo del tagliando (v1.1, SPEC P50): prendono
+ * i km e i mesi del tagliando dell'auto (il primo attivo per posizione, come domain/tagliando.ts,
+ * groupTagliando). Senza un tagliando attivo non cambia niente. La migrazione 10 fa lo stesso per tutte le auto.
+ * I km no a un lavoro con la data dell'ultima volta ma senza i km (e senza interventi collegati):
+ * diventerebbe "da completare". Li prende quando ha i km di partenza (per esempio dal prossimo tagliando).
+ */
+export const SYNC_EVERY_TIME_SQL = `
+  UPDATE maintenance_plans SET
+    interval_km = CASE
+      WHEN baseline_date IS NOT NULL AND baseline_km IS NULL
+        AND id NOT IN (SELECT plan_id FROM service_record_plans) THEN interval_km
+      ELSE (SELECT t.interval_km FROM maintenance_plans t
+        WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1
+        ORDER BY t.position, t.created_at LIMIT 1) END,
+    interval_months = (SELECT t.interval_months FROM maintenance_plans t
+      WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1
+      ORDER BY t.position, t.created_at LIMIT 1)
+  WHERE service_slot = 'ogni'
+    AND EXISTS (SELECT 1 FROM maintenance_plans t
+      WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1)`;
+
+export async function syncEveryTimeIntervals(db: Db, vehicleId: string): Promise<void> {
+  await db.runAsync(`${SYNC_EVERY_TIME_SQL} AND vehicle_id = ?`, [vehicleId]);
+}
+
+/** L'auto di un piano (per riallineare i lavori del tagliando dopo una modifica). */
+async function vehicleOfPlan(db: Db, id: string): Promise<string | null> {
+  return (await db.getFirstAsync<{ vehicle_id: string }>('SELECT vehicle_id FROM maintenance_plans WHERE id = ?', [id]))?.vehicle_id ?? null;
+}
+
 /** `templateItemKey`: la voce consigliata da cui viene (v1.1, «+ Manutenzione»), così non si propone più. */
 export async function createPlan(db: Db, vehicleId: string, input: PlanInput, templateItemKey: string | null = null): Promise<string> {
-  return insertPlan(db, vehicleId, input, { position: await nextPosition(db, vehicleId), templateItemKey, active: true });
+  const id = await insertPlan(db, vehicleId, input, { position: await nextPosition(db, vehicleId), templateItemKey, active: true });
+  await syncEveryTimeIntervals(db, vehicleId);
+  return id;
 }
 
 /**
@@ -189,6 +221,7 @@ export async function insertStandardPlans(
       { position: position++, templateItemKey: plan.key, active: true },
     );
   }
+  await syncEveryTimeIntervals(db, vehicleId);
 }
 
 /**
@@ -250,6 +283,8 @@ export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<
     ],
   );
   if (result.changes === 0) throw new Error('Questa manutenzione non esiste più.');
+  const vehicleId = await vehicleOfPlan(db, id);
+  if (vehicleId) await syncEveryTimeIntervals(db, vehicleId);
 }
 
 /** Solo l'ultima esecuzione (procedura guidata). */
@@ -278,37 +313,62 @@ export async function setTagliandoBaseline(
   });
 }
 
+/**
+ * «Modifica il tagliando» (v1.1, SPEC P50), tutto insieme:
+ * - intervallo e ultima volta del tagliando;
+ * - `everyTimeIds`: i lavori spuntati "Si fa a ogni tagliando". Uno spuntato diventa "a ogni
+ *   tagliando" (e prende l'intervallo del tagliando), uno tolto diventa "quando tocca";
+ * - con l'ultima volta, i lavori "a ogni tagliando" ancora senza data prendono la stessa (i km solo
+ *   a quelli a km), come nella procedura guidata.
+ */
+export async function saveTagliando(
+  db: Db,
+  vehicleId: string,
+  tagliandoId: string,
+  input: Pick<PlanInput, 'intervalKm' | 'intervalMonths' | 'baselineDate' | 'baselineKm'>,
+  everyTimeIds: readonly string[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const stamp = nowTimestamp();
+    const result = await tx.runAsync(
+      `UPDATE maintenance_plans SET interval_km = ?, interval_months = ?, baseline_date = ?, baseline_km = ?, updated_at = ?
+       WHERE id = ? AND vehicle_id = ?`,
+      [input.intervalKm, input.intervalMonths, input.baselineDate, input.baselineKm, stamp, tagliandoId, vehicleId],
+    );
+    if (result.changes === 0) throw new Error('Il tagliando non esiste più.');
+    const others = await tx.getAllAsync<{ id: string; service_slot: string | null }>(
+      "SELECT id, service_slot FROM maintenance_plans WHERE vehicle_id = ? AND active = 1 AND id <> ? AND (service_slot IS NULL OR service_slot <> 'tagliando')",
+      [vehicleId, tagliandoId],
+    );
+    for (const p of others) {
+      const ticked = everyTimeIds.includes(p.id);
+      const slot = ticked ? 'ogni' : p.service_slot === 'ogni' ? 'alterno' : null;
+      if (slot !== null && slot !== p.service_slot) {
+        await tx.runAsync('UPDATE maintenance_plans SET service_slot = ?, updated_at = ? WHERE id = ?', [slot, stamp, p.id]);
+      }
+    }
+    await syncEveryTimeIntervals(tx, vehicleId);
+    if (input.baselineDate !== null) {
+      await tx.runAsync(
+        `UPDATE maintenance_plans SET baseline_date = ?, baseline_km = CASE WHEN interval_km IS NULL THEN NULL ELSE ? END, updated_at = ?
+         WHERE vehicle_id = ? AND service_slot = 'ogni' AND active = 1 AND baseline_date IS NULL`,
+        [input.baselineDate, input.baselineKm, stamp, vehicleId],
+      );
+    }
+  });
+}
+
 /** Solo "Al tagliando" (pulsante "Metti nel tagliando" / "Togli dal tagliando" del dettaglio). */
 export async function setPlanServiceSlot(db: Db, id: string, slot: ServiceSlot): Promise<void> {
   await db.runAsync('UPDATE maintenance_plans SET service_slot = ?, updated_at = ? WHERE id = ?', [slot, nowTimestamp(), id]);
-}
-
-/**
- * "Sistema il tagliando" (v1.1, SPEC.md §5.7): applica le modifiche e le aggiunte scelte, tutte
- * insieme. I piani aggiunti sono "da completare". Restituisce quanti piani sono stati aggiunti.
- */
-export async function applyTagliandoFixes(
-  db: Db,
-  vehicleId: string,
-  changes: readonly TagliandoChange[],
-  additions: readonly StandardPlan[],
-): Promise<number> {
-  await db.transaction(async (tx) => {
-    const stamp = nowTimestamp();
-    for (const c of changes) {
-      await tx.runAsync(
-        `UPDATE maintenance_plans SET service_slot = ?, interval_km = ?, interval_months = ?, updated_at = ?
-         WHERE id = ? AND vehicle_id = ?`,
-        [c.to.slot, c.to.intervalKm, c.to.intervalMonths, stamp, c.planId, vehicleId],
-      );
-    }
-    await insertStandardPlans(tx, vehicleId, additions);
-  });
-  return additions.length;
+  const vehicleId = await vehicleOfPlan(db, id);
+  if (vehicleId) await syncEveryTimeIntervals(db, vehicleId);
 }
 
 export async function setPlanActive(db: Db, id: string, active: boolean): Promise<void> {
   await db.runAsync('UPDATE maintenance_plans SET active = ?, updated_at = ? WHERE id = ?', [active ? 1 : 0, nowTimestamp(), id]);
+  const vehicleId = await vehicleOfPlan(db, id);
+  if (vehicleId) await syncEveryTimeIntervals(db, vehicleId);
 }
 
 /** Elimina il piano; gli interventi restano, perdono solo il collegamento. */
@@ -343,6 +403,7 @@ export async function copyPlans(db: Db, fromVehicleId: string, toVehicleId: stri
       );
       copied += 1;
     }
+    await syncEveryTimeIntervals(tx, toVehicleId);
   });
   return copied;
 }
@@ -366,4 +427,6 @@ export async function replaceServicePlans(
       [serviceRecordId, stamp, planId, vehicleId],
     );
   }
+  // Un lavoro "a ogni tagliando" che ora ha un intervento collegato può prendere anche i km del tagliando.
+  await syncEveryTimeIntervals(tx, vehicleId);
 }

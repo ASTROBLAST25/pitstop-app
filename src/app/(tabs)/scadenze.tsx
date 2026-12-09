@@ -19,7 +19,6 @@ import { DueLine, NextDueCard, openDue } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { dueLayout, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
-import { markTagliandoReviewed } from '@/db/tagliando';
 import { addStandardPlansToVehicle } from '@/db/vehicles';
 import { today } from '@/domain/clock';
 import { describeInterval } from '@/domain/plan';
@@ -94,8 +93,6 @@ export default function DeadlinesScreen() {
         proposed.map((p) => p.key),
         today(),
       );
-      // Manutenzioni proposte: già "a posto", "Sistema il tagliando" non serve.
-      await markTagliandoReviewed(db, selectedVehicle.id);
       await refresh();
       router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } });
     } catch (e) {

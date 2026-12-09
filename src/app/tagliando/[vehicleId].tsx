@@ -4,21 +4,18 @@
  * - In alto il tagliando con lo stato, ogni quanto si fa e quando scade.
  * - I suoi pezzi divisi in "Si fa ogni volta" (a ogni tagliando) e "Solo quando tocca".
  * - "Ho fatto il tagliando" apre il nuovo intervento con il Tagliando già spuntato.
- * - "Sistema il tagliando" in fondo, solo se c'è qualcosa da sistemare.
+ * - «Modifica il tagliando» (v1.1, P50) apre tagliando/modifica: ogni quanto, ultima volta e i lavori
+ *   che si fanno ogni volta. "Sistema il tagliando" non c'è più.
  */
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { DueLine, StatusBadge } from '@/components/due-row';
 import { AppText, Button, Card, Screen, SectionTitle } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { nextDueSummary, type PlanDue, type TagliandoDue } from '@/db/dues';
-import { useDb } from '@/db/provider';
-import { loadTagliandoFixes } from '@/db/tagliando';
 import { describeInterval } from '@/domain/plan';
 import { explainPlan } from '@/domain/schedule';
-import { hasTagliandoFixes } from '@/domain/tagliando';
 import { useAppState } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
 import { SPACING } from '@/theme/colors';
@@ -30,30 +27,11 @@ function sameAsTagliando(item: PlanDue, tagliando: PlanDue): boolean {
 }
 
 export default function TagliandoScreen() {
-  const db = useDb();
   const palette = usePalette();
   const { vehicleId } = useLocalSearchParams<{ vehicleId: string }>();
-  const { vehicles, dataVersion } = useAppState();
+  const { vehicles } = useAppState();
   const vehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
   const { dues, error } = useVehicleDues(vehicle?.id ?? null);
-  const [canFix, setCanFix] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      if (vehicle) {
-        loadTagliandoFixes(db, vehicle).then(
-          (fixes) => active && setCanFix(hasTagliandoFixes(fixes)),
-          () => undefined,
-        );
-      }
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicle, dataVersion]),
-  );
 
   if (error) {
     return (
@@ -122,15 +100,12 @@ export default function TagliandoScreen() {
       {list('Si fa ogni volta', everyTime)}
       {list('Solo quando tocca', whenDue)}
 
-      <Button label="Impostazioni del tagliando" icon="tune" variant="ghost" onPress={() => open(tagliando.id)} />
-      {canFix ? (
-        <Button
-          label="Sistema il tagliando"
-          icon="build"
-          variant="ghost"
-          onPress={() => router.push({ pathname: '/piano/sistema-tagliando', params: { vehicleId: vehicle.id } })}
-        />
-      ) : null}
+      <Button
+        label="Modifica il tagliando"
+        icon="tune"
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/tagliando/modifica', params: { vehicleId: vehicle.id } })}
+      />
     </Screen>
   );
 }
