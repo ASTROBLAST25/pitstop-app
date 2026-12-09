@@ -14,6 +14,7 @@
  */
 import { compareDue, type DueStatus } from './schedule';
 import {
+  isBasePlan,
   proposePlans,
   type ServiceSlot,
   type StandardPlan,
@@ -169,8 +170,9 @@ export function proposeTagliandoFixes(
 
   const have = new Set(plans.flatMap((p) => (p.templateItemKey === null ? [] : [SAME_AS[p.templateItemKey] ?? p.templateItemKey])));
   // Quelli "a ogni tagliando" prendono l'intervallo del tagliando dell'auto.
+  // Si aggiungono solo le manutenzioni di base (P48): le facoltative stanno in «+ Manutenzione».
   const additions = standard
-    .filter((s) => !have.has(s.key))
+    .filter((s) => !have.has(s.key) && isBasePlan(s))
     .map((s) => (s.slot === 'ogni' ? { ...s, intervalKm: tagliando.intervalKm, intervalMonths: tagliando.intervalMonths } : s));
   return { changes, additions };
 }
@@ -184,6 +186,7 @@ interface SetupPlan {
   serviceSlot: ServiceSlot;
   position: number;
   intervalKm: number | null;
+  templateItemKey?: string | null;
 }
 
 /**
@@ -207,8 +210,8 @@ export function setupTagliandoFollowers<T extends SetupPlan>(
 
 /**
  * Quali piani chiede la procedura guidata (v1.1, decisioni dell'utente del 09/12/2026, SPEC P45 e P46).
- * - Prima configurazione di un'auto nuova (`firstSetup`): solo il tagliando; gli altri piani restano
- *   da completare (si completano poi con «Completa ora»).
+ * - Prima configurazione di un'auto (`firstSetup`): solo il tagliando e la cinghia (voce
+ *   "distribuzione", P48); gli altri piani restano da completare (si completano poi con «Completa ora»).
  * - «Completa ora»: tutti i piani da completare.
  * In tutti e due i casi i piani "A ogni tagliando" non si chiedono se si chiede il tagliando.
  * `pending` va dato nell'ordine delle domande.
@@ -219,6 +222,9 @@ export function setupPlanQuestions<T extends SetupPlan>(
   firstSetup: boolean,
 ): { asked: T[]; tagliando: T | null; followers: T[] } {
   const { tagliando, followers } = setupTagliandoFollowers(plans, pending);
-  const asked = firstSetup ? (tagliando ? [tagliando] : []) : pending.filter((p) => !followers.includes(p));
+  const belt = pending.find((p) => p.templateItemKey === 'distribuzione' && p !== tagliando) ?? null;
+  const asked = firstSetup
+    ? [tagliando, belt].filter((p): p is T => p !== null)
+    : pending.filter((p) => !followers.includes(p));
   return { asked, tagliando, followers };
 }

@@ -132,6 +132,7 @@ function RootNavigator() {
             <Stack.Screen name="rifornimento/[id]" options={{ title: 'Rifornimento' }} />
             <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
             <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
+            <Stack.Screen name="piano/aggiungi" options={{ title: 'Aggiungi una manutenzione' }} />
             <Stack.Screen name="piano/nuovo" options={{ title: 'Nuova manutenzione' }} />
             <Stack.Screen name="piano/[id]" options={{ title: 'Manutenzione' }} />
             <Stack.Screen name="piano/copia" options={{ title: 'Copia manutenzioni' }} />

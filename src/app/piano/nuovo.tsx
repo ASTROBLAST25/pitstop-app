@@ -1,13 +1,20 @@
-/** Nuovo piano di manutenzione per il veicolo selezionato (SPEC.md §6.2, S6). */
-import { router } from 'expo-router';
+/**
+ * Nuova manutenzione per il veicolo selezionato (SPEC.md §6.2, S6). Dalla v1.1 (P48) ci si arriva
+ * da «+ Manutenzione» (piano/aggiungi): con `consigliata` il modulo è già compilato con quella voce.
+ * Salvando si torna alle Scadenze.
+ */
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { PlanForm } from '@/components/plan-form';
 import { AppText, Screen } from '@/components/ui';
-import { useAppState } from '@/state/app-state';
 import { allowExit } from '@/components/unsaved';
+import { STANDARD_PLANS } from '@/domain/standard-plans';
+import { useAppState } from '@/state/app-state';
 
 export default function NewPlanScreen() {
   const { selectedVehicle, refresh } = useAppState();
+  const { consigliata } = useLocalSearchParams<{ consigliata?: string }>();
+  const standard = STANDARD_PLANS.find((p) => p.key === consigliata) ?? null;
 
   if (!selectedVehicle) {
     return (
@@ -23,10 +30,11 @@ export default function NewPlanScreen() {
       <PlanForm
         mode="create"
         vehicleId={selectedVehicle.id}
+        standard={standard}
         onSaved={async () => {
           await refresh();
           allowExit();
-          router.back();
+          router.dismissTo('/scadenze');
         }}
       />
     </Screen>

@@ -1,12 +1,16 @@
 /**
- * Modulo del piano di manutenzione (SPEC.md §6.2, S6): nome, categoria, intervalli, "Al tagliando"
- * (v1.1), ultima esecuzione (facoltativa: senza, il piano resta "da completare") e note.
+ * Modulo del piano di manutenzione (SPEC.md §6.2, S6). Dalla v1.1 (P48) è corto: nome, ogni quanto e
+ * ultima volta, con «Non lo so: conta da oggi» (e, se c'è l'immatricolazione, «Mai fatta: conta
+ * dall'immatricolazione»). Categoria, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
+ * - Nuova: nome e ultima volta obbligatori (così non resta "da completare"). Da una consigliata
+ *   (`standard`) è già tutto compilato tranne l'ultima volta.
+ * - Modifica: l'ultima volta si può lasciare vuota (il piano resta "da completare").
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { listReadings } from '@/db/odometer';
+import { getCurrentKm, listReadings } from '@/db/odometer';
 import { createPlan, updatePlan } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
@@ -14,14 +18,15 @@ import { formatDate, formatKm } from '@/domain/format';
 import { validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
-import { SERVICE_SLOT_LABELS, SERVICE_SLOTS, type ServiceSlot } from '@/domain/standard-plans';
+import { SERVICE_SLOT_LABELS, SERVICE_SLOTS, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 import { notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Button, Card, ChoiceField, Icon, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
 const SLOT_OPTIONS = SERVICE_SLOTS.map((value) => ({ value, label: SERVICE_SLOT_LABELS[value] }));
@@ -35,20 +40,22 @@ const SLOT_HINTS: Record<ServiceSlot, string> = {
 };
 
 type Props =
-  | { mode: 'create'; vehicleId: string; onSaved: (id: string) => void }
+  | { mode: 'create'; vehicleId: string; standard?: StandardPlan | null; onSaved: (id: string) => void }
   | { mode: 'edit'; plan: MaintenancePlan; lastService: { date: string; km: number } | null; onSaved: (id: string) => void };
 
 function initialDraft(props: Props): PlanDraft {
   if (props.mode === 'create') {
+    const s = props.standard ?? null;
     return {
-      name: '',
-      category: null,
-      intervalKmText: '',
-      intervalMonthsText: '',
+      name: s?.name ?? '',
+      // Una manutenzione creata da zero: "Altro" e "a parte", da cambiare in «Altre opzioni».
+      category: s?.category ?? 'altro',
+      intervalKmText: s?.intervalKm != null ? String(s.intervalKm) : '',
+      intervalMonthsText: s?.intervalMonths != null ? String(s.intervalMonths) : '',
       baselineDate: null,
       baselineKmText: '',
-      serviceSlot: 'parte',
-      notes: '',
+      serviceSlot: s?.slot ?? 'parte',
+      notes: s?.note ?? '',
     };
   }
   const p = props.plan;
@@ -66,9 +73,13 @@ function initialDraft(props: Props): PlanDraft {
 
 export function PlanForm(props: Props) {
   const db = useDb();
+  const palette = usePalette();
   const { categories, vehicles } = useAppState();
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.plan.vehicleId;
-  const fuel = vehicles.find((v) => v.id === vehicleId)?.fuelType ?? null;
+  const vehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
+  const fuel = vehicle?.fuelType ?? null;
+  const isCreate = props.mode === 'create';
+  const [moreOpen, setMoreOpen] = useState(false);
   // Le categorie nascoste (P38) e quelle che non servono all'alimentazione dell'auto non si
   // propongono, tranne quella che il piano ha già.
   const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.plan.category : null, fuel).map((c) => ({
@@ -105,13 +116,19 @@ export function PlanForm(props: Props) {
     try {
       const readings = await listReadings(db, vehicleId);
       const result = validatePlanDraft(draft, { today: today(), readings });
-      if (!result.ok) {
-        setErrors(result.errors);
+      // Nuova: nome e ultima volta obbligatori (P48).
+      const extra: Partial<Record<PlanField, string>> = {};
+      if (isCreate && !draft.name.trim()) extra.name = 'Scrivi il nome, per esempio «Batteria».';
+      if (isCreate && !draft.baselineDate) extra.baselineDate = 'Scegli la data, oppure tocca «Non lo so: conta da oggi».';
+      if (!result.ok || Object.keys(extra).length > 0) {
+        const all = { ...(result.ok ? {} : result.errors), ...extra };
+        setErrors(all);
+        if (all.category || all.notes) setMoreOpen(true);
         notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
         return;
       }
       if (props.mode === 'create') {
-        const newId = await createPlan(db, vehicleId, result.value);
+        const newId = await createPlan(db, vehicleId, result.value, props.standard?.key ?? null);
         allowExit();
         setDirty(false);
         props.onSaved(newId);
@@ -130,36 +147,33 @@ export function PlanForm(props: Props) {
 
   const lastService = props.mode === 'edit' ? props.lastService : null;
 
+  /** «Non lo so: conta da oggi»: oggi e i km attuali. */
+  const countFromToday = async () => {
+    const km = await getCurrentKm(db, vehicleId);
+    setDirty(true);
+    setDraft((prev) => ({ ...prev, baselineDate: today(), baselineKmText: km ? String(km.km) : prev.baselineKmText }));
+    setErrors((prev) => ({ ...prev, baselineDate: undefined, baselineKmText: undefined }));
+  };
+  /** «Mai fatta: conta dall'immatricolazione»: quella data a 0 km. */
+  const countFromRegistration = () => {
+    if (!vehicle?.registrationDate) return;
+    setDirty(true);
+    setDraft((prev) => ({ ...prev, baselineDate: vehicle.registrationDate, baselineKmText: '0' }));
+    setErrors((prev) => ({ ...prev, baselineDate: undefined, baselineKmText: undefined }));
+  };
+
   return (
     <View style={{ gap: SPACING.lg }}>
       <Card style={{ gap: SPACING.lg }}>
         <TextField
           label="Nome"
+          required={isCreate}
           value={draft.name}
           onChangeText={(t) => update('name', t)}
           error={errors.name}
-          placeholder="Es. Olio motore e filtro olio"
+          placeholder="Es. Batteria"
           maxLength={80}
-          hint="Facoltativo: se lo lasci vuoto uso il nome della categoria."
-        />
-        <ChoiceField<ServiceCategory>
-          label="Categoria"
-          required
-          options={categoryOptions}
-          value={draft.category}
-          onChange={(v) => update('category', v)}
-          error={errors.category}
-          hint="Quando registri un intervento di questa categoria, la manutenzione si trova tra i lavori da spuntare."
-          extra={
-            canAddCategory
-              ? {
-                  label: 'Nuova',
-                  icon: 'add',
-                  accessibilityLabel: 'Nuova categoria',
-                  onPress: () => router.push({ pathname: '/impostazioni/categoria', params: { modulo: categoryRequest } }),
-                }
-              : undefined
-          }
+          hint={isCreate ? undefined : 'Facoltativo: se lo lasci vuoto uso il nome della categoria.'}
         />
         <TextField
           label="Ogni quanti km"
@@ -178,20 +192,15 @@ export function PlanForm(props: Props) {
           placeholder="Es. 12"
           hint="Puoi indicare i km, i mesi o entrambi: vale quello che arriva prima."
         />
-        <ChoiceField<ServiceSlot>
-          label="Al tagliando"
-          options={SLOT_OPTIONS}
-          value={draft.serviceSlot}
-          onChange={(v) => update('serviceSlot', v)}
-          hint={SLOT_HINTS[draft.serviceSlot]}
-        />
       </Card>
 
       <Card style={{ gap: SPACING.lg }}>
-        <AppText variant="subtitle">Ultima esecuzione</AppText>
-        <AppText variant="caption">
-          Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la manutenzione resta senza data.
-        </AppText>
+        <AppText variant="subtitle">{isCreate ? "Quando l'hai fatta l'ultima volta?" : 'Ultima esecuzione'}</AppText>
+        {isCreate ? null : (
+          <AppText variant="caption">
+            Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la manutenzione resta senza data.
+          </AppText>
+        )}
         {lastService ? (
           <AppText variant="caption">
             {`C'è un intervento collegato del ${formatDate(lastService.date)} a ${formatKm(lastService.km)}: se è più recente, conta quello.`}
@@ -199,6 +208,7 @@ export function PlanForm(props: Props) {
         ) : null}
         <DateField
           label="Data"
+          required={isCreate}
           value={draft.baselineDate}
           onChange={(v) => update('baselineDate', v)}
           maximumDate={today()}
@@ -213,20 +223,70 @@ export function PlanForm(props: Props) {
           placeholder="Es. 182000"
           hint={draft.intervalKmText.trim() ? 'Servono perché la manutenzione è a km.' : undefined}
         />
+        <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
+        {vehicle?.registrationDate ? (
+          <Button label="Mai fatta: conta dall'immatricolazione" variant="ghost" onPress={countFromRegistration} />
+        ) : null}
       </Card>
 
-      <Card>
-        <TextField
-          label="Note"
-          value={draft.notes}
-          onChangeText={(t) => update('notes', t)}
-          error={errors.notes}
-          multiline
-          maxLength={1000}
-        />
+      <Card style={{ gap: SPACING.lg }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: moreOpen }}
+          onPress={() => setMoreOpen((o) => !o)}
+          style={styles.moreHeader}>
+          <AppText variant="subtitle" style={styles.flex}>
+            Altre opzioni
+          </AppText>
+          <Icon name={moreOpen ? 'expand_less' : 'expand_more'} color={palette.textSecondary} />
+        </Pressable>
+        {moreOpen ? null : <AppText variant="caption">Categoria, se si fa al tagliando, note.</AppText>}
+        {moreOpen ? (
+          <>
+            <ChoiceField<ServiceCategory>
+              label="Categoria"
+              required
+              options={categoryOptions}
+              value={draft.category}
+              onChange={(v) => update('category', v)}
+              error={errors.category}
+              hint="Quando registri un intervento di questa categoria, la manutenzione si trova tra i lavori da spuntare."
+              extra={
+                canAddCategory
+                  ? {
+                      label: 'Nuova',
+                      icon: 'add',
+                      accessibilityLabel: 'Nuova categoria',
+                      onPress: () => router.push({ pathname: '/impostazioni/categoria', params: { modulo: categoryRequest } }),
+                    }
+                  : undefined
+              }
+            />
+            <ChoiceField<ServiceSlot>
+              label="Al tagliando"
+              options={SLOT_OPTIONS}
+              value={draft.serviceSlot}
+              onChange={(v) => update('serviceSlot', v)}
+              hint={SLOT_HINTS[draft.serviceSlot]}
+            />
+            <TextField
+              label="Note"
+              value={draft.notes}
+              onChangeText={(t) => update('notes', t)}
+              error={errors.notes}
+              multiline
+              maxLength={1000}
+            />
+          </>
+        ) : null}
       </Card>
 
       <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  moreHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  flex: { flex: 1 },
+});

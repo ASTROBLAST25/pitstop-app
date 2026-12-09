@@ -258,6 +258,29 @@ export function proposePlans(fuel: FuelType | null, parts: VehicleParts): Standa
   });
 }
 
+/**
+ * Manutenzioni di base (v1.1, PROGETTO-SCADENZE-09-12-2026, SPEC P48): si creano da sole con l'auto.
+ * Il tagliando, i lavori che si fanno a ogni tagliando e la cinghia. Le altre sono facoltative:
+ * si aggiungono da «+ Manutenzione» (consigliate).
+ */
+export function isBasePlan(plan: Pick<StandardPlan, 'key' | 'slot'>): boolean {
+  return plan.slot === 'tagliando' || plan.slot === 'ogni' || plan.key === 'distribuzione';
+}
+
+/** Le manutenzioni di base adatte a un'auto. */
+export function basePlans(fuel: FuelType | null, parts: VehicleParts): StandardPlan[] {
+  return proposePlans(fuel, parts).filter(isBasePlan);
+}
+
+/**
+ * Voci delle manutenzioni facoltative, anche dei vecchi modelli Fiat e Kia ("punterie"). La
+ * migrazione 9 toglie quelle mai compilate: la lista lì è scritta a mano e un test la confronta con questa.
+ */
+export const OPTIONAL_PLAN_KEYS: readonly string[] = [
+  ...STANDARD_PLANS.filter((p) => !isBasePlan(p)).map((p) => p.key),
+  'punterie',
+];
+
 export type StandardDeadlineType = 'assicurazione' | 'bollo' | 'revisione' | 'serbatoio_gpl';
 
 /** Scadenze amministrative da creare con un'auto nuova: il serbatoio GPL solo con il GPL. */
@@ -289,6 +312,23 @@ export function missingStandardPlans(
 ): StandardPlan[] {
   const have = new Set(existingKeys.filter((k): k is string => k !== null).map((k) => SAME_AS[k] ?? k));
   return proposePlans(fuel, parts).filter((p) => !have.has(p.key));
+}
+
+/**
+ * «+ Manutenzione» (v1.1, P48): le consigliate per l'auto che non ha ancora. Se l'auto ha già un
+ * tagliando (anche creato a mano, senza voce) non se ne propone un altro.
+ */
+export function suggestedPlans(
+  fuel: FuelType,
+  parts: VehicleParts,
+  plans: readonly { templateItemKey: string | null; serviceSlot: ServiceSlot | null }[],
+): StandardPlan[] {
+  const hasTagliando = plans.some((p) => p.serviceSlot === 'tagliando');
+  return missingStandardPlans(
+    fuel,
+    parts,
+    plans.map((p) => p.templateItemKey),
+  ).filter((p) => !(hasTagliando && p.slot === 'tagliando'));
 }
 
 /* ---------- "Al tagliando" dei piani che non l'hanno ancora ---------- */

@@ -156,8 +156,9 @@ async function insertPlan(
   return id;
 }
 
-export async function createPlan(db: Db, vehicleId: string, input: PlanInput): Promise<string> {
-  return insertPlan(db, vehicleId, input, { position: await nextPosition(db, vehicleId), templateItemKey: null, active: true });
+/** `templateItemKey`: la voce consigliata da cui viene (v1.1, «+ Manutenzione»), così non si propone più. */
+export async function createPlan(db: Db, vehicleId: string, input: PlanInput, templateItemKey: string | null = null): Promise<string> {
+  return insertPlan(db, vehicleId, input, { position: await nextPosition(db, vehicleId), templateItemKey, active: true });
 }
 
 /**

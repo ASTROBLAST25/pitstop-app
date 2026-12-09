@@ -264,4 +264,21 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE vehicles ADD COLUMN has_adblue INTEGER NOT NULL DEFAULT 0 CHECK (has_adblue IN (0, 1));
     `,
   },
+  {
+    version: 9,
+    name: 'Via le manutenzioni facoltative mai compilate',
+    // v1.1, SPEC P48 (PROGETTO-SCADENZE-09-12-2026): le facoltative (pastiglie, dischi, candele…)
+    // non si creano più da sole. Si tolgono quelle senza ultima esecuzione e senza interventi
+    // collegati: tornano tra le consigliate di «+ Manutenzione». Quelle con una data o con interventi
+    // restano, come tutte quelle create a mano (senza voce) e quelle messe "a ogni tagliando" o "è il
+    // tagliando". Le voci sono domain/standard-plans.ts, OPTIONAL_PLAN_KEYS (un test le confronta).
+    sql: `
+      DELETE FROM maintenance_plans
+      WHERE template_item_key IN ('pastiglie', 'dischi', 'liquido-freni', 'candele', 'gpl-fase-liquida', 'valvole',
+          'filtro-gasolio', 'candelette', 'liquido-refrigerante', 'punterie')
+        AND baseline_date IS NULL
+        AND (service_slot IS NULL OR service_slot NOT IN ('tagliando', 'ogni'))
+        AND id NOT IN (SELECT plan_id FROM service_record_plans);
+    `,
+  },
 ];

@@ -125,13 +125,13 @@ describe('tagliando dal database', () => {
 
     const fixes = await loadTagliandoFixes(db, (await getVehicle(db, id))!);
     expect(fixes.changes.map((c) => c.planId)).toEqual([olio]);
-    const keep = fixes.additions.filter((a) => a.key !== 'dischi');
+    const keep = fixes.additions.filter((a) => a.key !== 'controllo-freni');
     expect(await applyTagliandoFixes(db, id, fixes.changes, keep)).toBe(keep.length);
     await markTagliandoReviewed(db, id);
 
     const plans = await listPlans(db, id);
     expect(plans.find((p) => p.id === olio)).toMatchObject({ serviceSlot: 'ogni', intervalKm: 15000, intervalMonths: 12, baselineDate: '2025-03-01' });
-    expect(plans.some((p) => p.templateItemKey === 'dischi')).toBe(false);
+    expect(plans.some((p) => p.templateItemKey === 'controllo-freni')).toBe(false);
     const added = plans.filter((p) => keep.some((k) => k.key === p.templateItemKey));
     expect(added.length).toBe(keep.length);
     expect(added.every((p) => p.baselineDate === null)).toBe(true);
@@ -139,7 +139,7 @@ describe('tagliando dal database', () => {
     // Resta solo l'aggiunta scartata.
     const again = await loadTagliandoFixes(db, (await getVehicle(db, id))!);
     expect(again.changes).toEqual([]);
-    expect(again.additions.map((a) => a.key)).toEqual(['dischi']);
+    expect(again.additions.map((a) => a.key)).toEqual(['controllo-freni']);
   });
 });
 

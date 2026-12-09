@@ -101,12 +101,10 @@ describe('Sistema il tagliando', () => {
     });
   });
 
-  it('Grande Punto: si aggiungono i freni e il filtro GPL fase liquida; le punterie valgono come valvole', () => {
+  it('Grande Punto: si aggiunge solo il controllo freni (di base); le facoltative no (P48)', () => {
     const fixes = proposeTagliandoFixes('benzina_gpl', NO_PARTS, grandePunto);
-    expect(fixes.additions.map((a) => a.key)).toEqual(['controllo-freni', 'pastiglie', 'dischi', 'gpl-fase-liquida']);
+    expect(fixes.additions.map((a) => a.key)).toEqual(['controllo-freni']);
     expect(fixes.additions[0]).toMatchObject({ slot: 'ogni', intervalKm: 15000, intervalMonths: 12 });
-    expect(fixes.additions[1]).toMatchObject({ slot: 'alterno', intervalKm: 30000, intervalMonths: null });
-    expect(fixes.additions[2]).toMatchObject({ slot: 'alterno', intervalKm: 60000, intervalMonths: null });
   });
 
   it('un piano "a parte" che sta nel tagliando passa a "quando tocca" con il suo intervallo', () => {
@@ -204,6 +202,14 @@ describe('procedura guidata: quali piani si chiedono', () => {
 
   it('prima configurazione: solo il tagliando; i piani "A ogni tagliando" lo seguono', () => {
     expect(setupPlanQuestions(ALL, ALL, true)).toEqual({ asked: [T], tagliando: T, followers: [OLIO] });
+  });
+
+  it('prima configurazione: anche la cinghia, dopo il tagliando (P48)', () => {
+    const BELT = { ...CINGHIA, templateItemKey: 'distribuzione' };
+    const plans = [T, OLIO, PASTIGLIE, BELT];
+    expect(setupPlanQuestions(plans, plans, true).asked).toEqual([T, BELT]);
+    // Tagliando già completato: solo la cinghia.
+    expect(setupPlanQuestions(plans, [OLIO, PASTIGLIE, BELT], true).asked).toEqual([BELT]);
   });
 
   it('prima configurazione senza tagliando da chiedere: nessun piano', () => {

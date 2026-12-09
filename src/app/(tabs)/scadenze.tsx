@@ -22,7 +22,7 @@ import { markTagliandoReviewed } from '@/db/tagliando';
 import { addStandardPlansToVehicle } from '@/db/vehicles';
 import { today } from '@/domain/clock';
 import { describeInterval } from '@/domain/plan';
-import { proposePlans } from '@/domain/standard-plans';
+import { basePlans } from '@/domain/standard-plans';
 import { FUEL_LABELS } from '@/domain/vehicle';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
@@ -69,7 +69,7 @@ export default function DeadlinesScreen() {
 
   const hasPlans = dues.plans.length + dues.inactivePlans.length > 0;
   const otherVehicles = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
-  const proposed = proposePlans(selectedVehicle.fuelType, selectedVehicle);
+  const proposed = basePlans(selectedVehicle.fuelType, selectedVehicle);
   const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase();
   const sections = dueSections(dues.grouped);
   const undated = undatedText(dues.undated);
@@ -79,8 +79,8 @@ export default function DeadlinesScreen() {
     if (creating || proposed.length === 0) return;
     const ok = await confirm(
       'Creare le manutenzioni proposte?',
-      `Creo le ${proposed.length} manutenzioni di solito previste per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
-        "e le scadenze che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le puoi sempre cambiare o eliminare.",
+      `Creo le ${proposed.length} manutenzioni di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
+        "e le scadenze che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le altre le aggiungi con «+ Manutenzione».",
       { confirmLabel: 'Crea' },
     );
     if (!ok) return;
@@ -130,7 +130,7 @@ export default function DeadlinesScreen() {
         <Card>
           <AppText variant="subtitle">Manutenzioni proposte</AppText>
           <AppText color={palette.textSecondary}>
-            {`Questo veicolo non ha ancora manutenzioni. Posso creare quelle di solito previste per un'auto ${fuelLabel}.`}
+            {`Questo veicolo non ha ancora manutenzioni. Posso creare quelle di base per un'auto ${fuelLabel}: il tagliando, i lavori che si fanno ogni volta e, se c'è, la cinghia.`}
           </AppText>
           <Button
             label={creating ? 'Creo…' : 'Crea le manutenzioni proposte'}
@@ -184,7 +184,7 @@ export default function DeadlinesScreen() {
 
       <View style={styles.actions}>
         <View style={styles.flex}>
-          <Button label="Manutenzione" icon="add" variant="secondary" onPress={() => router.push('/piano/nuovo')} />
+          <Button label="Manutenzione" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
         </View>
         <View style={styles.flex}>
           <Button label="Scadenza" icon="add" variant="secondary" onPress={() => router.push('/scadenza/nuova')} />

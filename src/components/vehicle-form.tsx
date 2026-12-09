@@ -4,10 +4,10 @@
  *
  * - Distribuzione (cinghia, catena, non lo so) e, per il diesel, AdBlue (v1.1): servono a
  *   proporre i piani giusti.
- * - Alla creazione, scelta l'alimentazione, si vedono i piani proposti (SPEC.md §5.5), tutti
- *   spuntati: al salvataggio si creano quelli spuntati e le scadenze amministrative, tutti
- *   "da completare". I modelli Fiat e Kia non ci sono più (v1.1).
- * - In modifica, se cambiano alimentazione o parti, si propongono i piani che mancano.
+ * - Alla creazione si creano le manutenzioni di base (tagliando, lavori a ogni tagliando, cinghia;
+ *   SPEC P48) e le scadenze amministrative. Le facoltative si aggiungono poi da «+ Manutenzione».
+ *   I modelli Fiat e Kia non ci sono più (v1.1).
+ * - In modifica, se cambiano alimentazione o parti, si propongono le manutenzioni di base che mancano.
  * - I km sono obbligatori alla creazione; in modifica si possono correggere solo finché
  *   il veicolo ha la sola lettura iniziale.
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
@@ -22,8 +22,7 @@ import { listPlans } from '@/db/plans';
 
 import { today } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
-import { describeInterval } from '@/domain/plan';
-import { missingStandardPlans, proposePlans, type StandardPlan, type TimingDrive } from '@/domain/standard-plans';
+import { basePlans, isBasePlan, missingStandardPlans, type TimingDrive } from '@/domain/standard-plans';
 import {
   FUEL_LABELS,
   FUEL_TYPES,
@@ -39,7 +38,7 @@ import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
+import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
@@ -105,8 +104,6 @@ export function VehicleForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
   const [draft, setDraft] = useState<VehicleDraft>(() => initialDraft(props));
-  // Piani proposti a cui l'utente ha tolto la spunta (alla creazione).
-  const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
   // Solo alla creazione: nuova o usata (nessuna scelta già fatta).
   const [condition, setCondition] = useState<Condition | null>(null);
@@ -124,14 +121,6 @@ export function VehicleForm(props: Props) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
-  const proposed = props.mode === 'create' ? proposePlans(draft.fuelType, partsOf(draft)) : [];
-  const togglePlan = (key: string) =>
-    setUnticked((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
 
   const save = async () => {
     if (saving) return;
@@ -163,9 +152,7 @@ export function VehicleForm(props: Props) {
       }
 
       if (props.mode === 'create') {
-        const planKeys = proposePlans(result.value.fuelType, result.value)
-          .map((p) => p.key)
-          .filter((key) => !unticked.has(key));
+        const planKeys = basePlans(result.value.fuelType, result.value).map((p) => p.key);
         const id = await createVehicle(db, result.value, {
           initialKm: result.km ?? 0,
           today: today(),
@@ -208,7 +195,7 @@ export function VehicleForm(props: Props) {
       fuel,
       parts,
       existing.map((p) => p.templateItemKey),
-    );
+    ).filter(isBasePlan);
     if (missing.length === 0) return;
     const add = await confirm(
       'Aggiungere le manutenzioni che mancano?',
@@ -245,7 +232,7 @@ export function VehicleForm(props: Props) {
               condition === 'nuova'
                 ? 'Mai fatto il tagliando: le manutenzioni partono dalla data di immatricolazione, a 0 km.'
                 : condition === 'usata'
-                  ? "Dopo ti chiedo quando hai fatto l'ultimo tagliando."
+                  ? "Dopo ti chiedo quando hai fatto l'ultimo tagliando e, se c'è, cambiato la cinghia."
                   : undefined
             }
           />
@@ -351,60 +338,7 @@ export function VehicleForm(props: Props) {
         />
       </Card>
 
-      {props.mode === 'create' && proposed.length > 0 ? (
-        <ProposedPlans
-          plans={proposed}
-          unticked={unticked}
-          onToggle={togglePlan}
-          fuelLabel={FUEL_LABELS[draft.fuelType as FuelType]}
-          isNew={isNew}
-        />
-      ) : null}
-
       <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
     </View>
-  );
-}
-
-function partsOf(draft: VehicleDraft): { timingDrive: TimingDrive | null; hasAdblue: boolean } {
-  return { timingDrive: draft.timingDrive === 'non_so' ? null : draft.timingDrive, hasAdblue: draft.fuelType === 'diesel' && draft.hasAdblue };
-}
-
-/** Piani proposti per l'alimentazione scelta, con le caselle (S0 e nuovo veicolo). */
-function ProposedPlans({
-  plans,
-  unticked,
-  onToggle,
-  fuelLabel,
-  isNew,
-}: {
-  plans: readonly StandardPlan[];
-  unticked: ReadonlySet<string>;
-  onToggle: (key: string) => void;
-  fuelLabel: string;
-  isNew: boolean;
-}) {
-  const ticked = plans.filter((p) => !unticked.has(p.key)).length;
-  return (
-    <Card style={{ gap: SPACING.sm }}>
-      <AppText variant="subtitle">Manutenzioni</AppText>
-      <AppText variant="caption">
-        {`Quelli di solito previsti per un'auto ${fuelLabel.toLowerCase().replace('gpl', 'GPL')}. Togli la spunta a quelli che non vuoi: ` +
-          (isNew ? "partono dalla data di immatricolazione. " : "dopo ti chiedo quando sono stati fatti l'ultima volta. ") +
-          "Valori indicativi: confrontali col libretto, li puoi sempre cambiare."}
-      </AppText>
-      {plans.map((plan) => (
-        <CheckRow
-          key={plan.key}
-          label={plan.name}
-          subtitle={describeInterval(plan)}
-          checked={!unticked.has(plan.key)}
-          onToggle={() => onToggle(plan.key)}
-        />
-      ))}
-      <AppText variant="caption">
-        {`${ticked} manutenzioni su ${plans.length}, più le scadenze di assicurazione, bollo e revisione${plans.some((p) => p.key === 'filtro-gpl') ? ' e del serbatoio GPL' : ''}.`}
-      </AppText>
-    </Card>
   );
 }

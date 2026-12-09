@@ -8,8 +8,8 @@
  *   ("Completa ora"). Alla fine si torna alla Home.
  * - I piani "A ogni tagliando" non si chiedono se si chiede il tagliando: prendono la sua data e i suoi
  *   km (v1.1, P45). Con «Non lo so» al tagliando restano da completare.
- * - Prima configurazione di un'auto nuova (parametro `prima`, v1.1, P46): solo tagliando, assicurazione,
- *   bollo, revisione e serbatoio GPL. Il resto resta da completare, per «Completa ora».
+ * - Prima configurazione di un'auto (parametro `prima`, v1.1, P46 e P48): solo tagliando, cinghia,
+ *   assicurazione, bollo, revisione e serbatoio GPL. Il resto resta da completare, per «Completa ora».
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -340,7 +340,11 @@ function introTopics(steps: readonly Step[]): string {
   const unique = [...new Set(names)];
   const parts: string[] = [];
   const plans = steps.filter((s) => s.kind === 'piano');
-  if (plans.length === 1 && plans[0].plan.serviceSlot === 'tagliando') parts.push("quando è stato fatto l'ultimo tagliando");
+  // Prima configurazione: solo tagliando e cinghia, detti per nome.
+  const named = plans.map((s) =>
+    s.plan.serviceSlot === 'tagliando' ? "fatto l'ultimo tagliando" : s.plan.templateItemKey === 'distribuzione' ? 'cambiato la cinghia' : null,
+  );
+  if (plans.length > 0 && named.every((n) => n !== null)) parts.push(`quando hai ${named.join(' e ')}`);
   else if (plans.length > 0) parts.push("quando sono stati fatti l'ultima volta i lavori di manutenzione");
   if (unique.length > 0) {
     const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(', ')} e ${unique[unique.length - 1]}`;
