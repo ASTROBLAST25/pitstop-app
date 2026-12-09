@@ -9,7 +9,7 @@ import type { IsoDate } from '@/domain/clock';
 import type { AdminDeadline } from '@/domain/deadline';
 import { planSummary, whenText } from '@/domain/due-text';
 import { manualBase } from '@/domain/plan';
-import { groupTagliando, type TagliandoGroup } from '@/domain/tagliando';
+import { groupTagliando, setupPlanQuestions, type TagliandoGroup } from '@/domain/tagliando';
 import {
   chooseBase,
   compareDue,
@@ -87,7 +87,10 @@ export interface VehicleDues {
   inactivePlans: PlanWithLastService[];
   /** Scadenze amministrative aperte, ordinate per urgenza. */
   deadlines: AdminDue[];
-  /** Quante voci sono "da completare" (piani e scadenze). */
+  /**
+   * Quante voci sono "da completare" (piani e scadenze), contate come le chiede «Completa»: il
+   * tagliando senza data conta una volta, con i lavori che si fanno ogni volta (v1.1, P49).
+   */
   incompleteCount: number;
   /** Scadute, probabilmente raggiunte o in arrivo (il tagliando con i suoi piani conta una volta). */
   urgentCount: number;
@@ -95,7 +98,7 @@ export interface VehicleDues {
   next: NextDue[];
   /** Tutte le voci, ordinate per urgenza, con il tagliando come voce sola (scheda Scadenze, v1.1). */
   grouped: NextDue[];
-  /** Quante manutenzioni e quante scadenze amministrative sono senza data ("da completare"). */
+  /** Quante manutenzioni e quante scadenze amministrative sono senza data, contate come incompleteCount. */
   undated: { plans: number; deadlines: number };
   /** Km non aggiornati da più di 30 giorni. */
   kmStale: boolean;
@@ -150,7 +153,6 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
     })
     .sort(compareDue);
 
-  const all: Due[] = [...plans, ...deadlines].sort(compareDue);
   const lastReadingDate = km.last?.date ?? null;
 
   // Home e widget: il tagliando e i suoi piani diventano una voce sola.
@@ -168,6 +170,14 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
   }
   grouped.sort(compareDue);
 
+  // Senza data, come le chiede «Completa» (configura/[vehicleId].tsx): il tagliando una volta sola.
+  const undatedPlans = setupPlanQuestions(
+    plans.map((p) => p.plan),
+    plans.filter((p) => p.status === 'da_completare').map((p) => p.plan),
+    false,
+  ).asked.length;
+  const undatedDeadlines = deadlines.filter((d) => d.status === 'da_completare').length;
+
   return {
     vehicleId,
     today,
@@ -179,14 +189,11 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
     otherPlans: others,
     inactivePlans: allPlans.filter((p) => !p.active),
     deadlines,
-    incompleteCount: all.filter((d) => d.status === 'da_completare').length,
+    incompleteCount: undatedPlans + undatedDeadlines,
     urgentCount: grouped.filter((d) => URGENT.includes(d.status)).length,
     next: grouped.filter((d) => d.status !== 'da_completare').slice(0, 5),
     grouped,
-    undated: {
-      plans: plans.filter((d) => d.status === 'da_completare').length,
-      deadlines: deadlines.filter((d) => d.status === 'da_completare').length,
-    },
+    undated: { plans: undatedPlans, deadlines: undatedDeadlines },
     kmStale: lastReadingDate !== null && daysBetween(lastReadingDate, today) > STALE_KM_DAYS,
     needsRate: plans.some((p) => p.plan.intervalKm !== null) && (km.rate === null || km.rate.kmPerDay <= 0),
   };
@@ -197,36 +204,60 @@ export async function countUrgent(db: Db, vehicleId: string, today: IsoDate): Pr
   return (await loadVehicleDues(db, vehicleId, today)).urgentCount;
 }
 
-/* ---------- Scheda Scadenze divisa per urgenza (v1.1, SPEC.md P43) ---------- */
+/* ---------- Scheda Scadenze: «Prossima» e «Poi» (v1.1, SPEC.md P49) ---------- */
 
-export interface DueSections {
-  /** Scadute e probabilmente raggiunte. */
-  now: NextDue[];
-  /** In arrivo. */
-  soon: NextDue[];
-  /** A posto. */
-  ok: NextDue[];
-  /** Il tagliando quando è ancora senza data: si vede sopra la riga "senza data". */
-  undatedTagliando: TagliandoDue | null;
+export interface DueLayout {
+  /** La voce più urgente (la scaduta, se ce n'è una, altrimenti la data più vicina): il riquadro «Prossima». */
+  next: NextDue | null;
+  /** Le altre scadute o probabilmente raggiunte, quando lo è anche la prossima: "e altre N scadute". */
+  overdue: NextDue[];
+  /** Tutte le altre con una data, dalla più vicina alla più lontana: «Poi». */
+  later: NextDue[];
 }
 
-/** Le voci (già in ordine di urgenza) divise in "Da fare ora", "Prossimamente", "Tutto a posto". */
-export function dueSections(grouped: readonly NextDue[]): DueSections {
-  const tagliando = grouped.find((d): d is TagliandoDue => d.kind === 'tagliando');
-  return {
-    now: grouped.filter((d) => d.status === 'scaduto' || d.status === 'probabile'),
-    soon: grouped.filter((d) => d.status === 'in_arrivo'),
-    ok: grouped.filter((d) => d.status === 'ok'),
-    undatedTagliando: tagliando && tagliando.status === 'da_completare' ? tagliando : null,
-  };
+function isLate(d: NextDue): boolean {
+  return d.status === 'scaduto' || d.status === 'probabile';
 }
 
-/** "12 manutenzioni senza data", "1 scadenza senza data"; null se non ce ne sono. */
-export function undatedText(undated: { plans: number; deadlines: number }): string | null {
+/** Per data (le voci senza data in fondo); a parità, per urgenza. */
+function byDate(a: NextDue, b: NextDue): number {
+  if (a.date !== b.date) {
+    if (a.date === null) return 1;
+    if (b.date === null) return -1;
+    return a.date < b.date ? -1 : 1;
+  }
+  return compareDue(a, b);
+}
+
+/** Le voci (già in ordine di urgenza) per la scheda Scadenze. Quelle "da completare" stanno nella riga in fondo. */
+export function dueLayout(grouped: readonly NextDue[]): DueLayout {
+  const dated = grouped.filter((d) => d.status !== 'da_completare');
+  const next = dated[0] ?? null;
+  const overdue = next && isLate(next) ? dated.slice(1).filter(isLate) : [];
+  const later = dated.slice(1).filter((d) => !overdue.includes(d)).sort(byDate);
+  return { next, overdue, later };
+}
+
+/** La prossima è vicina (scaduta, probabilmente raggiunta o in arrivo): il riquadro mostra il pulsante. */
+export function isNear(due: NextDue): boolean {
+  return URGENT.includes(due.status);
+}
+
+/**
+ * La riga in fondo e l'avviso in Home: "3 voci senza data" e sotto cosa serve. Le scadenze si
+ * chiedono "quando scadono", le manutenzioni "quando le hai fatte". Null se non ce ne sono.
+ */
+export function undatedText(undated: { plans: number; deadlines: number }): { title: string; caption: string } | null {
   const total = undated.plans + undated.deadlines;
   if (total === 0) return null;
-  if (undated.deadlines === 0) return total === 1 ? '1 manutenzione senza data' : `${total} manutenzioni senza data`;
-  return total === 1 ? '1 scadenza senza data' : `${total} scadenze senza data`;
+  const title = total === 1 ? '1 voce senza data' : `${total} voci senza data`;
+  const caption =
+    undated.deadlines === 0
+      ? "Dimmi quando le hai fatte l'ultima volta"
+      : undated.plans === 0
+        ? 'Dimmi quando scadono'
+        : "Dimmi quando le hai fatte l'ultima volta e quando scadono";
+  return { title, caption };
 }
 
 /**

@@ -1,11 +1,12 @@
 /**
- * Scheda Scadenze (SPEC.md §6.2, S5). Dalla v1.1 (P43, scelte dell'utente del 09/12/2026):
- * - in cima, se servono, una striscia sottile "Aggiorna i km per stimare meglio";
- * - le voci divise per urgenza, manutenzioni e amministrative insieme: "Da fare ora" (scadute e
- *   probabilmente raggiunte), "Prossimamente" (in arrivo), "Tutto a posto"; sezioni vuote nascoste;
- * - righe compatte con il pallino dello stato (components/due-row.tsx, DueLine);
+ * Scheda Scadenze (SPEC.md §6.2, S5). Dalla v1.1 rifatta da zero con l'utente (P49,
+ * PROGETTO-SCADENZE-09-12-2026):
+ * - in cima la striscia "Aggiorna i km per stimare meglio", solo se i km hanno più di 30 giorni;
+ * - il riquadro «Prossima» (components/due-row.tsx, NextDueCard): la voce più urgente, con il pulsante
+ *   giusto se è vicina; se ne sono scadute altre, sotto "e altre N scadute", che si apre;
+ * - «Poi»: tutte le altre, manutenzioni e scadenze insieme, per data, righe compatte con il pallino;
  * - il tagliando è una riga sola che apre la sua pagina (app/tagliando/[vehicleId].tsx);
- * - le voci senza data raccolte in fondo in una riga sola ("12 manutenzioni senza data · Completa").
+ * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa").
  * Dal widget e dalla Home arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
  * "?apri=tagliando-<id>": la pagina si apre sopra questa scheda, così "Indietro" torna all'elenco.
  */
@@ -14,9 +15,9 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
-import { DueLine, openDue } from '@/components/due-row';
+import { DueLine, NextDueCard, openDue } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
-import { dueSections, undatedText, type NextDue } from '@/db/dues';
+import { dueLayout, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
 import { markTagliandoReviewed } from '@/db/tagliando';
 import { addStandardPlansToVehicle } from '@/db/vehicles';
@@ -38,6 +39,7 @@ export default function DeadlinesScreen() {
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues, error } = useVehicleDues(vehicleId);
   const [creating, setCreating] = useState(false);
+  const [overdueOpen, setOverdueOpen] = useState(false);
   const { apri } = useLocalSearchParams<{ apri?: string }>();
 
   useEffect(() => {
@@ -71,9 +73,9 @@ export default function DeadlinesScreen() {
   const otherVehicles = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
   const proposed = basePlans(selectedVehicle.fuelType, selectedVehicle);
   const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase();
-  const sections = dueSections(dues.grouped);
+  const { next, overdue, later } = dueLayout(dues.grouped);
   const undated = undatedText(dues.undated);
-  const nothing = sections.now.length + sections.soon.length + sections.ok.length === 0;
+  const kmOld = dues.kmStale && dues.plans.some((p) => p.plan.intervalKm !== null);
 
   const createProposed = async () => {
     if (creating || proposed.length === 0) return;
@@ -103,19 +105,9 @@ export default function DeadlinesScreen() {
     }
   };
 
-  const section = (title: string, items: NextDue[]) =>
-    items.length === 0 ? null : (
-      <View>
-        <SectionTitle>{title}</SectionTitle>
-        {items.map((due) => (
-          <DueLine key={`${due.kind}-${due.id}`} due={due} today={dues.today} onPress={() => openDue(due, selectedVehicle.id)} />
-        ))}
-      </View>
-    );
-
   return (
     <Screen>
-      {dues.needsRate ? (
+      {kmOld ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/km')}
@@ -141,44 +133,73 @@ export default function DeadlinesScreen() {
         </Card>
       ) : null}
 
-      {section('Da fare ora', sections.now)}
-      {section('Prossimamente', sections.soon)}
-      {section('Tutto a posto', sections.ok)}
-      {nothing && !undated ? (
+      {next ? (
+        <View>
+          <SectionTitle>Prossima</SectionTitle>
+          <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
+            {overdue.length > 0 ? (
+              <View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: overdueOpen }}
+                  onPress={() => setOverdueOpen((o) => !o)}
+                  style={styles.more}>
+                  <AppText color={palette.danger} style={[styles.bold, styles.flex]}>
+                    {overdue.length === 1 ? "e un'altra scaduta" : `e altre ${overdue.length} scadute`}
+                  </AppText>
+                  <Icon name={overdueOpen ? 'expand_less' : 'expand_more'} color={palette.danger} />
+                </Pressable>
+                {overdueOpen
+                  ? overdue.map((due) => (
+                      <DueLine
+                        key={`${due.kind}-${due.id}`}
+                        due={due}
+                        today={dues.today}
+                        onPress={() => openDue(due, selectedVehicle.id)}
+                      />
+                    ))
+                  : null}
+              </View>
+            ) : null}
+          </NextDueCard>
+        </View>
+      ) : null}
+
+      {later.length > 0 ? (
+        <View>
+          <SectionTitle>Poi</SectionTitle>
+          {later.map((due) => (
+            <DueLine key={`${due.kind}-${due.id}`} due={due} today={dues.today} onPress={() => openDue(due, selectedVehicle.id)} />
+          ))}
+        </View>
+      ) : null}
+
+      {!next && !undated ? (
         <AppText color={palette.textSecondary}>
           Nessuna scadenza. Aggiungi una manutenzione (per esempio il cambio dell&apos;olio ogni 15.000 km) o una scadenza come
           assicurazione, bollo e revisione.
         </AppText>
       ) : null}
 
-      {sections.undatedTagliando || undated ? (
-        <Card style={{ gap: SPACING.xs }}>
-          {sections.undatedTagliando ? (
-            <DueLine
-              due={sections.undatedTagliando}
-              today={dues.today}
-              onPress={() => router.push({ pathname: '/tagliando/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
-            />
-          ) : null}
-          {undated ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${undated}: completa`}
-              onPress={() => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
-              style={styles.undated}>
-              <View style={[styles.question, { backgroundColor: palette.surfaceAlt }]}>
-                <Icon name="question_mark" size={18} color={palette.muted} />
-              </View>
-              <View style={styles.flex}>
-                <AppText style={styles.bold}>{undated}</AppText>
-                <AppText variant="caption">Dimmi quando le hai fatte l&apos;ultima volta</AppText>
-              </View>
-              <AppText color={palette.primary} style={styles.bold}>
-                Completa
-              </AppText>
-              <Icon name="chevron_right" color={palette.primary} />
-            </Pressable>
-          ) : null}
+      {undated ? (
+        <Card>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${undated.title}. ${undated.caption}. Completa`}
+            onPress={() => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
+            style={styles.undated}>
+            <View style={[styles.question, { backgroundColor: palette.surfaceAlt }]}>
+              <Icon name="question_mark" size={18} color={palette.muted} />
+            </View>
+            <View style={styles.flex}>
+              <AppText style={styles.bold}>{undated.title}</AppText>
+              <AppText variant="caption">{undated.caption}</AppText>
+            </View>
+            <AppText color={palette.primary} style={styles.bold}>
+              Completa
+            </AppText>
+            <Icon name="chevron_right" color={palette.primary} />
+          </Pressable>
         </Card>
       ) : null}
 
@@ -228,6 +249,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
   },
   undated: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
   question: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   bold: { fontWeight: '600' },
   actions: { flexDirection: 'row', gap: SPACING.sm },

@@ -5,18 +5,19 @@
  * grigio = da completare, verde = OK. L'icona invece ha il colore dell'ambito (visuals.tsx).
  */
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { nextDueSummary, type Due, type NextDue, type TagliandoDue } from '@/db/dues';
+import { isNear, nextDueSummary, type Due, type NextDue, type TagliandoDue } from '@/db/dues';
 import type { IsoDate } from '@/domain/clock';
-import { deadlineTitle } from '@/domain/deadline';
+import { deadlineTitle, doneVerb } from '@/domain/deadline';
 import { formatDate, groupThousands } from '@/domain/format';
-import { adminProgress, describeAdmin, describePlan, statusLabel, type DueStatus } from '@/domain/schedule';
+import { adminProgress, describeAdmin, describePlan, isTyreType, statusLabel, type DueStatus } from '@/domain/schedule';
 import type { Palette } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { AppText, Icon } from './ui';
+import { AppText, Button, Card, Icon } from './ui';
 import { AdminBubble, CategoryBubble } from './visuals';
 
 export function statusColor(status: DueStatus, palette: Palette): string {
@@ -240,7 +241,93 @@ export function DueLine({
   );
 }
 
+/** Il pulsante del riquadro «Prossima»: quello che chiude la voce (come nella sua pagina). */
+function nextAction(due: NextDue, vehicleId: string): { label: string; onPress: () => void } {
+  if (due.kind === 'tagliando') {
+    return {
+      label: 'Ho fatto il tagliando',
+      onPress: () => router.push({ pathname: '/intervento/nuovo', params: { lavoro: due.id } }),
+    };
+  }
+  if (due.kind === 'piano') {
+    return {
+      label: 'Ho fatto questo lavoro',
+      onPress: () => router.push({ pathname: '/intervento/nuovo', params: { lavoro: due.id } }),
+    };
+  }
+  const d = due.deadline;
+  // Revisione stimata dall'immatricolazione: prima si conferma la data, nella sua pagina.
+  if (d.isEstimated) return { label: 'Controlla la data', onPress: () => openDue(due, vehicleId) };
+  if (isTyreType(d.type)) {
+    return { label: 'Ho montato le gomme', onPress: () => router.push({ pathname: '/intervento/nuovo', params: { gomme: d.id } }) };
+  }
+  return { label: doneVerb(d.type).action, onPress: () => router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } }) };
+}
+
+/**
+ * Il riquadro «Prossima» in cima alle Scadenze (v1.1, SPEC.md P49): la voce più urgente, con quanto
+ * manca e la data. Se è vicina c'è il pulsante giusto ("Segna come pagata", "Ho fatto il tagliando"…);
+ * se è lontana, "Fino ad allora è tutto a posto" (scelta dell'utente del 09/12/2026). Toccando la parte
+ * in alto si apre la sua pagina. `children`: sotto, le altre scadute.
+ */
+export function NextDueCard({
+  due,
+  today,
+  vehicleId,
+  children,
+}: {
+  due: NextDue;
+  today: IsoDate;
+  vehicleId: string;
+  children?: ReactNode;
+}) {
+  const palette = usePalette();
+  const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
+  const summary = nextDueSummary(due, today);
+  const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
+  const feminine = due.kind === 'scadenza';
+  const near = isNear(due);
+  const action = near ? nextAction(due, vehicleId) : null;
+  return (
+    <Card style={{ gap: SPACING.md, borderColor: near ? statusColor(due.status, palette) : palette.border }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}: ${statusLabel(due.status, { feminine, dueToday })}, ${summary}. Apri`}
+        onPress={() => openDue(due, vehicleId)}
+        style={styles.nextHead}>
+        {due.kind === 'scadenza' ? (
+          <AdminBubble type={due.deadline.type} size={48} />
+        ) : (
+          <CategoryBubble
+            category={due.kind === 'tagliando' ? due.group.tagliando.plan.category : due.plan.category}
+            templateItemKey={due.kind === 'tagliando' ? due.group.tagliando.plan.templateItemKey : due.plan.templateItemKey}
+            size={48}
+          />
+        )}
+        <View style={styles.text}>
+          <View style={styles.titleRow}>
+            <AppText variant="subtitle" style={styles.flex} numberOfLines={2}>
+              {title}
+            </AppText>
+            <StatusBadge status={due.status} feminine={feminine} dueToday={dueToday} />
+          </View>
+          <AppText color={palette.text}>{summary}</AppText>
+        </View>
+        <Icon name="chevron_right" color={palette.textSecondary} />
+      </Pressable>
+      {action ? (
+        <Button label={action.label} icon="check" onPress={action.onPress} />
+      ) : (
+        <AppText variant="caption">Fino ad allora è tutto a posto.</AppText>
+      )}
+      {children}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  nextHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  flex: { flex: 1 },
   badge: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: SPACING.sm, paddingVertical: 1 },
   badgeText: { fontWeight: '600' },
   track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: SPACING.xs },

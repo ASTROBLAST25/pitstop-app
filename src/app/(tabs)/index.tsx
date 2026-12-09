@@ -15,7 +15,7 @@ import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
 import { DueRow, TagliandoRow } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
-import { countUrgent } from '@/db/dues';
+import { countUrgent, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { now, today } from '@/domain/clock';
@@ -208,7 +208,7 @@ export default function HomeScreen() {
         <Warning
           icon="playlist_add"
           color={palette.primary}
-          text={`Nessuna manutenzione: nella scheda Scadenze puoi creare quelle di solito previste per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase()}.`}
+          text={`Nessuna manutenzione: nella scheda Scadenze puoi creare quelle di base per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase()}.`}
           action="Vai alle scadenze"
           onPress={() => router.push('/scadenze')}
         />
@@ -217,7 +217,7 @@ export default function HomeScreen() {
         <Warning
           icon="edit_calendar"
           color={palette.muted}
-          text={`${dues.incompleteCount} ${dues.incompleteCount === 1 ? 'voce è' : 'voci sono'} da completare: senza la data dell'ultima volta non posso calcolare la scadenza.`}
+          text={`${undatedText(dues.undated)?.title ?? ''}: senza la data non posso avvisarti in tempo.`}
           action="Completa ora"
           onPress={openWizard}
         />

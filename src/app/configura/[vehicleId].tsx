@@ -56,8 +56,11 @@ interface Loaded {
   /** Il tagliando da chiedere e i piani "A ogni tagliando" che prendono la sua risposta. */
   tagliandoId: string | null;
   followers: PlanWithLastService[];
-  /** Voci da completare all'apertura, anche quelle non chieste (per il "Fatto!"). */
-  pendingCount: number;
+  /**
+   * Le voci senza data all'apertura, anche quelle non chieste, contate come nelle Scadenze (P49): il
+   * tagliando una volta, con i lavori che si fanno ogni volta. Per il "Fatto!".
+   */
+  undatedIds: string[];
 }
 
 export default function SetupWizardScreen() {
@@ -104,7 +107,10 @@ export default function SetupWizardScreen() {
           readings,
           tagliandoId: tagliando?.id ?? null,
           followers,
-          pendingCount: pending.length + pendingDeadlines.length,
+          undatedIds: [
+            ...pending.filter((p) => !followers.includes(p)).map((p) => p.id),
+            ...dues.deadlines.filter((d) => d.status === 'da_completare').map((d) => d.id),
+          ],
         });
     })();
     return () => {
@@ -168,10 +174,9 @@ export default function SetupWizardScreen() {
   }
 
   if (index >= steps.length) {
-    // Restano da completare le voci non chieste e quelle con «Non lo so»; i piani "A ogni tagliando"
-    // sono completati se è stato salvato il tagliando.
-    const tagliandoSaved = loaded.tagliandoId !== null && savedIds.includes(loaded.tagliandoId);
-    const left = loaded.pendingCount - savedIds.length - (tagliandoSaved ? loaded.followers.length : 0);
+    // Restano senza data le voci non chieste e quelle con «Non lo so» (i lavori a ogni tagliando
+    // contano con il tagliando, la revisione stimata non conta: ha già una data).
+    const left = loaded.undatedIds.filter((id) => !savedIds.includes(id)).length;
     return (
       <Screen>
         <Card>
@@ -180,7 +185,7 @@ export default function SetupWizardScreen() {
           <AppText>
             {left === 0
               ? 'Tutte le date sono inserite: nella scheda Scadenze vedi quando tocca a ciascun lavoro.'
-              : `${left} ${left === 1 ? 'voce resta' : 'voci restano'} «da completare». Le trovi nella scheda Scadenze, con il pulsante «Completa ora».`}
+              : `${left} ${left === 1 ? 'voce resta' : 'voci restano'} senza data. Le trovi in fondo alla scheda Scadenze: tocca «Completa».`}
           </AppText>
         </Card>
         <Button label="Vai alla Home" icon="home" onPress={finish} />

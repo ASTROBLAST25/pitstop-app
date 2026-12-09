@@ -1,42 +1,60 @@
-/** Test: scheda Scadenze divisa per urgenza e riga "senza data" (v1.1, SPEC.md P43). Solo calcoli. */
-import { dueSections, nextDueSummary, undatedText, type NextDue } from '../dues';
+/** Test: scheda Scadenze con «Prossima», «Poi» e la riga "senza data" (v1.1, SPEC.md P49). Solo calcoli. */
+import { dueLayout, isNear, nextDueSummary, undatedText, type NextDue } from '../dues';
 
 const TODAY = '2026-12-09';
 
-function item(kind: NextDue['kind'], id: string, status: NextDue['status']): NextDue {
-  return { kind, id, status, date: null, kmLeft: null } as unknown as NextDue;
+function item(kind: NextDue['kind'], id: string, status: NextDue['status'], date: string | null = null): NextDue {
+  return { kind, id, status, date, kmLeft: null } as unknown as NextDue;
 }
+const ids = (list: NextDue[]) => list.map((d) => d.id);
 
-describe('dueSections', () => {
-  test('divide per stato, tiene l\'ordine e lascia fuori quelle senza data', () => {
-    const s = dueSections([
-      item('piano', 'a', 'scaduto'),
-      item('scadenza', 'b', 'probabile'),
-      item('tagliando', 't', 'in_arrivo'),
-      item('piano', 'c', 'da_completare'),
-      item('scadenza', 'd', 'ok'),
-      item('piano', 'e', 'ok'),
+describe('dueLayout', () => {
+  test('prossima la più urgente; le altre scadute a parte; poi per data; senza data fuori', () => {
+    // In ordine di urgenza, come grouped.
+    const l = dueLayout([
+      item('piano', 'a', 'scaduto', '2026-11-01'),
+      item('scadenza', 'b', 'scaduto', '2026-12-01'),
+      item('piano', 'c', 'probabile', '2026-12-05'),
+      item('tagliando', 't', 'in_arrivo', '2026-12-20'),
+      item('piano', 'x', 'da_completare'),
+      item('scadenza', 'e', 'ok', '2027-04-15'),
+      item('scadenza', 'd', 'ok', '2027-01-31'),
     ]);
-    expect(s.now.map((d) => d.id)).toEqual(['a', 'b']);
-    expect(s.soon.map((d) => d.id)).toEqual(['t']);
-    expect(s.ok.map((d) => d.id)).toEqual(['d', 'e']);
-    expect(s.undatedTagliando).toBeNull();
+    expect(l.next?.id).toBe('a');
+    expect(ids(l.overdue)).toEqual(['b', 'c']);
+    expect(ids(l.later)).toEqual(['t', 'd', 'e']);
   });
 
-  test('il tagliando senza data si tiene a parte', () => {
-    const s = dueSections([item('tagliando', 't', 'da_completare')]);
-    expect(s.undatedTagliando?.id).toBe('t');
-    expect([...s.now, ...s.soon, ...s.ok]).toEqual([]);
+  test('la prossima non scaduta: nessuna "altre scadute"; le voci a km senza data in fondo a «Poi»', () => {
+    const l = dueLayout([
+      item('scadenza', 'a', 'in_arrivo', '2026-12-17'),
+      item('piano', 'k', 'ok'),
+      item('piano', 'b', 'ok', '2027-03-01'),
+    ]);
+    expect(l.next?.id).toBe('a');
+    expect(l.overdue).toEqual([]);
+    expect(ids(l.later)).toEqual(['b', 'k']);
+  });
+
+  test('tutto senza data: niente prossima', () => {
+    expect(dueLayout([item('tagliando', 't', 'da_completare')])).toEqual({ next: null, overdue: [], later: [] });
+    expect(dueLayout([])).toEqual({ next: null, overdue: [], later: [] });
+  });
+
+  test('il pulsante solo se è vicina', () => {
+    expect(isNear(item('scadenza', 'a', 'scaduto'))).toBe(true);
+    expect(isNear(item('scadenza', 'a', 'probabile'))).toBe(true);
+    expect(isNear(item('scadenza', 'a', 'in_arrivo'))).toBe(true);
+    expect(isNear(item('scadenza', 'a', 'ok'))).toBe(false);
   });
 });
 
 describe('undatedText', () => {
-  test('manutenzioni, scadenze, nessuna', () => {
+  test('voci; testo per manutenzioni, scadenze o entrambe', () => {
     expect(undatedText({ plans: 0, deadlines: 0 })).toBeNull();
-    expect(undatedText({ plans: 1, deadlines: 0 })).toBe('1 manutenzione senza data');
-    expect(undatedText({ plans: 12, deadlines: 0 })).toBe('12 manutenzioni senza data');
-    expect(undatedText({ plans: 0, deadlines: 1 })).toBe('1 scadenza senza data');
-    expect(undatedText({ plans: 3, deadlines: 1 })).toBe('4 scadenze senza data');
+    expect(undatedText({ plans: 1, deadlines: 0 })).toEqual({ title: '1 voce senza data', caption: "Dimmi quando le hai fatte l'ultima volta" });
+    expect(undatedText({ plans: 0, deadlines: 3 })).toEqual({ title: '3 voci senza data', caption: 'Dimmi quando scadono' });
+    expect(undatedText({ plans: 2, deadlines: 1 })?.caption).toBe("Dimmi quando le hai fatte l'ultima volta e quando scadono");
   });
 });
 

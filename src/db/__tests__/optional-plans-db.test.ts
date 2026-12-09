@@ -10,6 +10,7 @@ import { createOldVehicle } from '@/test-utils/old-vehicle';
 
 import { prepareDatabase, runMigrations, type Db } from '../database';
 import { MIGRATIONS } from '../migrations';
+import { loadVehicleDues } from '../dues';
 import { createPlan, listPlans } from '../plans';
 import { createVehicle } from '../vehicles';
 
@@ -103,6 +104,18 @@ describe('consigliate e tagliando fatto a mano', () => {
     const mine = [{ templateItemKey: null, serviceSlot: 'tagliando' as const }];
     expect(suggestedPlans('benzina', parts, mine).map((p) => p.key)).not.toContain('tagliando');
     expect(suggestedPlans('benzina', parts, []).map((p) => p.key)).toContain('tagliando');
+  });
+});
+
+describe('voci senza data (P49)', () => {
+  it('il tagliando senza data conta una volta, con i lavori che si fanno ogni volta; la cinghia a parte', async () => {
+    const db = createTestDb();
+    await prepareDatabase(db);
+    const id = await createVehicle(db, CAR, { initialKm: 120_000, today: '2026-12-09', planKeys: basePlans('benzina_gpl', CAR).map((p) => p.key) });
+    const dues = await loadVehicleDues(db, id, '2026-12-09');
+    expect(dues.plans.filter((p) => p.status === 'da_completare')).toHaveLength(7);
+    expect(dues.undated.plans).toBe(2);
+    expect(dues.incompleteCount).toBe(2 + dues.undated.deadlines);
   });
 });
 
