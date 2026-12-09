@@ -106,7 +106,7 @@ export default function ServiceDetailScreen() {
         ))}
         {planNames.length > 0 ? (
           <View style={styles.notes}>
-            <AppText variant="label">Piani eseguiti</AppText>
+            <AppText variant="label">Scadenze aggiornate</AppText>
             {planNames.map((name) => (
               <AppText key={name}>{`• ${name}`}</AppText>
             ))}

@@ -57,7 +57,7 @@ export default function PlanScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const palette = usePalette();
-  const { refresh, dataVersion, vehicles } = useAppState();
+  const { refresh, dataVersion, vehicles, selectedVehicle } = useAppState();
   const categoryOf = useCategoryInfo();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [missing, setMissing] = useState(false);
@@ -174,6 +174,13 @@ export default function PlanScreen() {
           <AppText color={palette.textSecondary}>Piano disattivato: nessuno stato e nessun avviso.</AppText>
         )}
       </Card>
+      {plan.active && plan.vehicleId === selectedVehicle?.id ? (
+        <Button
+          label={plan.serviceSlot === 'tagliando' ? 'Ho fatto il tagliando' : 'Ho fatto questo lavoro'}
+          icon="check"
+          onPress={() => router.push({ pathname: '/intervento/nuovo', params: { lavoro: plan.id } })}
+        />
+      ) : null}
       {calendarEvent ? (
         <Button
           label="Aggiungi al calendario"
@@ -196,7 +203,7 @@ export default function PlanScreen() {
         <AppText variant="subtitle">{`Interventi collegati (${history.length})`}</AppText>
         {history.length === 0 ? (
           <AppText variant="caption">
-            Nessuno. Quando registri un intervento, spunta questo piano tra i &quot;Piani eseguiti&quot;: la scadenza ripartirà da lì.
+            Nessuno. Quando registri un intervento, spunta questo lavoro in &quot;Cosa hai fatto?&quot;: la scadenza ripartirà da lì.
           </AppText>
         ) : (
           history.map((s) => (

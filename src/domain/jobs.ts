@@ -1,0 +1,324 @@
+/**
+ * "Cosa hai fatto?": l'elenco dei lavori da spuntare nel modulo dell'intervento (v1.1, SPEC.md P43).
+ *
+ * Al posto di "categoria" + "piani eseguiti", l'utente spunta i lavori fatti:
+ * - in vista i più comuni: Tagliando, Freni, Gomme, Carrozzeria e vetri, Altro lavoro;
+ * - sotto "Mostra altri lavori" il resto: le manutenzioni (piani) a sé, le categorie senza
+ *   manutenzioni (Batteria, le categorie dell'utente…) e, finché il Tagliando non è spuntato, i
+ *   pezzi del tagliando da soli (per esempio "solo l'olio").
+ * - Spuntando "Tagliando" si apre sotto l'elenco dei suoi pezzi (tranne i freni), già spuntati
+ *   quelli che toccano questa volta. I pezzi dei freni restano sotto "Freni", che si apre con i
+ *   suoi pezzi del tagliando già spuntati.
+ * - Spuntando "Freni" (o un'altra categoria con manutenzioni, come Gomme) si apre l'elenco dei suoi
+ *   pezzi, nessuno spuntato.
+ * - "Altro lavoro" chiede solo cosa è stato fatto: nessuna scadenza.
+ *
+ * Al salvataggio: le manutenzioni spuntate ripartono da questo intervento; la categoria (per i
+ * Costi) è quella del primo lavoro spuntato; il titolo si scrive da solo ("Tagliando + Pastiglie freni").
+ *
+ * Solo calcoli: nessun accesso ai dati.
+ */
+import { isInTagliando } from './tagliando';
+import { findTagliandoPlan, type ServiceSlot } from './standard-plans';
+
+export interface JobPlan {
+  id: string;
+  name: string;
+  category: string;
+  serviceSlot: ServiceSlot;
+  active: boolean;
+  position: number;
+  templateItemKey: string | null;
+}
+
+export interface JobCategory {
+  key: string;
+  label: string;
+  /** Tolta dai moduli dall'utente, o non adatta all'alimentazione dell'auto. */
+  hidden: boolean;
+}
+
+/** Una manutenzione da spuntare. */
+export interface PlanJob {
+  kind: 'plan';
+  plan: JobPlan;
+}
+
+/** Un lavoro di una categoria: senza pezzi (Carrozzeria) o con i suoi pezzi sotto (Freni, Tagliando). */
+export interface CategoryJob {
+  kind: 'category';
+  category: string;
+  label: string;
+  /** Solo per il Tagliando: il piano "È il tagliando", spuntato insieme alla voce. */
+  headPlan: JobPlan | null;
+  /** I pezzi che si aprono sotto quando la voce è spuntata. */
+  children: JobPlan[];
+}
+
+export interface AltroJob {
+  kind: 'altro';
+}
+
+export type Job = PlanJob | CategoryJob | AltroJob;
+
+export interface JobList {
+  /** Sempre in vista. */
+  common: Job[];
+  /** Sotto "Mostra altri lavori". */
+  more: Job[];
+}
+
+const COMMON_CATEGORIES = ['tagliando', 'freni', 'gomme', 'carrozzeria'] as const;
+
+/** Lo stato delle spunte. */
+export interface JobSelection {
+  /** Voci di categoria spuntate (comprese 'altro' e le categorie senza pezzi). */
+  categories: string[];
+  /** Manutenzioni spuntate. */
+  planIds: string[];
+  /** "Cosa è stato fatto?" per Altro lavoro. */
+  altroText: string;
+}
+
+export const EMPTY_SELECTION: JobSelection = { categories: [], planIds: [], altroText: '' };
+
+function byPosition(a: JobPlan, b: JobPlan): number {
+  return a.position - b.position;
+}
+
+/** Il piano "È il tagliando" dell'auto, se c'è (tra quelli mostrati). */
+function tagliandoHead(plans: readonly JobPlan[]): JobPlan | null {
+  return findTagliandoPlan(plans.filter((p) => p.active));
+}
+
+/** I pezzi del tagliando: i piani "a ogni tagliando" e "quando tocca". */
+function tagliandoMembers(plans: readonly JobPlan[], head: JobPlan | null): JobPlan[] {
+  if (!head) return [];
+  return plans.filter((p) => p.id !== head.id && isInTagliando(p.serviceSlot));
+}
+
+/**
+ * Costruisce l'elenco dei lavori.
+ * @param plans le manutenzioni da mostrare: attive, più quelle già collegate all'intervento
+ * @param categories tutte le categorie nell'ordine dell'app
+ * @param tagliandoTicked se il Tagliando è spuntato (i suoi pezzi spariscono da "altri lavori")
+ */
+export function buildJobList(plans: readonly JobPlan[], categories: readonly JobCategory[], tagliandoTicked: boolean): JobList {
+  const order = (key: string) => {
+    const i = categories.findIndex((c) => c.key === key);
+    return i < 0 ? categories.length : i;
+  };
+  const sorted = [...plans].sort(byPosition);
+  const head = tagliandoHead(sorted);
+  // I pezzi del tagliando in ordine di parte (olio e filtri, candele, …), come nelle Scadenze.
+  const members = tagliandoMembers(sorted, head).sort((a, b) => order(a.category) - order(b.category) || byPosition(a, b));
+  const labelOf = (key: string) => categories.find((c) => c.key === key)?.label ?? key;
+  const hiddenOf = (key: string) => categories.find((c) => c.key === key)?.hidden ?? true;
+  const plansOf = (key: string) => sorted.filter((p) => p.category === key && p.id !== head?.id);
+
+  const common: Job[] = [];
+  for (const key of COMMON_CATEGORIES) {
+    if (key === 'tagliando') {
+      if (!head && hiddenOf(key)) continue;
+      common.push({
+        kind: 'category',
+        category: key,
+        label: labelOf(key),
+        headPlan: head,
+        children: members.filter((p) => p.category !== 'freni'),
+      });
+      continue;
+    }
+    const children = plansOf(key);
+    if (children.length === 0 && hiddenOf(key)) continue;
+    common.push({ kind: 'category', category: key, label: labelOf(key), headPlan: null, children });
+  }
+  common.push({ kind: 'altro' });
+
+  // Altri lavori: le manutenzioni delle altre categorie (i pezzi del tagliando solo se il
+  // Tagliando non è spuntato), in ordine di categoria; poi le categorie senza manutenzioni.
+  const commonKeys = new Set<string>(COMMON_CATEGORIES);
+  const singles = sorted
+    .filter((p) => p.id !== head?.id && !(commonKeys.has(p.category) && p.category !== 'tagliando'))
+    .filter((p) => !(tagliandoTicked && members.includes(p)))
+    // Un piano della categoria Tagliando che non è un pezzo del tagliando (un secondo tagliando?) resta a sé.
+    .sort((a, b) => order(a.category) - order(b.category) || byPosition(a, b));
+  const more: Job[] = singles.map((plan) => ({ kind: 'plan', plan }));
+  for (const c of categories) {
+    if (commonKeys.has(c.key) || c.key === 'altro' || c.hidden) continue;
+    if (sorted.some((p) => p.category === c.key)) continue;
+    more.push({ kind: 'category', category: c.key, label: c.label, headPlan: null, children: [] });
+  }
+  return { common, more };
+}
+
+/** Le voci del Tagliando e dei Freni, se ci sono. */
+function findCategoryJob(list: JobList, key: string): CategoryJob | null {
+  const job = list.common.find((j) => j.kind === 'category' && j.category === key);
+  return job && job.kind === 'category' ? job : null;
+}
+
+/**
+ * Spunta o toglie una voce di categoria.
+ * - Tagliando: spunta anche il piano del tagliando e i pezzi da fare questa volta (quelli "a ogni
+ *   tagliando" e quelli "quando tocca" che toccano), compresi quelli dei freni, che aprono "Freni".
+ *   Togliendolo, si tolgono il tagliando e tutti i suoi pezzi.
+ * - Le altre con pezzi: togliendole si tolgono anche i pezzi.
+ */
+export function toggleCategoryJob(
+  selection: JobSelection,
+  job: CategoryJob,
+  plans: readonly JobPlan[],
+  isDueThisTime: (plan: JobPlan) => boolean,
+): JobSelection {
+  const on = selection.categories.includes(job.category);
+  const categories = new Set(selection.categories);
+  const planIds = new Set(selection.planIds);
+
+  if (job.category === 'tagliando' && job.headPlan) {
+    const members = tagliandoMembers(plans, job.headPlan).filter((p) => p.active);
+    if (on) {
+      categories.delete('tagliando');
+      planIds.delete(job.headPlan.id);
+      // I pezzi dei freni "quando tocca" restano: sono sotto Freni e l'utente li può aver spuntati lui.
+      for (const p of members) if (p.category !== 'freni' || p.serviceSlot === 'ogni') planIds.delete(p.id);
+      // Freni rimasto senza pezzi spuntati: si chiude anche lui, se l'aveva aperto il tagliando.
+      const brakes = plans.filter((p) => p.category === 'freni');
+      if (brakes.length > 0 && !brakes.some((p) => planIds.has(p.id))) categories.delete('freni');
+    } else {
+      categories.add('tagliando');
+      planIds.add(job.headPlan.id);
+      for (const p of members) {
+        if (p.serviceSlot === 'ogni' || isDueThisTime(p)) {
+          planIds.add(p.id);
+          if (p.category === 'freni') categories.add('freni');
+        }
+      }
+    }
+  } else if (on) {
+    categories.delete(job.category);
+    for (const p of job.children) planIds.delete(p.id);
+  } else {
+    categories.add(job.category);
+  }
+
+  return { ...selection, categories: [...categories], planIds: [...planIds] };
+}
+
+export function togglePlanJob(selection: JobSelection, planId: string): JobSelection {
+  const planIds = selection.planIds.includes(planId)
+    ? selection.planIds.filter((id) => id !== planId)
+    : [...selection.planIds, planId];
+  return { ...selection, planIds };
+}
+
+export function toggleAltro(selection: JobSelection): JobSelection {
+  const categories = selection.categories.includes('altro')
+    ? selection.categories.filter((c) => c !== 'altro')
+    : [...selection.categories, 'altro'];
+  return { ...selection, categories };
+}
+
+export function isJobTicked(selection: JobSelection, job: Job): boolean {
+  if (job.kind === 'plan') return selection.planIds.includes(job.plan.id);
+  if (job.kind === 'altro') return selection.categories.includes('altro');
+  return selection.categories.includes(job.category);
+}
+
+export const MAX_TITLE_LENGTH = 80;
+
+function shorten(text: string): string {
+  return text.length <= MAX_TITLE_LENGTH ? text : `${text.slice(0, MAX_TITLE_LENGTH - 1).trimEnd()}…`;
+}
+
+/** Le parti del titolo e la categoria di ogni lavoro spuntato, nell'ordine dell'elenco. */
+function tickedParts(list: JobList, selection: JobSelection, plans: readonly JobPlan[]): { text: string; category: string }[] {
+  const parts: { text: string; category: string }[] = [];
+  const tagliando = findCategoryJob(list, 'tagliando');
+  const tagliandoOn = tagliando !== null && selection.categories.includes('tagliando');
+  // Nel titolo bastano "Tagliando": i pezzi che si fanno a ogni tagliando non si ripetono.
+  const members = tagliandoOn ? tagliandoMembers(plans, tagliando.headPlan).filter((p) => p.serviceSlot === 'ogni') : [];
+
+  // "Altro lavoro" per ultimo: prima i lavori con un nome preciso.
+  const ordered = [...list.common.filter((j) => j.kind !== 'altro'), ...list.more, ...list.common.filter((j) => j.kind === 'altro')];
+  for (const job of ordered) {
+    if (!isJobTicked(selection, job)) continue;
+    if (job.kind === 'altro') {
+      parts.push({ text: selection.altroText.trim() || 'Altro', category: 'altro' });
+    } else if (job.kind === 'plan') {
+      parts.push({ text: job.plan.name, category: job.plan.category });
+    } else if (job.category === 'tagliando') {
+      parts.push({ text: job.label, category: job.category });
+    } else if (job.children.length === 0) {
+      parts.push({ text: job.label, category: job.category });
+    } else {
+      // Freni, Gomme…: i pezzi spuntati, senza quelli già fatti col tagliando.
+      const ticked = job.children.filter((p) => selection.planIds.includes(p.id));
+      const extra = ticked.filter((p) => !members.includes(p));
+      if (ticked.length === 0) parts.push({ text: job.label, category: job.category });
+      else if (extra.length === 0) continue;
+      else if (extra.length <= 2) for (const p of extra) parts.push({ text: p.name, category: job.category });
+      else parts.push({ text: job.label, category: job.category });
+    }
+  }
+  return parts;
+}
+
+export interface JobSummary {
+  /** Categoria dell'intervento (per i Costi): quella del primo lavoro spuntato; null se nessuno. */
+  category: string | null;
+  /** Titolo scritto da solo, al massimo 80 caratteri. */
+  title: string;
+  /** Le manutenzioni che ripartono da questo intervento. */
+  planIds: string[];
+}
+
+/** Riassume le spunte per il salvataggio. */
+export function summarizeJobs(list: JobList, selection: JobSelection, plans: readonly JobPlan[]): JobSummary {
+  const parts = tickedParts(list, selection, plans);
+  const known = new Set(plans.map((p) => p.id));
+  const planIds = selection.planIds.filter((id) => known.has(id));
+  return {
+    category: parts[0]?.category ?? null,
+    title: shorten(parts.map((p) => p.text).join(' + ')),
+    planIds,
+  };
+}
+
+/**
+ * Le spunte di un intervento già salvato: dalle manutenzioni collegate e dalla sua categoria.
+ * Il titolo che non è quello scritto da solo (interventi di prima, con la descrizione) finisce in
+ * "Altro lavoro", così non si perde.
+ */
+export function selectionFromRecord(
+  record: { category: string; title: string },
+  linkedPlanIds: readonly string[],
+  plans: readonly JobPlan[],
+  categories: readonly JobCategory[],
+): JobSelection {
+  const head = tagliandoHead(plans);
+  const cats = new Set<string>();
+  const linked = plans.filter((p) => linkedPlanIds.includes(p.id));
+  if (head && linkedPlanIds.includes(head.id)) cats.add('tagliando');
+  for (const p of linked) {
+    if (p.category === 'freni' || p.category === 'gomme') cats.add(p.category);
+  }
+  const withPlans = (key: string) => plans.some((p) => p.category === key);
+  if (record.category === 'altro') cats.add('altro');
+  else if (COMMON_CATEGORIES.includes(record.category as (typeof COMMON_CATEGORIES)[number])) {
+    if (record.category !== 'tagliando' || !head || cats.has('tagliando')) cats.add(record.category);
+  } else if (!withPlans(record.category)) cats.add(record.category);
+
+  let selection: JobSelection = { categories: [...cats], planIds: [...linkedPlanIds], altroText: '' };
+  const list = buildJobList(plans, categories, cats.has('tagliando'));
+  const withoutAltro = summarizeJobs(list, { ...selection, categories: selection.categories.filter((c) => c !== 'altro') }, plans).title;
+
+  if (record.title === withoutAltro && !cats.has('altro')) return selection;
+  if (withoutAltro && record.title.startsWith(`${withoutAltro} + `)) {
+    selection = { ...selection, categories: [...new Set([...selection.categories, 'altro'])], altroText: record.title.slice(withoutAltro.length + 3) };
+  } else if (record.title !== withoutAltro) {
+    const text = record.category === 'altro' && record.title === 'Altro' ? '' : record.title;
+    selection = { ...selection, categories: [...new Set([...selection.categories, 'altro'])], altroText: text };
+  }
+  return selection;
+}

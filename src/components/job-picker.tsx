@@ -1,0 +1,190 @@
+/**
+ * "Cosa hai fatto?" nel modulo dell'intervento (v1.1, SPEC.md P43): i lavori da spuntare.
+ * La logica (cosa si apre, cosa si spunta da solo) è in domain/jobs.ts.
+ */
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { CategoryJob, Job, JobList, JobPlan, JobSelection } from '@/domain/jobs';
+import { isJobTicked } from '@/domain/jobs';
+import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+import { CategoryBubble } from './visuals';
+import { AppText, Card, Icon, TextField } from './ui';
+
+function CheckBox({ checked }: { checked: boolean }) {
+  const palette = usePalette();
+  return (
+    <View
+      style={[
+        styles.checkBox,
+        { borderColor: checked ? palette.primary : palette.muted, backgroundColor: checked ? palette.primary : 'transparent' },
+      ]}>
+      {checked ? <Icon name="check" size={18} color={palette.onPrimary} /> : null}
+    </View>
+  );
+}
+
+/** Riga di un lavoro: casella, icona dell'ambito, nome. */
+function JobRow({
+  label,
+  subtitle,
+  category,
+  templateItemKey = null,
+  checked,
+  onPress,
+  indent = false,
+}: {
+  label: string;
+  subtitle?: string;
+  category: string | null;
+  templateItemKey?: string | null;
+  checked: boolean;
+  onPress: () => void;
+  indent?: boolean;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={[styles.row, indent ? styles.indent : null]}>
+      <CheckBox checked={checked} />
+      {category !== null ? <CategoryBubble category={category} templateItemKey={templateItemKey} size={indent ? 28 : 32} /> : null}
+      <View style={styles.text}>
+        <AppText>{label}</AppText>
+        {subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export function JobPicker({
+  list,
+  selection,
+  error,
+  altroError,
+  childSubtitle,
+  onToggleCategory,
+  onTogglePlan,
+  onToggleAltro,
+  onAltroText,
+}: {
+  list: JobList;
+  selection: JobSelection;
+  /** "Spunta almeno un lavoro." */
+  error?: string;
+  /** "Scrivi cosa è stato fatto." */
+  altroError?: string;
+  /** Il testo piccolo sotto un pezzo (Tagliando: "Tocca questa volta"…). */
+  childSubtitle: (parent: CategoryJob, plan: JobPlan) => string | undefined;
+  onToggleCategory: (job: CategoryJob) => void;
+  onTogglePlan: (planId: string) => void;
+  onToggleAltro: () => void;
+  onAltroText: (text: string) => void;
+}) {
+  const palette = usePalette();
+  const moreTicked = list.more.some((j) => isJobTicked(selection, j));
+  const [showMore, setShowMore] = useState(moreTicked);
+  const moreOpen = showMore || moreTicked;
+
+  const renderJob = (job: Job) => {
+    const checked = isJobTicked(selection, job);
+    if (job.kind === 'altro') {
+      return (
+        <View key="altro">
+          <JobRow label="Altro lavoro" category="altro" checked={checked} onPress={onToggleAltro} />
+          {checked ? (
+            <View style={styles.indent}>
+              <TextField
+                label="Cosa è stato fatto?"
+                required
+                value={selection.altroText}
+                onChangeText={onAltroText}
+                error={altroError}
+                placeholder="Es. Sostituita lampadina anabbagliante"
+                maxLength={80}
+              />
+            </View>
+          ) : null}
+        </View>
+      );
+    }
+    if (job.kind === 'plan') {
+      return (
+        <JobRow
+          key={job.plan.id}
+          label={job.plan.name}
+          subtitle={job.plan.active ? undefined : 'Manutenzione disattivata'}
+          category={job.plan.category}
+          templateItemKey={job.plan.templateItemKey}
+          checked={checked}
+          onPress={() => onTogglePlan(job.plan.id)}
+        />
+      );
+    }
+    return (
+      <View key={job.category}>
+        <JobRow label={job.label} category={job.category} checked={checked} onPress={() => onToggleCategory(job)} />
+        {checked && job.children.length > 0 ? (
+          <View style={[styles.children, { borderLeftColor: palette.border }]}>
+            {job.children.map((plan) => (
+              <JobRow
+                key={plan.id}
+                indent
+                label={plan.name}
+                subtitle={childSubtitle(job, plan)}
+                category={null}
+                checked={selection.planIds.includes(plan.id)}
+                onPress={() => onTogglePlan(plan.id)}
+              />
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <Card style={{ gap: SPACING.xs }}>
+      <AppText variant="subtitle">Cosa hai fatto? *</AppText>
+      <AppText variant="caption">Spunta i lavori fatti: le loro scadenze ripartono da questa data e da questi km.</AppText>
+      {list.common.map(renderJob)}
+      {list.more.length > 0 ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: moreOpen }}
+            onPress={() => setShowMore((v) => !v)}
+            disabled={moreTicked}
+            style={styles.more}>
+            <AppText color={palette.primary} style={styles.moreText}>
+              {moreOpen ? 'Altri lavori' : `Mostra altri lavori (${list.more.length})`}
+            </AppText>
+            {moreTicked ? null : <Icon name={moreOpen ? 'expand_less' : 'expand_more'} color={palette.primary} />}
+          </Pressable>
+          {moreOpen ? list.more.map(renderJob) : null}
+        </>
+      ) : null}
+      {error ? (
+        <AppText variant="caption" color={palette.danger}>
+          {error}
+        </AppText>
+      ) : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48, paddingVertical: SPACING.xs },
+  checkBox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, gap: 2 },
+  indent: { paddingLeft: SPACING.md },
+  children: { marginLeft: 11, borderLeftWidth: 2, marginBottom: SPACING.xs },
+  more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 44 },
+  moreText: { fontWeight: '600' },
+});

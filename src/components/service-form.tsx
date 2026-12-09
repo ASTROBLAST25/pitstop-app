@@ -7,13 +7,10 @@
  *   finiscono in allegati/ solo quando si salva. Se si esce senza salvare vengono cancellate.
  * - I km vengono controllati rispetto alle altre letture (§7.1): bloccati se incoerenti,
  *   conferma se il salto è sospetto.
- * - "Piani eseguiti": i piani attivi del veicolo (più quelli già collegati, anche se disattivati).
- *   In un nuovo intervento sono spuntati quelli della stessa categoria, finché l'utente non tocca le caselle.
- * - Tagliando (v1.1): con la categoria "Tagliando" e piani legati al tagliando, i piani si vedono
- *   come in components/tagliando-plans.tsx. Già spuntati il tagliando, i piani "a ogni tagliando"
- *   e quelli "quando tocca" che toccano questa volta, in un elenco unico diviso per parte.
+ * - "Cosa hai fatto?" (v1.1, P43): i lavori da spuntare, al posto di categoria, descrizione e
+ *   "piani eseguiti" (components/job-picker.tsx, domain/jobs.ts). Categoria e titolo li scrive l'app.
+ *   Un nuovo intervento può partire con un lavoro già spuntato ("Ho fatto questo lavoro").
  */
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -25,14 +22,26 @@ import {
   saveServiceRecord,
   type Attachment,
 } from '@/db/services';
-import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { today } from '@/domain/clock';
 import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
 import {
+  buildJobList,
+  EMPTY_SELECTION,
+  selectionFromRecord,
+  summarizeJobs,
+  toggleAltro,
+  toggleCategoryJob,
+  togglePlanJob,
+  type CategoryJob,
+  type JobCategory,
+  type JobPlan,
+  type JobSelection,
+} from '@/domain/jobs';
+import {
+  categoryFitsFuel,
   filterWorkshopSuggestions,
   MAX_PHOTOS,
   validateServiceDraft,
-  visibleCategories,
   type ServiceCategory,
   type ServiceDraft,
   type ServiceField,
@@ -49,7 +58,6 @@ import {
 } from '@/storage/photos';
 import { findTagliandoPlan } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
-import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -57,11 +65,15 @@ import { usePalette } from '@/theme/use-palette';
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { PhotoThumb } from './photo-thumb';
-import { dueThisTime, TagliandoPlans, type TagliandoContext } from './tagliando-plans';
-import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
+import { JobPicker } from './job-picker';
+import { dueThisTime, type TagliandoContext } from './tagliando-plans';
+import { AppText, Button, Card, TextField } from './ui';
+
+/** Il lavoro già spuntato in un nuovo intervento: una manutenzione, o il tagliando. */
+export type InitialJob = { planId: string } | null;
 
 type Props =
-  | { mode: 'create'; vehicleId: string; defaultKm: number | null; onSaved: (id: string) => void }
+  | { mode: 'create'; vehicleId: string; defaultKm: number | null; initialJob?: InitialJob; onSaved: (id: string) => void }
   | {
       mode: 'edit';
       record: ServiceRecord;
@@ -105,12 +117,13 @@ export function ServiceForm(props: Props) {
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
   const fuel = vehicles.find((v) => v.id === vehicleId)?.fuelType ?? null;
   // Le categorie nascoste (P38) e quelle che non servono all'alimentazione dell'auto (v1.1) non
-  // si propongono, tranne quella che l'intervento ha già.
-  const categoryOptions = visibleCategories(categories, props.mode === 'edit' ? props.record.category : null, fuel).map((c) => ({
-    value: c.key,
+  // diventano lavori da spuntare, tranne quella che l'intervento ha già.
+  const currentCategory = props.mode === 'edit' ? props.record.category : null;
+  const jobCategories: JobCategory[] = categories.map((c) => ({
+    key: c.key,
     label: c.label,
+    hidden: c.key !== currentCategory && (c.hidden || !categoryFitsFuel(c.key, fuel)),
   }));
-  const canAddCategory = categories.filter((c) => c.custom).length < MAX_CUSTOM_CATEGORIES;
   const recordId = props.mode === 'edit' ? props.record.id : null;
 
   const [draft, setDraft] = useState<ServiceDraft>(() => initialDraft(props));
@@ -125,10 +138,11 @@ export function ServiceForm(props: Props) {
   // In un nuovo intervento i km proposti sono quelli attuali: valgono solo se la data è oggi.
   const defaultKmText = props.mode === 'create' && props.defaultKm !== null ? String(props.defaultKm) : '';
   const [kmTouched, setKmTouched] = useState(props.mode === 'edit');
-  const [plans, setPlans] = useState<PlanWithLastService[]>([]);
+  const [plans, setPlans] = useState<PlanWithLastService[] | null>(null);
   const [initialLinked] = useState<string[]>(() => (props.mode === 'edit' ? props.linkedPlanIds : []));
-  // null = l'utente non ha ancora toccato le caselle: valgono quelle proposte dalla categoria.
-  const [chosenPlans, setChosenPlans] = useState<string[] | null>(() => (props.mode === 'edit' ? props.linkedPlanIds : null));
+  // null finché non sono caricate le manutenzioni: poi le spunte di partenza.
+  const [selection, setSelection] = useState<JobSelection | null>(null);
+  const [altroError, setAltroError] = useState<string | undefined>(undefined);
 
   // Foto temporanee da cancellare se si esce senza salvare.
   const pendingRef = useRef<PendingPhoto[]>([]);
@@ -141,44 +155,72 @@ export function ServiceForm(props: Props) {
     listWorkshops(db).then(setWorkshops, () => setWorkshops([]));
   }, [db]);
 
-  useEffect(() => {
-    listPlans(db, vehicleId).then(setPlans, () => setPlans([]));
-  }, [db, vehicleId]);
 
-  const visiblePlans = plans.filter((p) => p.active || initialLinked.includes(p.id));
-  const tagliandoMode = draft.category === 'tagliando' && visiblePlans.some((p) => p.serviceSlot !== 'parte');
+  const visiblePlans = (plans ?? []).filter((p) => p.active || initialLinked.includes(p.id));
   const serviceKm = parseIntegerInput(draft.kmText);
   const tagliandoCtx: TagliandoContext = {
     tagliando: findTagliandoPlan(visiblePlans.filter((p) => p.active)),
     service: draft.date !== null && serviceKm !== null ? { date: draft.date, km: serviceKm } : null,
   };
-  const proposedPlans = tagliandoMode
-    ? visiblePlans.filter(
-        (p) =>
-          p.active &&
-          (p.serviceSlot === 'tagliando' || p.serviceSlot === 'ogni' || (p.serviceSlot === 'alterno' && dueThisTime(p, tagliandoCtx))),
-      )
-    : visiblePlans.filter((p) => p.active && p.category === draft.category);
-  const selectedPlans = chosenPlans ?? proposedPlans.map((p) => p.id);
-  const togglePlan = (id: string) => {
-    setChosenPlans(selectedPlans.includes(id) ? selectedPlans.filter((x) => x !== id) : [...selectedPlans, id]);
+  const planById = (id: string) => visiblePlans.find((p) => p.id === id);
+  const isDueThisTime = (plan: JobPlan) => {
+    const full = planById(plan.id);
+    return full !== undefined && plan.serviceSlot === 'alterno' && dueThisTime(full, tagliandoCtx);
+  };
+  const current = selection ?? EMPTY_SELECTION;
+  const jobList = buildJobList(visiblePlans, jobCategories, current.categories.includes('tagliando'));
+
+  /** Le spunte di partenza, appena caricate le manutenzioni. */
+  const initialSelection = (loaded: PlanWithLastService[]): JobSelection => {
+    const shown = loaded.filter((p) => p.active || initialLinked.includes(p.id));
+    if (props.mode === 'edit') return selectionFromRecord(props.record, props.linkedPlanIds, shown, jobCategories);
+    const start = props.initialJob ? shown.find((p) => p.id === props.initialJob?.planId) : undefined;
+    if (!start) return EMPTY_SELECTION;
+    const ctx: TagliandoContext = { ...tagliandoCtx, tagliando: findTagliandoPlan(shown.filter((p) => p.active)) };
+    const due = (plan: JobPlan) => {
+      const full = shown.find((p) => p.id === plan.id);
+      return full !== undefined && plan.serviceSlot === 'alterno' && dueThisTime(full, ctx);
+    };
+    // "Ho fatto il tagliando" spunta il Tagliando con i suoi pezzi; un pezzo dei Freni apre i Freni.
+    const list = buildJobList(shown, jobCategories, false);
+    const group = list.common.find(
+      (j): j is CategoryJob => j.kind === 'category' && (j.headPlan?.id === start.id || j.children.some((c) => c.id === start.id)),
+    );
+    if (group && group.headPlan?.id === start.id) return toggleCategoryJob(EMPTY_SELECTION, group, shown, due);
+    if (group) return togglePlanJob(toggleCategoryJob(EMPTY_SELECTION, group, shown, due), start.id);
+    return togglePlanJob(EMPTY_SELECTION, start.id);
+  };
+
+  useEffect(() => {
+    listPlans(db, vehicleId).then(
+      (loaded) => {
+        setPlans(loaded);
+        setSelection((prev) => prev ?? initialSelection(loaded));
+      },
+      () => {
+        setPlans([]);
+        setSelection((prev) => prev ?? EMPTY_SELECTION);
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- le spunte di partenza solo al primo caricamento
+  }, [db, vehicleId]);
+
+  const changeSelection = (next: JobSelection) => {
+    setSelection(next);
+    setErrors((prev) => ({ ...prev, category: undefined }));
+    setAltroError(undefined);
+  };
+
+  const childSubtitle = (parent: CategoryJob, plan: JobPlan): string | undefined => {
+    if (!plan.active) return 'Manutenzione disattivata';
+    if (parent.category !== 'tagliando' || plan.serviceSlot !== 'alterno') return undefined;
+    return isDueThisTime(plan) ? 'Tocca questa volta' : 'Non tocca questa volta';
   };
 
   const update = <K extends ServiceField>(field: K, value: ServiceDraft[K]) => {
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
-
-  // "+ Nuova" categoria: tornando qui, quella appena creata è già scelta (P38).
-  const [categoryRequest] = useState(newCategoryRequest);
-  useEffect(
-    () =>
-      onCategoryCreated(categoryRequest, (key) => {
-        setDraft((prev) => ({ ...prev, category: key as ServiceCategory }));
-        setErrors((prev) => ({ ...prev, category: undefined }));
-      }),
-    [categoryRequest],
-  );
 
   /**
    * Cambiando la data, i km proposti (quelli di oggi) non valgono più: si svuotano, così
@@ -224,10 +266,18 @@ export function ServiceForm(props: Props) {
   };
 
   const save = async () => {
-    if (saving || processing) return;
-    const result = validateServiceDraft(draft, { today: today() });
-    if (!result.ok) {
-      setErrors(result.errors);
+    if (saving || processing || selection === null) return;
+    const summary = summarizeJobs(jobList, selection, visiblePlans);
+    const result = validateServiceDraft(
+      { ...draft, category: summary.category as ServiceCategory | null, title: summary.title },
+      { today: today() },
+    );
+    const missingAltro = selection.categories.includes('altro') && !selection.altroText.trim();
+    if (!result.ok || missingAltro) {
+      const errs = result.ok ? {} : result.errors;
+      if (errs.category) errs.category = 'Spunta almeno un lavoro.';
+      setErrors(errs);
+      setAltroError(missingAltro ? 'Scrivi cosa è stato fatto.' : undefined);
       notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
@@ -259,7 +309,7 @@ export function ServiceForm(props: Props) {
           input,
           addPhotos: added,
           removeAttachmentIds: removedIds,
-          planIds: selectedPlans,
+          planIds: summary.planIds,
         });
       } catch (error) {
         deletePhotoFiles(added.map((a) => a.fileName));
@@ -280,8 +330,24 @@ export function ServiceForm(props: Props) {
 
   const suggestions = workshopFocused ? filterWorkshopSuggestions(workshops, draft.workshop) : [];
 
+  if (selection === null) {
+    return <AppText variant="caption">Carico i lavori…</AppText>;
+  }
+
   return (
     <View style={{ gap: SPACING.lg }}>
+      <JobPicker
+        list={jobList}
+        selection={selection}
+        error={errors.category}
+        altroError={altroError}
+        childSubtitle={childSubtitle}
+        onToggleCategory={(job) => changeSelection(toggleCategoryJob(selection, job, visiblePlans, isDueThisTime))}
+        onTogglePlan={(id) => changeSelection(togglePlanJob(selection, id))}
+        onToggleAltro={() => changeSelection(toggleAltro(selection))}
+        onAltroText={(text) => changeSelection({ ...selection, altroText: text })}
+      />
+
       <Card style={{ gap: SPACING.lg }}>
         <DateField
           label="Data"
@@ -309,32 +375,17 @@ export function ServiceForm(props: Props) {
               : "I km segnati sul contachilometri il giorno dell'intervento."
           }
         />
-        <ChoiceField<ServiceCategory>
-          label="Categoria"
-          required
-          options={categoryOptions}
-          value={draft.category}
-          onChange={(v) => update('category', v)}
-          error={errors.category}
-          extra={
-            canAddCategory
-              ? {
-                  label: 'Nuova',
-                  icon: 'add',
-                  accessibilityLabel: 'Nuova categoria',
-                  onPress: () => router.push({ pathname: '/impostazioni/categoria', params: { modulo: categoryRequest } }),
-                }
-              : undefined
-          }
-        />
+      </Card>
+
+      <Card style={{ gap: SPACING.lg }}>
         <TextField
-          label="Descrizione"
-          value={draft.title}
-          onChangeText={(t) => update('title', t)}
-          error={errors.title}
-          placeholder="Es. Tagliando con cambio olio"
-          maxLength={80}
-          hint="Facoltativa: se la lasci vuota uso il nome della categoria."
+          label="Costo (€)"
+          value={draft.costText}
+          onChangeText={(t) => update('costText', t)}
+          error={errors.costText}
+          keyboardType="decimal-pad"
+          placeholder="Es. 280,00"
+          hint="Facoltativo."
         />
         <View style={{ gap: SPACING.sm }}>
           <TextField
@@ -370,16 +421,8 @@ export function ServiceForm(props: Props) {
           ) : null}
         </View>
         <TextField
-          label="Costo (€)"
-          value={draft.costText}
-          onChangeText={(t) => update('costText', t)}
-          error={errors.costText}
-          keyboardType="decimal-pad"
-          placeholder="Es. 280,00"
-          hint="Facoltativo."
-        />
-        <TextField
           label="Note"
+          placeholder="Facoltative"
           value={draft.notes}
           onChangeText={(t) => update('notes', t)}
           error={errors.notes}
@@ -387,26 +430,6 @@ export function ServiceForm(props: Props) {
           maxLength={1000}
         />
       </Card>
-
-      {tagliandoMode ? (
-        <TagliandoPlans plans={visiblePlans} selected={selectedPlans} onToggle={togglePlan} ctx={tagliandoCtx} />
-      ) : visiblePlans.length > 0 ? (
-        <Card style={{ gap: SPACING.xs }}>
-          <AppText variant="subtitle">Piani eseguiti</AppText>
-          <AppText variant="caption">
-            Spunta i lavori fatti con questo intervento: le loro scadenze ripartono da questa data e da questi km.
-          </AppText>
-          {visiblePlans.map((plan) => (
-            <CheckRow
-              key={plan.id}
-              label={plan.name}
-              subtitle={plan.active ? undefined : 'Piano disattivato'}
-              checked={selectedPlans.includes(plan.id)}
-              onToggle={() => togglePlan(plan.id)}
-            />
-          ))}
-        </Card>
-      ) : null}
 
       <Card style={{ gap: SPACING.md }}>
         <AppText variant="subtitle">{`Foto della fattura (${photoCount}/${MAX_PHOTOS})`}</AppText>
