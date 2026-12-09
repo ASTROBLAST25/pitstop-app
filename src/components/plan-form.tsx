@@ -26,10 +26,11 @@ import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 const SLOT_OPTIONS = SERVICE_SLOTS.map((value) => ({ value, label: SERVICE_SLOT_LABELS[value] }));
 
 const SLOT_HINTS: Record<ServiceSlot, string> = {
-  tagliando: 'Questo piano è il tagliando: il suo avviso vale anche per i piani che si fanno a ogni tagliando.',
-  ogni: 'Registrando un tagliando è già spuntato. Non ha un avviso suo: basta quello del tagliando.',
-  alterno: 'Registrando un tagliando lo aggiungi con il pulsante +; quando tocca è già spuntato.',
-  parte: 'Un lavoro a parte, con il suo avviso.',
+  tagliando: 'Questo piano è il tagliando: nelle Scadenze raccoglie i piani che stanno nel tagliando, con un avviso solo.',
+  ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntato. Ti avvisa il tagliando.',
+  alterno:
+    "Sta nel tagliando, ma registrando un tagliando è già spuntato solo quando la sua scadenza è vicina. Ti avvisa il tagliando, oppure lui se scade prima.",
+  parte: 'Un lavoro a parte, in "Altra manutenzione", con il suo avviso.',
 };
 
 type Props =

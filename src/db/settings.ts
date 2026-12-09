@@ -41,6 +41,14 @@ export const SETTING_KEYS = {
   themePreference: 'theme_preference',
   /** Ultima versione dell'app di cui si sono viste le novità (v1.1, SPEC.md §6.2 S21), es. "1.1.0". */
   whatsNewSeenVersion: 'whats_new_seen_version',
+  /**
+   * Veicoli (id) per cui "Sistema il tagliando" è già stato visto: applicato, rimandato con
+   * "Non ora" o non necessario perché creati con i piani proposti (v1.1, SPEC.md §5.7).
+   * Viaggia con i dati.
+   */
+  tagliandoReviewed: 'tagliando_reviewed_vehicles',
+  /** Tendina "Tagliando" della scheda Scadenze aperta (true) o chiusa (v1.1, SPEC.md §6.2 S5). */
+  deadlinesTagliandoOpen: 'deadlines_tagliando_open',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
@@ -50,7 +58,8 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
  * Così ripristinare da Drive non scollega Drive, e su un telefono nuovo la spiegazione
  * delle notifiche compare comunque. Anche il blocco resta di questo telefono: ripristinare un
  * backup su un altro telefono non deve attivarlo da solo. Anche il tema scelto (P33), le
- * cartelle scelte per i backup e per i report PDF e le novità già viste sono di questo telefono.
+ * cartelle scelte per i backup e per i report PDF, le novità già viste e la tendina del tagliando
+ * aperta o chiusa sono di questo telefono.
  * Tutte le altre impostazioni viaggiano con i dati.
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
@@ -72,6 +81,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,
   SETTING_KEYS.whatsNewSeenVersion,
+  SETTING_KEYS.deadlinesTagliandoOpen,
 ]);
 
 export async function getSetting<T>(db: Db, key: SettingKey): Promise<T | null> {

@@ -37,8 +37,8 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
       {
         icon: 'build',
         accent: 'brown',
-        title: 'Tagliando più veloce',
-        text: 'Registrando un tagliando, i piani che si fanno a ogni tagliando sono già spuntati. Con il + aggiungi quelli che si fanno un tagliando sì e uno no.',
+        title: 'Il tagliando tutto insieme',
+        text: 'Nelle Scadenze il tagliando è una tendina con dentro olio, filtri, freni e gli altri piani. Registrando un tagliando sono già spuntati quelli da fare: togli o aggiungi quelli fatti davvero.',
       },
       {
         icon: 'local_gas_station',

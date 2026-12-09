@@ -1,11 +1,12 @@
 /**
  * Legge dal database i dati che servono per calcolare le notifiche (SPEC.md §7.5):
- * veicoli non archiviati, letture km, piani (con la base già scelta) e scadenze aperte. I piani
- * "a ogni tagliando" di un'auto con il tagliando attivo non hanno avvisi propri (v1.1).
+ * veicoli non archiviati, letture km, piani (con la base già scelta) e scadenze aperte. Con un
+ * tagliando attivo e completo, lui e i suoi piani hanno un avviso solo, "Tagliando" (v1.1).
  * Il calcolo vero è in domain/notifications.ts.
  */
 import { deadlineTitle } from '@/domain/deadline';
 import type { NotificationVehicle } from '@/domain/notifications';
+import { isInTagliando } from '@/domain/tagliando';
 
 import type { Db } from './database';
 import { listOpenDeadlines } from './deadlines';
@@ -23,8 +24,11 @@ export async function loadNotificationVehicles(db: Db): Promise<NotificationVehi
         listPlans(db, vehicle.id),
         listOpenDeadlines(db, vehicle.id),
       ]);
-      // Un tagliando attivo con l'ultima volta nota: i piani "a ogni tagliando" non avvisano da soli.
-      const tagliandoNotifies = plans.some((p) => p.active && p.serviceSlot === 'tagliando' && planBase(p) !== null);
+      // Il tagliando del gruppo (come nelle Scadenze: il primo attivo "È il tagliando"), se completo.
+      const tagliando = plans
+        .filter((p) => p.active && p.serviceSlot === 'tagliando')
+        .sort((a, b) => a.position - b.position)[0];
+      const groupId = tagliando && planBase(tagliando) !== null ? tagliando.id : null;
       return {
         id: vehicle.id,
         name: vehicle.name,
@@ -36,7 +40,14 @@ export async function loadNotificationVehicles(db: Db): Promise<NotificationVehi
           active: plan.active,
           rule: { intervalKm: plan.intervalKm, intervalMonths: plan.intervalMonths },
           base: planBase(plan),
-          coveredByTagliando: tagliandoNotifies && plan.serviceSlot === 'ogni',
+          tagliandoRole:
+            groupId === null
+              ? undefined
+              : plan.id === groupId
+                ? ('tagliando' as const)
+                : isInTagliando(plan.serviceSlot)
+                  ? ('membro' as const)
+                  : undefined,
         })),
         deadlines: deadlines.map((d) => ({
           id: d.id,

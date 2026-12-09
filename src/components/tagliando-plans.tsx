@@ -2,26 +2,27 @@
  * Piani del tagliando nel modulo dell'intervento (v1.1, SPEC.md §6.2 S3), quando la categoria è
  * "Tagliando" e l'auto ha piani legati al tagliando.
  *
- * - "Piani del tagliando": sezione che si apre e si chiude (aperta all'inizio, scelta
- *   dell'utente). Dentro il tagliando stesso e i piani "a ogni tagliando", già spuntati, più i
- *   piani "un tagliando sì e uno no" aggiunti. Chiusa mostra "N piani spuntati".
- * - Pulsante "+": apre la pagina dei piani "un tagliando sì e uno no". Quelli che toccano questa
- *   volta sono già spuntati; accanto agli altri c'è l'ultima volta che sono stati fatti.
- * - "Altri piani": i lavori a parte, senza spunta, come prima.
+ * Dal 09/12/2026 (scelta dell'utente) un elenco unico, come la tendina della scheda Scadenze:
+ * - "Piani del tagliando", che si apre e si chiude (aperta all'inizio; chiusa mostra "N piani
+ *   spuntati"): il tagliando e i suoi piani divisi per parte. Già spuntati il tagliando, i piani
+ *   "a ogni tagliando" e quelli "quando tocca" che toccano questa volta; accanto agli altri
+ *   "quando tocca" l'ultima volta che sono stati fatti. Si toglie o si mette la spunta.
+ * - "Altri piani": i lavori a parte, senza spunta.
  */
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { planBase } from '@/db/dues';
 import type { PlanWithLastService } from '@/db/plans';
 import type { IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { alternateDueNow } from '@/domain/standard-plans';
+import { isInTagliando, partLabel, tagliandoParts } from '@/domain/tagliando';
+import { useCategoryInfo } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { AppText, Button, Card, CheckRow, Icon } from './ui';
+import { AppText, Card, CheckRow, Icon } from './ui';
 
 export interface TagliandoContext {
   /** Il piano "È il tagliando" dell'auto, per la regola "tocca questa volta". */
@@ -30,7 +31,7 @@ export interface TagliandoContext {
   service: { date: IsoDate; km: number } | null;
 }
 
-/** true se un piano "un tagliando sì e uno no" tocca a questo tagliando. */
+/** true se un piano "quando tocca" tocca a questo tagliando. */
 export function dueThisTime(plan: PlanWithLastService, ctx: TagliandoContext): boolean {
   if (!ctx.tagliando || !ctx.service) return false;
   const base = planBase(plan);
@@ -49,6 +50,12 @@ function lastTimeText(plan: PlanWithLastService): string {
     : `Fatto l'ultima volta il ${formatDate(base.date)}`;
 }
 
+function subtitleOf(plan: PlanWithLastService, ctx: TagliandoContext): string | undefined {
+  if (!plan.active) return 'Piano disattivato';
+  if (plan.serviceSlot !== 'alterno') return undefined;
+  return dueThisTime(plan, ctx) ? `Quando tocca · tocca questa volta` : `Quando tocca · ${lastTimeText(plan)}`;
+}
+
 export function TagliandoPlans({
   plans,
   selected,
@@ -62,22 +69,28 @@ export function TagliandoPlans({
   ctx: TagliandoContext;
 }) {
   const palette = usePalette();
+  const categoryOf = useCategoryInfo();
   const [open, setOpen] = useState(true);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  // Piani "uno sì e uno no" aggiunti con il "+": restano visibili anche togliendo la spunta.
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
 
-  const core = plans.filter((p) => p.serviceSlot === 'tagliando' || p.serviceSlot === 'ogni');
-  const alternates = plans.filter((p) => p.serviceSlot === 'alterno');
+  const heads = plans.filter((p) => p.serviceSlot === 'tagliando');
+  const members = plans.filter((p) => isInTagliando(p.serviceSlot));
   const others = plans.filter((p) => p.serviceSlot === 'parte');
-  const addedAlternates = alternates.filter((p) => shown.has(p.id) || selected.includes(p.id));
-  const inSection = [...core, ...addedAlternates];
-  const tickedInSection = inSection.filter((p) => selected.includes(p.id)).length;
+  const labelOf = (c: string) => categoryOf(c).label;
+  const parts = tagliandoParts(
+    members.map((plan) => ({ plan })),
+    labelOf,
+  );
+  const ticked = [...heads, ...members].filter((p) => selected.includes(p.id)).length;
 
-  const closePicker = () => {
-    setPickerOpen(false);
-    setShown((prev) => new Set([...prev, ...alternates.filter((p) => selected.includes(p.id)).map((p) => p.id)]));
-  };
+  const row = (plan: PlanWithLastService) => (
+    <CheckRow
+      key={plan.id}
+      label={plan.name}
+      subtitle={subtitleOf(plan, ctx)}
+      checked={selected.includes(plan.id)}
+      onToggle={() => onToggle(plan.id)}
+    />
+  );
 
   return (
     <>
@@ -85,47 +98,31 @@ export function TagliandoPlans({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          accessibilityLabel={`Piani del tagliando, ${tickedInSection} spuntati`}
+          accessibilityLabel={`Piani del tagliando, ${ticked} spuntati`}
           onPress={() => setOpen((v) => !v)}
           style={styles.header}>
           <View style={styles.flex}>
             <AppText variant="subtitle">Piani del tagliando</AppText>
-            <AppText variant="caption">{tickedInSection === 1 ? '1 piano spuntato' : `${tickedInSection} piani spuntati`}</AppText>
+            <AppText variant="caption">{ticked === 1 ? '1 piano spuntato' : `${ticked} piani spuntati`}</AppText>
           </View>
           <Icon name={open ? 'expand_less' : 'expand_more'} color={palette.textSecondary} />
         </Pressable>
         {open ? (
           <>
             <AppText variant="caption">
-              Già spuntati quelli che si fanno a ogni tagliando: togli la spunta a quelli non fatti. Le loro scadenze ripartono
-              da questa data e da questi km.
+              Già spuntati quelli da fare questa volta: togli la spunta a quelli non fatti e mettila a quelli fatti in più. Le
+              loro scadenze ripartono da questa data e da questi km.
             </AppText>
-            {inSection.map((plan) => (
-              <CheckRow
-                key={plan.id}
-                label={plan.name}
-                subtitle={
-                  !plan.active
-                    ? 'Piano disattivato'
-                    : plan.serviceSlot === 'alterno'
-                      ? dueThisTime(plan, ctx)
-                        ? 'Un tagliando sì e uno no · tocca questa volta'
-                        : 'Un tagliando sì e uno no'
-                      : undefined
-                }
-                checked={selected.includes(plan.id)}
-                onToggle={() => onToggle(plan.id)}
-              />
+            {heads.map(row)}
+            {parts.map((part) => (
+              <View key={part.category}>
+                <AppText variant="caption" style={styles.part}>
+                  {partLabel(part.category, labelOf).toUpperCase()}
+                </AppText>
+                {part.items.map((item) => row(item.plan))}
+              </View>
             ))}
           </>
-        ) : null}
-        {alternates.length > 0 ? (
-          <Button
-            label={`Un tagliando sì e uno no (${alternates.length})`}
-            icon="add"
-            variant="secondary"
-            onPress={() => setPickerOpen(true)}
-          />
         ) : null}
       </Card>
 
@@ -144,36 +141,6 @@ export function TagliandoPlans({
           ))}
         </Card>
       ) : null}
-
-      <Modal visible={pickerOpen} animationType="slide" onRequestClose={closePicker}>
-        <SafeAreaView style={[styles.flex, { backgroundColor: palette.background }]}>
-          <View style={[styles.modalHeader, { backgroundColor: palette.surface, borderBottomColor: palette.border }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Chiudi" onPress={closePicker} hitSlop={12}>
-              <Icon name="arrow_back" />
-            </Pressable>
-            <AppText variant="subtitle">Un tagliando sì e uno no</AppText>
-          </View>
-          <ScrollView contentContainerStyle={styles.modalContent}>
-            <AppText color={palette.textSecondary}>
-              Spunta quelli fatti con questo tagliando. Quelli che toccano questa volta sono già spuntati.
-            </AppText>
-            <Card style={{ gap: SPACING.xs }}>
-              {alternates.map((plan) => (
-                <CheckRow
-                  key={plan.id}
-                  label={plan.name}
-                  subtitle={dueThisTime(plan, ctx) ? `Tocca questa volta · ${lastTimeText(plan)}` : lastTimeText(plan)}
-                  checked={selected.includes(plan.id)}
-                  onToggle={() => onToggle(plan.id)}
-                />
-              ))}
-            </Card>
-          </ScrollView>
-          <View style={[styles.footer, { borderTopColor: palette.border, backgroundColor: palette.surface }]}>
-            <Button label="Fatto" icon="check" onPress={closePicker} />
-          </View>
-        </SafeAreaView>
-      </Modal>
     </>
   );
 }
@@ -181,14 +148,5 @@ export function TagliandoPlans({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.lg,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  modalContent: { padding: SPACING.lg, gap: SPACING.lg },
-  footer: { padding: SPACING.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  part: { fontWeight: '700', letterSpacing: 0.5, marginTop: SPACING.sm },
 });

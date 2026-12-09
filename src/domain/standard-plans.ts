@@ -9,7 +9,9 @@
  * "Al tagliando" (service_slot) dice come il piano sta nel tagliando:
  * - 'tagliando': è il tagliando stesso (controlli generali), con il suo avviso;
  * - 'ogni': si fa a ogni tagliando. Basta l'avviso del tagliando, se l'auto ne ha uno attivo;
- * - 'alterno': un tagliando sì e uno no. Si aggiunge al tagliando con il "+";
+ * - 'alterno': "Quando tocca" (fino al 09/12/2026 "Un tagliando sì e uno no"): sta nel tagliando, ma
+ *   è già spuntato solo quando la sua scadenza è vicina (alternateDueNow). Vale per qualsiasi
+ *   intervallo, per esempio le pastiglie dei freni ogni 30.000 km;
  * - 'parte': lavoro a parte, con il suo avviso.
  */
 import type { IsoDate } from './clock';
@@ -23,7 +25,7 @@ export const SERVICE_SLOTS: readonly ServiceSlot[] = ['tagliando', 'ogni', 'alte
 export const SERVICE_SLOT_LABELS: Record<ServiceSlot, string> = {
   tagliando: 'È il tagliando',
   ogni: 'A ogni tagliando',
-  alterno: 'Un tagliando sì e uno no',
+  alterno: 'Quando tocca',
   parte: 'A parte',
 };
 
@@ -92,10 +94,40 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
     key: 'filtro-aria',
     name: 'Filtro aria',
     category: 'olio_filtri',
-    intervalKm: 30_000,
-    intervalMonths: 24,
-    slot: 'alterno',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
     note: 'Zone polverose: più spesso.',
+    fuels: null,
+  },
+  {
+    key: 'controllo-freni',
+    name: 'Controllo freni',
+    category: 'freni',
+    intervalKm: 15_000,
+    intervalMonths: 12,
+    slot: 'ogni',
+    note: 'Spessore di pastiglie e dischi, livello del liquido, freno a mano.',
+    fuels: null,
+  },
+  {
+    key: 'pastiglie',
+    name: 'Pastiglie freni',
+    category: 'freni',
+    intervalKm: 30_000,
+    intervalMonths: null,
+    slot: 'alterno',
+    note: 'Valore indicativo: dipende molto da come e dove guidi. Al controllo freni il meccanico ti dice se vanno cambiate prima.',
+    fuels: null,
+  },
+  {
+    key: 'dischi',
+    name: 'Dischi freni',
+    category: 'freni',
+    intervalKm: 60_000,
+    intervalMonths: null,
+    slot: 'alterno',
+    note: 'Valore indicativo: di solito si cambiano ogni due cambi di pastiglie.',
     fuels: null,
   },
   {
@@ -303,7 +335,7 @@ export function findTagliandoPlan<
   );
 }
 
-/* ---------- Tagliando: i piani "un sì e uno no" che toccano questa volta ---------- */
+/* ---------- Tagliando: i piani "quando tocca" che toccano questa volta ---------- */
 
 function addMonthsIso(date: IsoDate, months: number): IsoDate {
   const [y, m, d] = date.split('-').map(Number);
@@ -315,7 +347,7 @@ function addMonthsIso(date: IsoDate, months: number): IsoDate {
 }
 
 /**
- * Un piano "un tagliando sì e uno no" tocca a questo tagliando se, senza farlo ora, scadrebbe
+ * Un piano "quando tocca" tocca a questo tagliando se, senza farlo ora, scadrebbe
  * prima di metà strada verso il prossimo tagliando: le sue scadenze (km o data) cadono entro
  * metà intervallo del tagliando da oggi. Senza "ultima volta" non si sa: non tocca.
  */

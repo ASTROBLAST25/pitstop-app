@@ -18,7 +18,10 @@
  * - niente eventi nel passato; un evento di oggi solo se sono le 9:00 non sono ancora passate;
  * - entro 400 giorni, al massimo 60 notifiche (le più vicine);
  * - piani e scadenze "da completare", piani disattivati e veicoli archiviati: nessuna notifica;
- * - backup vecchio: 30 giorni dopo l'ultimo backup (o dalla fine del primo avvio), poi ogni 7 (i prossimi 4).
+ * - backup vecchio: 30 giorni dopo l'ultimo backup (o dalla fine del primo avvio), poi ogni 7 (i prossimi 4);
+ * - tagliando (v1.1, 09/12/2026): un avviso solo, "Tagliando". I suoi piani ("a ogni tagliando" e
+ *   "quando tocca") stanno zitti se scadono insieme al tagliando o dopo; se scadono prima avvisano
+ *   come "Tagliando: <piano>". Vale solo se il tagliando è attivo e completo.
  * Con gli stessi dati e lo stesso istante il risultato è sempre identico.
  */
 import { APP_NAME } from './app-name';
@@ -65,10 +68,11 @@ export interface NotificationVehicle {
     /** Base già scelta (ultima esecuzione o ultimo intervento collegato). */
     base: PlanBase | null;
     /**
-     * v1.1: piano "a ogni tagliando" di un'auto con il tagliando attivo e completo. Non ha avvisi
-     * suoi: basta quello del tagliando (scelta dell'utente dell'08/12/2026).
+     * v1.1 (scelta dell'utente del 09/12/2026), solo con un tagliando attivo e completo:
+     * 'tagliando' = è il tagliando (l'avviso si chiama "Tagliando"); 'membro' = piano "a ogni
+     * tagliando" o "quando tocca": avvisa solo se scade prima del tagliando, come "Tagliando: <piano>".
      */
-    coveredByTagliando?: boolean;
+    tagliandoRole?: 'tagliando' | 'membro';
   }[];
   /** Solo le scadenze amministrative aperte. */
   deadlines: readonly {
@@ -192,16 +196,9 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
   const km = kmContextFrom(vehicle.readings);
   const sorted = sortReadings(vehicle.readings);
 
-  let hasKmPlans = false;
-  for (const plan of vehicle.plans) {
-    const itemOrder = order++;
-    if (!plan.active) continue;
+  /** Scadenza effettiva di un piano: la prima tra D_eff e il giorno in cui una lettura reale ha raggiunto i km. */
+  const effectiveOf = (plan: NotificationVehicle['plans'][number]) => {
     const s = computePlanSchedule(plan.rule, plan.base, km, today);
-    if (s.status === 'da_completare') continue;
-    if (plan.rule.intervalKm !== null) hasKmPlans = true;
-    if (plan.coveredByTagliando) continue;
-    const prefix = `${vehicle.name} · ${plan.name}`;
-
     // Giorno in cui una lettura reale ha raggiunto i km della scadenza (in quel caso D_k non esiste più).
     const dueKm = s.dueKm;
     const baseDate = s.base?.date ?? '';
@@ -209,7 +206,31 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
       dueKm !== null ? (sorted.find((r) => r.date >= baseDate && r.km >= dueKm)?.date ?? null) : null;
     let effective = s.effectiveDate;
     if (reached !== null && (effective === null || reached < effective)) effective = reached;
+    return { s, reached, effective };
+  };
+  // Il tagliando del gruppo: i suoi piani avvisano solo se scadono prima di lui.
+  const tagliandoPlan = vehicle.plans.find((p) => p.active && p.tagliandoRole === 'tagliando') ?? null;
+  const tagliandoInfo = tagliandoPlan ? effectiveOf(tagliandoPlan) : null;
+  // Un tagliando da completare non raggruppa: ogni piano avvisa con il suo nome.
+  const grouped = tagliandoInfo !== null && tagliandoInfo.s.status !== 'da_completare';
+  const tagliandoDate = grouped ? tagliandoInfo.effective : null;
+
+  let hasKmPlans = false;
+  for (const plan of vehicle.plans) {
+    const itemOrder = order++;
+    if (!plan.active) continue;
+    const { s, reached, effective } = effectiveOf(plan);
+    if (s.status === 'da_completare') continue;
+    if (plan.rule.intervalKm !== null) hasKmPlans = true;
     if (effective === null) continue; // piano solo a km, senza stima e non ancora raggiunto
+    const role = grouped ? plan.tagliandoRole : undefined;
+    if (role === 'membro' && tagliandoDate !== null && effective >= tagliandoDate) continue;
+    const prefix =
+      role === 'tagliando'
+        ? `${vehicle.name} · Tagliando`
+        : role === 'membro'
+          ? `${vehicle.name} · Tagliando: ${plan.name}`
+          : `${vehicle.name} · ${plan.name}`;
 
     if (s.dueDate !== null) {
       for (const w of dateWarnings(prefix, s.dueDate, false)) if (w.date <= effective) push(w.date, w.text, itemOrder);

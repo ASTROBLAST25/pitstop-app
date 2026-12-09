@@ -8,6 +8,7 @@
 import type { IsoDate } from '@/domain/clock';
 import type { AdminDeadline } from '@/domain/deadline';
 import { manualBase } from '@/domain/plan';
+import { groupTagliando, type TagliandoGroup } from '@/domain/tagliando';
 import {
   chooseBase,
   compareDue,
@@ -51,6 +52,23 @@ export interface AdminDue {
 
 export type Due = PlanDue | AdminDue;
 
+/**
+ * Il tagliando come voce sola (v1.1, SPEC.md §6.2 S1 e §9.7): stato, data e km sono quelli del
+ * piano messo peggio tra il tagliando e i suoi piani (group.lead).
+ */
+export interface TagliandoDue {
+  kind: 'tagliando';
+  /** L'id del piano "È il tagliando". */
+  id: string;
+  group: TagliandoGroup<PlanDue>;
+  status: DueStatus;
+  date: IsoDate | null;
+  kmLeft: number | null;
+}
+
+/** Una voce della Home e del widget. */
+export type NextDue = Due | TagliandoDue;
+
 export interface VehicleDues {
   vehicleId: string;
   today: IsoDate;
@@ -59,16 +77,20 @@ export interface VehicleDues {
   rate: KmRate | null;
   /** Piani attivi, ordinati per urgenza. */
   plans: PlanDue[];
+  /** Il tagliando con i suoi piani (null se l'auto non ha un piano attivo "È il tagliando"). */
+  tagliando: TagliandoGroup<PlanDue> | null;
+  /** I piani attivi fuori dal tagliando ("Altra manutenzione"), ordinati per urgenza. */
+  otherPlans: PlanDue[];
   /** Piani disattivati (nessuno stato), in fondo. */
   inactivePlans: PlanWithLastService[];
   /** Scadenze amministrative aperte, ordinate per urgenza. */
   deadlines: AdminDue[];
   /** Quante voci sono "da completare" (piani e scadenze). */
   incompleteCount: number;
-  /** Scadute, probabilmente raggiunte o in arrivo. */
+  /** Scadute, probabilmente raggiunte o in arrivo (il tagliando con i suoi piani conta una volta). */
   urgentCount: number;
-  /** Le prossime 5 (escluse quelle da completare), per la Home. */
-  next: Due[];
+  /** Le prossime 5 (escluse quelle da completare), per la Home: il tagliando è una voce sola. */
+  next: NextDue[];
   /** Km non aggiornati da più di 30 giorni. */
   kmStale: boolean;
   /** Ci sono piani a km attivi ma la media non è disponibile. */
@@ -125,6 +147,21 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
   const all: Due[] = [...plans, ...deadlines].sort(compareDue);
   const lastReadingDate = km.last?.date ?? null;
 
+  // Home e widget: il tagliando e i suoi piani diventano una voce sola.
+  const { group, others } = groupTagliando(plans);
+  const grouped: NextDue[] = [...others, ...deadlines];
+  if (group) {
+    grouped.push({
+      kind: 'tagliando',
+      id: group.tagliando.id,
+      group,
+      status: group.lead.status,
+      date: group.lead.date,
+      kmLeft: group.lead.kmLeft,
+    });
+  }
+  grouped.sort(compareDue);
+
   return {
     vehicleId,
     today,
@@ -132,11 +169,13 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
     lastReadingDate,
     rate: km.rate,
     plans,
+    tagliando: group,
+    otherPlans: others,
     inactivePlans: allPlans.filter((p) => !p.active),
     deadlines,
     incompleteCount: all.filter((d) => d.status === 'da_completare').length,
-    urgentCount: all.filter((d) => URGENT.includes(d.status)).length,
-    next: all.filter((d) => d.status !== 'da_completare').slice(0, 5),
+    urgentCount: grouped.filter((d) => URGENT.includes(d.status)).length,
+    next: grouped.filter((d) => d.status !== 'da_completare').slice(0, 5),
     kmStale: lastReadingDate !== null && daysBetween(lastReadingDate, today) > STALE_KM_DAYS,
     needsRate: plans.some((p) => p.plan.intervalKm !== null) && (km.rate === null || km.rate.kmPerDay <= 0),
   };

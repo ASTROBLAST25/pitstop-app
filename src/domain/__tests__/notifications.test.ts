@@ -388,3 +388,40 @@ describe('promemoria di backup', () => {
     expect(planNotifications([], NOW, { lastBackupAt: null, firstLaunchDoneAt: null })).toEqual([]);
   });
 });
+
+describe('tagliando: un avviso solo (v1.1, scelta dell\'utente del 09/12/2026)', () => {
+  const plan = (id: string, name: string, months: number, baseDate: string | null, tagliandoRole?: 'tagliando' | 'membro') => ({
+    id,
+    name,
+    active: true,
+    rule: { intervalKm: null, intervalMonths: months },
+    base: baseDate ? { date: baseDate, km: null, source: 'manuale' as const } : null,
+    tagliandoRole,
+  });
+  // Tagliando al 01/03/2027; olio insieme a lui; filtro aria prima (01/02/2027); liquido freni dopo (01/01/2028).
+  const tagliando = plan('t', 'Tagliando: controlli generali', 12, '2026-03-01', 'tagliando');
+  const olio = plan('o', 'Olio motore e filtro olio', 12, '2026-03-01', 'membro');
+  const aria = plan('a', 'Filtro aria', 24, '2025-02-01', 'membro');
+  const freni = plan('f', 'Liquido freni', 24, '2026-01-01', 'membro');
+
+  it('il tagliando si chiama "Tagliando"; i piani che scadono con lui o dopo stanno zitti', () => {
+    const list = planNotifications([vehicle({ plans: [tagliando, olio, aria, freni] })], NOW);
+    const lines = list.flatMap((n) => n.lines);
+    expect(lineOn(list, '2027-01-30', 'Tagliando')).toBe('Punto · Tagliando tra 30 giorni (01/03/2027)');
+    expect(lines.some((l) => l.includes('Olio'))).toBe(false);
+    expect(lines.some((l) => l.includes('Liquido freni'))).toBe(false);
+  });
+
+  it('un piano che scade prima del tagliando avvisa come "Tagliando: <piano>"', () => {
+    const list = planNotifications([vehicle({ plans: [tagliando, olio, aria, freni] })], NOW);
+    expect(lineOn(list, '2027-01-02', 'Filtro aria')).toBe('Punto · Tagliando: Filtro aria tra 30 giorni (01/02/2027)');
+  });
+
+  it('tagliando da completare o disattivato: ogni piano avvisa con il suo nome', () => {
+    const incomplete = planNotifications([vehicle({ plans: [{ ...tagliando, base: null }, olio, freni] })], NOW);
+    expect(lineOn(incomplete, '2027-01-30', 'Olio')).toBe('Punto · Olio motore e filtro olio tra 30 giorni (01/03/2027)');
+    expect(datesWith(incomplete, 'Liquido freni').length).toBeGreaterThan(0);
+    const inactive = planNotifications([vehicle({ plans: [{ ...tagliando, active: false }, olio] })], NOW);
+    expect(lineOn(inactive, '2027-01-30', 'Olio')).toBe('Punto · Olio motore e filtro olio tra 30 giorni (01/03/2027)');
+  });
+});

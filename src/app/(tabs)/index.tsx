@@ -13,7 +13,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
-import { DueRow } from '@/components/due-row';
+import { DueRow, TagliandoRow } from '@/components/due-row';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
 import { countUrgent } from '@/db/dues';
 import { useDb } from '@/db/provider';
@@ -253,7 +253,19 @@ export default function HomeScreen() {
             Nessuna scadenza con una data. Aggiungi piani di manutenzione e scadenze dalla scheda Scadenze.
           </AppText>
         ) : (
-          dues.next.map((due) => <DueRow key={due.id} due={due} today={dues.today} compact />)
+          dues.next.map((due) =>
+            due.kind === 'tagliando' ? (
+              <TagliandoRow
+                key={due.id}
+                due={due}
+                today={dues.today}
+                compact
+                onPress={() => router.navigate({ pathname: '/scadenze', params: { apri: `tagliando-${due.id}` } })}
+              />
+            ) : (
+              <DueRow key={due.id} due={due} today={dues.today} compact />
+            ),
+          )
         )}
         <Button label="Tutte le scadenze" variant="ghost" onPress={() => router.push('/scadenze')} />
       </Card>

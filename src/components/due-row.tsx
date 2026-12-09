@@ -7,7 +7,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Due } from '@/db/dues';
+import type { Due, TagliandoDue } from '@/db/dues';
 import type { IsoDate } from '@/domain/clock';
 import { deadlineTitle } from '@/domain/deadline';
 import { formatDate, groupThousands } from '@/domain/format';
@@ -16,7 +16,7 @@ import type { Palette } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { AppText } from './ui';
+import { AppText, Icon } from './ui';
 import { AdminBubble, CategoryBubble } from './visuals';
 
 export function statusColor(status: DueStatus, palette: Palette): string {
@@ -114,6 +114,63 @@ export function DueRow({ due, today, compact = false }: { due: Due; today: IsoDa
           {summary}
         </AppText>
         {extra ? <AppText variant="caption">{extra}</AppText> : null}
+        {progress !== null && !compact ? <ProgressBar value={progress} status={due.status} /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Cosa dice la voce "Tagliando": quanto manca al tagliando, o al piano messo peggio ("Filtro aria: scaduto…"). */
+export function tagliandoSummary(due: TagliandoDue, today: IsoDate): string {
+  const { lead, tagliando } = due.group;
+  const text = describePlan(lead.schedule, today);
+  return lead === tagliando ? text : `${lead.plan.name}: ${text}`;
+}
+
+/**
+ * Il tagliando come voce sola (v1.1, SPEC.md §6.2 S1 e S5): colore e testo del piano messo peggio.
+ * Nella Home porta alla scheda Scadenze con la tendina aperta; nelle Scadenze apre e chiude la tendina.
+ */
+export function TagliandoRow({
+  due,
+  today,
+  compact = false,
+  open,
+  onPress,
+}: {
+  due: TagliandoDue;
+  today: IsoDate;
+  compact?: boolean;
+  /** Solo nelle Scadenze: tendina aperta o chiusa. */
+  open?: boolean;
+  onPress: () => void;
+}) {
+  const palette = usePalette();
+  const { tagliando, members } = due.group;
+  const summary = tagliandoSummary(due, today);
+  const count = members.length + 1;
+  const progress = due.status === 'da_completare' ? null : due.group.lead.schedule.progress;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={open === undefined ? undefined : { expanded: open }}
+      accessibilityLabel={`Tagliando, ${count} piani: ${statusLabel(due.status, { dueToday: due.group.lead.schedule.dueToday })}, ${summary}`}
+      onPress={onPress}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={[styles.row, { borderBottomColor: palette.border }]}>
+      <CategoryBubble category={tagliando.plan.category} templateItemKey={tagliando.plan.templateItemKey} />
+      <View style={styles.text}>
+        <View style={styles.titleRow}>
+          <AppText style={styles.title} numberOfLines={2}>
+            Tagliando
+          </AppText>
+          <StatusBadge status={due.status} dueToday={due.group.lead.schedule.dueToday} />
+          {open !== undefined ? <Icon name={open ? 'expand_less' : 'expand_more'} color={palette.textSecondary} /> : null}
+        </View>
+        <AppText variant="caption" color={palette.text}>
+          {summary}
+        </AppText>
+        {compact ? null : <AppText variant="caption">{`${count} piani: ${open ? 'tocca per chiudere' : 'tocca per vederli'}`}</AppText>}
         {progress !== null && !compact ? <ProgressBar value={progress} status={due.status} /> : null}
       </View>
     </Pressable>

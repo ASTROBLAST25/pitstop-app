@@ -8,6 +8,7 @@
 import { nowTimestamp } from '@/domain/clock';
 import type { MaintenancePlan, PlanInput } from '@/domain/plan';
 import type { ServiceCategory } from '@/domain/service';
+import type { TagliandoChange } from '@/domain/tagliando';
 import { findTagliandoPlan, inferServiceSlot, toServiceSlot, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
 
 import type { Db } from './database';
@@ -250,6 +251,35 @@ export async function setPlanBaseline(db: Db, id: string, baseline: { date: stri
     nowTimestamp(),
     id,
   ]);
+}
+
+/** Solo "Al tagliando" (pulsante "Metti nel tagliando" / "Togli dal tagliando" del dettaglio). */
+export async function setPlanServiceSlot(db: Db, id: string, slot: ServiceSlot): Promise<void> {
+  await db.runAsync('UPDATE maintenance_plans SET service_slot = ?, updated_at = ? WHERE id = ?', [slot, nowTimestamp(), id]);
+}
+
+/**
+ * "Sistema il tagliando" (v1.1, SPEC.md §5.7): applica le modifiche e le aggiunte scelte, tutte
+ * insieme. I piani aggiunti sono "da completare". Restituisce quanti piani sono stati aggiunti.
+ */
+export async function applyTagliandoFixes(
+  db: Db,
+  vehicleId: string,
+  changes: readonly TagliandoChange[],
+  additions: readonly StandardPlan[],
+): Promise<number> {
+  await db.transaction(async (tx) => {
+    const stamp = nowTimestamp();
+    for (const c of changes) {
+      await tx.runAsync(
+        `UPDATE maintenance_plans SET service_slot = ?, interval_km = ?, interval_months = ?, updated_at = ?
+         WHERE id = ? AND vehicle_id = ?`,
+        [c.to.slot, c.to.intervalKm, c.to.intervalMonths, stamp, c.planId, vehicleId],
+      );
+    }
+    await insertStandardPlans(tx, vehicleId, additions);
+  });
+  return additions.length;
 }
 
 export async function setPlanActive(db: Db, id: string, active: boolean): Promise<void> {

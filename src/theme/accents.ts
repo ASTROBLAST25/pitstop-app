@@ -62,6 +62,10 @@ export const PLAN_ITEM_ICONS: Record<string, IconName> = {
   fap: 'air',
   candelette: 'thermostat',
   adblue: 'water_drop',
+  // Freni nel tagliando (09/12/2026).
+  'controllo-freni': 'fact_check',
+  pastiglie: 'compress',
+  dischi: 'stop_circle',
 };
 
 /** Il colore di un ambito (null = grigio). Quello delle categorie sta nel loro CategoryInfo. */

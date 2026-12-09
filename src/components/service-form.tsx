@@ -11,7 +11,7 @@
  *   In un nuovo intervento sono spuntati quelli della stessa categoria, finché l'utente non tocca le caselle.
  * - Tagliando (v1.1): con la categoria "Tagliando" e piani legati al tagliando, i piani si vedono
  *   come in components/tagliando-plans.tsx. Già spuntati il tagliando, i piani "a ogni tagliando"
- *   e quelli "un tagliando sì e uno no" che toccano questa volta.
+ *   e quelli "quando tocca" che toccano questa volta, in un elenco unico diviso per parte.
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';

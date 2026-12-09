@@ -2,24 +2,35 @@
  * Piano di manutenzione: dettaglio e modifica (SPEC.md §6.2, S6).
  * Stato e spiegazione del calcolo ("Scade il 15/03/2027 o a 212.000 km; stima per i km: 18/08/2029"),
  * "Aggiungi al calendario" (v1.1, §9.6), storico degli interventi collegati, modulo, Disattiva/Attiva, Elimina.
+ * Dal 09/12/2026, se l'auto ha il tagliando: "Metti nel tagliando" / "Togli dal tagliando".
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { confirm, notify } from '@/components/confirm';
+import { confirm, notify, toast } from '@/components/confirm';
 import { StatusBadge } from '@/components/due-row';
 import { PlanForm } from '@/components/plan-form';
 import { AppText, Button, Card, ListRow, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { loadVehicleDues, type PlanDue } from '@/db/dues';
-import { deletePlan, getPlan, listPlanServices, setPlanActive, type LinkedService, type PlanWithLastService } from '@/db/plans';
+import {
+  deletePlan,
+  getPlan,
+  listPlanServices,
+  setPlanActive,
+  setPlanServiceSlot,
+  type LinkedService,
+  type PlanWithLastService,
+} from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { planCalendarEvent } from '@/domain/calendar';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { describeInterval } from '@/domain/plan';
 import { explainPlan, type PlanBase } from '@/domain/schedule';
+import { inferServiceSlot, SERVICE_SLOT_LABELS } from '@/domain/standard-plans';
+import { isInTagliando } from '@/domain/tagliando';
 import { addToCalendar } from '@/export/calendar';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
@@ -30,6 +41,8 @@ interface Loaded {
   due: PlanDue | null;
   history: LinkedService[];
   today: IsoDate;
+  /** Il tagliando dell'auto (piano attivo "È il tagliando"), se c'è e non è questo piano. */
+  tagliando: PlanWithLastService | null;
 }
 
 function describeBase(base: PlanBase | null): string {
@@ -61,7 +74,8 @@ export default function PlanScreen() {
         }
         const day = today();
         const [dues, history] = await Promise.all([loadVehicleDues(db, plan.vehicleId, day), listPlanServices(db, id)]);
-        if (active) setLoaded({ plan, due: dues.plans.find((p) => p.id === id) ?? null, history, today: day });
+        const tagliando = dues.tagliando && dues.tagliando.tagliando.id !== id ? dues.tagliando.tagliando.plan : null;
+        if (active) setLoaded({ plan, due: dues.plans.find((p) => p.id === id) ?? null, history, today: day, tagliando });
       })();
       return () => {
         active = false;
@@ -95,6 +109,28 @@ export default function PlanScreen() {
     try {
       await setPlanActive(db, plan.id, !plan.active);
       await refresh();
+    } catch (e) {
+      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const inTagliando = isInTagliando(plan.serviceSlot);
+  const moveTagliando = async () => {
+    const tagliando = loaded.tagliando;
+    if (!tagliando) return;
+    // Con lo stesso intervallo del tagliando "a ogni tagliando", altrimenti "quando tocca".
+    const slot = inTagliando ? 'parte' : inferServiceSlot(plan, tagliando) === 'ogni' ? 'ogni' : 'alterno';
+    try {
+      await setPlanServiceSlot(db, plan.id, slot);
+      await refresh();
+      // Si torna alle Scadenze, dove il piano si vede nel suo nuovo posto (restando qui il modulo
+      // si ricreerebbe e la pagina salterebbe).
+      router.back();
+      toast(
+        slot === 'parte'
+          ? 'Tolto dal tagliando: ora è in "Altra manutenzione"'
+          : `Messo nel tagliando: "${SERVICE_SLOT_LABELS[slot]}"`,
+      );
     } catch (e) {
       notify('Non riuscito', e instanceof Error ? e.message : String(e));
     }
@@ -144,6 +180,15 @@ export default function PlanScreen() {
           icon="calendar_add_on"
           variant="secondary"
           onPress={() => addToCalendar(calendarEvent)}
+        />
+      ) : null}
+
+      {loaded.tagliando && plan.serviceSlot !== 'tagliando' ? (
+        <Button
+          label={inTagliando ? 'Togli dal tagliando' : 'Metti nel tagliando'}
+          icon={inTagliando ? 'remove_circle_outline' : 'add_circle_outline'}
+          variant="secondary"
+          onPress={moveTagliando}
         />
       ) : null}
 

@@ -11,7 +11,7 @@ import { loadCategoryData } from '@/db/categories';
 import { MIGRATIONS } from '@/db/migrations';
 import type { Db } from '@/db/database';
 import { getSchemaVersion } from '@/db/database';
-import { loadVehicleDues, type Due, type VehicleDues } from '@/db/dues';
+import { loadVehicleDues, type NextDue, type VehicleDues } from '@/db/dues';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { listVehicles } from '@/db/vehicles';
 import type { IsoDate } from '@/domain/clock';
@@ -89,7 +89,22 @@ function planSummary(schedule: PlanSchedule, today: IsoDate): string {
   return kmLeft !== null ? `${date} o tra ${groupThousands(kmLeft)} km` : date;
 }
 
-function row(due: Due, today: IsoDate, infoOf: InfoOf): WidgetRow {
+function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
+  if (due.kind === 'tagliando') {
+    // Il tagliando è una voce sola, con stato e scadenza del piano messo peggio (v1.1).
+    const { lead, tagliando } = due.group;
+    const summary = planSummary(lead.schedule, today);
+    return {
+      id: due.id,
+      kind: 'tagliando',
+      title: 'Tagliando',
+      status: due.status,
+      statusText: statusLabel(due.status, { dueToday: lead.schedule.dueToday }),
+      summary: lead === tagliando ? summary : `${lead.plan.name}: ${summary}`,
+      icon: planIcon(tagliando.plan, infoOf),
+      accent: infoOf(tagliando.plan.category).accent,
+    };
+  }
   if (due.kind === 'piano') {
     return {
       id: due.id,
