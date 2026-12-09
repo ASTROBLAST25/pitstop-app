@@ -35,6 +35,7 @@ import { addToCalendar } from '@/export/calendar';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { allowExit } from '@/components/unsaved';
 
 interface Loaded {
   plan: PlanWithLastService;
@@ -125,6 +126,7 @@ export default function PlanScreen() {
       await refresh();
       // Si torna alle Scadenze, dove il piano si vede nel suo nuovo posto (restando qui il modulo
       // si ricreerebbe e la pagina salterebbe).
+      allowExit();
       router.back();
       toast(
         slot === 'parte'
@@ -146,6 +148,7 @@ export default function PlanScreen() {
     try {
       await deletePlan(db, plan.id);
       await refresh();
+      allowExit();
       router.back();
     } catch (e) {
       notify('Eliminazione non riuscita', e instanceof Error ? e.message : String(e));
@@ -226,6 +229,7 @@ export default function PlanScreen() {
         lastService={plan.lastService}
         onSaved={async () => {
           await refresh();
+          allowExit();
           router.back();
         }}
       />

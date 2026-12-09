@@ -19,6 +19,7 @@ import { describeRate, kmContextFrom } from '@/domain/schedule';
 import { MAX_KM } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 
 const SOURCE_LABELS: Record<ReadingSource, string> = {
   iniziale: 'Km iniziali del veicolo',
@@ -42,6 +43,9 @@ export default function UpdateKmScreen() {
   const [kmText, setKmText] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  // "Uscire senza salvare?" se l'utente ha scritto qualcosa (v1.1).
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
 
   const vehicleId = selectedVehicle?.id ?? null;
   useFocusEffect(
@@ -101,6 +105,7 @@ export default function UpdateKmScreen() {
       }
       await addManualReading(db, selectedVehicle.id, { date, km: value });
       await refresh();
+      allowExit();
       router.back();
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
@@ -136,6 +141,7 @@ export default function UpdateKmScreen() {
           required
           value={kmText}
           onChangeText={(t) => {
+            setDirty(true);
             setKmText(t);
             setError(undefined);
           }}

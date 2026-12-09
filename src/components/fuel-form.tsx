@@ -38,6 +38,7 @@ import { usePalette } from '@/theme/use-palette';
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
+import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
   | { mode: 'create'; vehicleId: string; vehicleFuel: FuelType; onSaved: (id: string) => void }
@@ -89,6 +90,8 @@ export function FuelForm(props: Props) {
   const [draft, setDraft] = useState<FuelDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<FuelField, string>>>({});
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
   const [stations, setStations] = useState<string[]>([]);
   const [stationFocused, setStationFocused] = useState(false);
   const [lastKm, setLastKm] = useState<{ km: number; date: string } | null>(null);
@@ -117,6 +120,7 @@ export function FuelForm(props: Props) {
   }, [db, vehicleId, props.mode, props.vehicleFuel, fuelTouched]);
 
   const update = <K extends FuelField>(field: K, value: FuelDraft[K]) => {
+    setDirty(true);
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
@@ -163,6 +167,8 @@ export function FuelForm(props: Props) {
         if (!proceed) return;
       }
       const id = await saveFuelEntry(db, { id: entryId, vehicleId, input });
+      allowExit();
+      setDirty(false);
       props.onSaved(id);
     } catch (error) {
       notify('Salvataggio non riuscito', errorMessage(error));
@@ -182,6 +188,8 @@ export function FuelForm(props: Props) {
     setSaving(true);
     try {
       await deleteFuelEntry(db, props.entry.id);
+      allowExit();
+      setDirty(false);
       props.onDeleted();
     } catch (error) {
       notify('Eliminazione non riuscita', errorMessage(error));

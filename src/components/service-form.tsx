@@ -16,6 +16,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { listPlans, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
+import { listOpenDeadlines } from '@/db/deadlines';
 import {
   checkServiceKm,
   listWorkshops,
@@ -26,17 +27,22 @@ import { today } from '@/domain/clock';
 import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
 import {
   buildJobList,
+  defaultTyreChoice,
   EMPTY_SELECTION,
+  NO_TYRE_CHANGE,
   selectionFromRecord,
   summarizeJobs,
   toggleAltro,
   toggleCategoryJob,
   togglePlanJob,
+  tyreChoices,
   type CategoryJob,
   type JobCategory,
   type JobPlan,
   type JobSelection,
+  type OpenTyreDeadline,
 } from '@/domain/jobs';
+import { isTyreType } from '@/domain/schedule';
 import {
   categoryFitsFuel,
   filterWorkshopSuggestions,
@@ -67,10 +73,14 @@ import { DateField } from './date-field';
 import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
 import { dueThisTime, type TagliandoContext } from './tagliando-plans';
-import { AppText, Button, Card, TextField } from './ui';
+import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { allowExit, useUnsavedGuard } from './unsaved';
 
-/** Il lavoro già spuntato in un nuovo intervento: una manutenzione, o il tagliando. */
-export type InitialJob = { planId: string } | null;
+/**
+ * Il lavoro già spuntato in un nuovo intervento: una manutenzione o il tagliando ("Ho fatto questo
+ * lavoro"), oppure le gomme da montare ("Ho montato le gomme" da una scadenza delle gomme).
+ */
+export type InitialJob = { planId: string } | { tyreDeadlineId: string } | null;
 
 type Props =
   | { mode: 'create'; vehicleId: string; defaultKm: number | null; initialJob?: InitialJob; onSaved: (id: string) => void }
@@ -143,6 +153,15 @@ export function ServiceForm(props: Props) {
   // null finché non sono caricate le manutenzioni: poi le spunte di partenza.
   const [selection, setSelection] = useState<JobSelection | null>(null);
   const [altroError, setAltroError] = useState<string | undefined>(undefined);
+  // Gomme montate (v1.1): le scadenze delle gomme aperte e la scelta "Hai cambiato le gomme?".
+  // Solo in un nuovo intervento: modificandolo, la scadenza è già stata chiusa.
+  const [openTyres, setOpenTyres] = useState<OpenTyreDeadline[]>([]);
+  const [tyreChoice, setTyreChoice] = useState<string | null>(() =>
+    props.mode === 'create' && props.initialJob && 'tyreDeadlineId' in props.initialJob ? props.initialJob.tyreDeadlineId : null,
+  );
+  // "Uscire senza salvare?" se l'utente ha scritto o spuntato qualcosa.
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
 
   // Foto temporanee da cancellare se si esce senza salvare.
   const pendingRef = useRef<PendingPhoto[]>([]);
@@ -154,6 +173,20 @@ export function ServiceForm(props: Props) {
   useEffect(() => {
     listWorkshops(db).then(setWorkshops, () => setWorkshops([]));
   }, [db]);
+
+  const isCreate = props.mode === 'create';
+  useEffect(() => {
+    if (!isCreate) return;
+    listOpenDeadlines(db, vehicleId).then(
+      (open) =>
+        setOpenTyres(
+          open.flatMap((d) => (isTyreType(d.type) ? [{ id: d.id, type: d.type, dueDate: d.dueDate }] : [])),
+        ),
+      () => setOpenTyres([]),
+    );
+  }, [db, vehicleId, isCreate]);
+  const tyreOptions = tyreChoices(openTyres);
+  const tyreValue = tyreChoice !== null && tyreOptions.some((o) => o.value === tyreChoice) ? tyreChoice : defaultTyreChoice(openTyres);
 
 
   const visiblePlans = (plans ?? []).filter((p) => p.active || initialLinked.includes(p.id));
@@ -174,7 +207,15 @@ export function ServiceForm(props: Props) {
   const initialSelection = (loaded: PlanWithLastService[]): JobSelection => {
     const shown = loaded.filter((p) => p.active || initialLinked.includes(p.id));
     if (props.mode === 'edit') return selectionFromRecord(props.record, props.linkedPlanIds, shown, jobCategories);
-    const start = props.initialJob ? shown.find((p) => p.id === props.initialJob?.planId) : undefined;
+    const initial = props.initialJob;
+    if (initial && 'tyreDeadlineId' in initial) {
+      // "Ho montato le gomme": Gomme già spuntato.
+      const tyres = buildJobList(shown, jobCategories, false).common.find(
+        (j): j is CategoryJob => j.kind === 'category' && j.category === 'gomme',
+      );
+      return tyres ? toggleCategoryJob(EMPTY_SELECTION, tyres, shown, () => false) : EMPTY_SELECTION;
+    }
+    const start = initial ? shown.find((p) => p.id === initial.planId) : undefined;
     if (!start) return EMPTY_SELECTION;
     const ctx: TagliandoContext = { ...tagliandoCtx, tagliando: findTagliandoPlan(shown.filter((p) => p.active)) };
     const due = (plan: JobPlan) => {
@@ -206,6 +247,7 @@ export function ServiceForm(props: Props) {
   }, [db, vehicleId]);
 
   const changeSelection = (next: JobSelection) => {
+    setDirty(true);
     setSelection(next);
     setErrors((prev) => ({ ...prev, category: undefined }));
     setAltroError(undefined);
@@ -218,6 +260,7 @@ export function ServiceForm(props: Props) {
   };
 
   const update = <K extends ServiceField>(field: K, value: ServiceDraft[K]) => {
+    setDirty(true);
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
@@ -247,6 +290,7 @@ export function ServiceForm(props: Props) {
       for (const uri of uris.slice(0, remaining)) {
         prepared.push(await preparePhoto(uri));
       }
+      setDirty(true);
       setPending((prev) => [...prev, ...prepared]);
     } catch (error) {
       notify('Foto non aggiunta', `Non sono riuscito a salvare la foto. Se la memoria del telefono è piena, libera spazio e riprova.\n\n(${errorMessage(error)})`);
@@ -256,6 +300,7 @@ export function ServiceForm(props: Props) {
   };
 
   const removeKept = (attachment: Attachment) => {
+    setDirty(true);
     setKept((prev) => prev.filter((a) => a.id !== attachment.id));
     setRemovedIds((prev) => [...prev, attachment.id]);
   };
@@ -310,6 +355,8 @@ export function ServiceForm(props: Props) {
           addPhotos: added,
           removeAttachmentIds: removedIds,
           planIds: summary.planIds,
+          tyreDeadlineId:
+            isCreate && selection.categories.includes('gomme') && tyreValue !== NO_TYRE_CHANGE ? tyreValue : null,
         });
       } catch (error) {
         deletePhotoFiles(added.map((a) => a.fileName));
@@ -320,6 +367,8 @@ export function ServiceForm(props: Props) {
       pendingRef.current = [];
       setPending([]);
       deletePhotoFiles(saved.removedFileNames);
+      allowExit();
+      setDirty(false);
       props.onSaved(saved.id);
     } catch (error) {
       notify('Salvataggio non riuscito', errorMessage(error));
@@ -346,6 +395,24 @@ export function ServiceForm(props: Props) {
         onTogglePlan={(id) => changeSelection(togglePlanJob(selection, id))}
         onToggleAltro={() => changeSelection(toggleAltro(selection))}
         onAltroText={(text) => changeSelection({ ...selection, altroText: text })}
+        extra={(job) =>
+          job.category === 'gomme' && tyreOptions.length > 0 ? (
+            <ChoiceField
+              label="Hai cambiato le gomme?"
+              options={tyreOptions}
+              value={tyreValue}
+              onChange={(v) => {
+                setDirty(true);
+                setTyreChoice(v);
+              }}
+              hint={
+                tyreValue === NO_TYRE_CHANGE
+                  ? 'Le scadenze delle gomme restano come sono.'
+                  : "Salvando, la scadenza di queste gomme si chiude e si prepara quella dell'anno prossimo."
+              }
+            />
+          ) : null
+        }
       />
 
       <Card style={{ gap: SPACING.lg }}>

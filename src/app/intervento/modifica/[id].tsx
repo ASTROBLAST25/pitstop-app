@@ -9,6 +9,7 @@ import { useDb } from '@/db/provider';
 import { getServiceRecord, listAttachments, type Attachment } from '@/db/services';
 import type { ServiceRecord } from '@/domain/service';
 import { useAppState } from '@/state/app-state';
+import { allowExit } from '@/components/unsaved';
 
 export default function EditServiceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -55,6 +56,7 @@ export default function EditServiceScreen() {
         linkedPlanIds={loaded.planIds}
         onSaved={async () => {
           await refresh();
+          allowExit();
           router.back();
         }}
       />

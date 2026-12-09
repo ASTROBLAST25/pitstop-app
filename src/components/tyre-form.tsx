@@ -17,6 +17,7 @@ import { SPACING } from '@/theme/colors';
 import { notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { allowExit } from './unsaved';
 
 type TyreKind = 'estive_invernali' | 'quattro_stagioni';
 
@@ -65,6 +66,7 @@ export function TyreSection({
     setSaving(true);
     try {
       const ids = await createDeadlines(db, vehicleId, result.value);
+      allowExit();
       onSaved(ids[0]);
     } catch (error) {
       notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
@@ -135,7 +137,10 @@ export function TyreSection({
         </>
       ) : null}
       {kind === 'quattro_stagioni' ? (
-        <Button label="Ho capito" icon="check" variant="secondary" onPress={() => router.back()} />
+        <Button label="Ho capito" icon="check" variant="secondary" onPress={() => {
+          allowExit();
+          router.back();
+        }} />
       ) : null}
     </>
   );

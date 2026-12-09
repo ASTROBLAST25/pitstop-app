@@ -322,3 +322,44 @@ export function selectionFromRecord(
   }
   return selection;
 }
+
+/* ---------- Gomme montate (v1.1, scelta dell'utente del 09/12/2026) ---------- */
+
+/** Una scadenza delle gomme aperta, che l'intervento "Gomme" può chiudere. */
+export interface OpenTyreDeadline {
+  id: string;
+  type: 'gomme_estive' | 'gomme_invernali';
+  dueDate: string | null;
+}
+
+/** "No, altro lavoro": l'intervento Gomme non chiude nessuna scadenza. */
+export const NO_TYRE_CHANGE = 'no';
+
+const TYRE_CHOICE_LABELS: Record<OpenTyreDeadline['type'], string> = {
+  gomme_estive: 'Montate le estive',
+  gomme_invernali: 'Montate le invernali',
+};
+
+function byDueDate(a: OpenTyreDeadline, b: OpenTyreDeadline): number {
+  if (a.dueDate === b.dueDate) return 0;
+  if (a.dueDate === null) return 1;
+  if (b.dueDate === null) return -1;
+  return a.dueDate < b.dueDate ? -1 : 1;
+}
+
+/**
+ * Le scelte sotto "Gomme" ("Hai cambiato le gomme?"): prima la scadenza che arriva prima, poi
+ * l'altra, poi "No, altro lavoro". Vuoto se l'auto non ha scadenze delle gomme aperte (4 stagioni).
+ */
+export function tyreChoices(open: readonly OpenTyreDeadline[]): { value: string; label: string }[] {
+  if (open.length === 0) return [];
+  return [
+    ...[...open].sort(byDueDate).map((d) => ({ value: d.id, label: TYRE_CHOICE_LABELS[d.type] })),
+    { value: NO_TYRE_CHANGE, label: 'No, altro lavoro' },
+  ];
+}
+
+/** La scelta di partenza: le gomme che vanno montate per prime. */
+export function defaultTyreChoice(open: readonly OpenTyreDeadline[]): string {
+  return tyreChoices(open)[0]?.value ?? NO_TYRE_CHANGE;
+}

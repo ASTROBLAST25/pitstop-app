@@ -111,7 +111,7 @@ function Dialog({ request }: { request: DialogRequest }) {
               <PillButton label="OK" color={palette.primary} textColor={palette.onPrimary} filled onPress={() => answer(true)} />
             ) : (
               <>
-                <PillButton label="Annulla" color={palette.primary} textColor={palette.primary} onPress={() => answer(false)} />
+                <PillButton label={request.cancelLabel ?? 'Annulla'} color={palette.primary} textColor={palette.primary} onPress={() => answer(false)} />
                 <PillButton
                   label={request.confirmLabel as string}
                   color={confirmColor}

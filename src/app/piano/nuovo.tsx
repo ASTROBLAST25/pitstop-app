@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { PlanForm } from '@/components/plan-form';
 import { AppText, Screen } from '@/components/ui';
 import { useAppState } from '@/state/app-state';
+import { allowExit } from '@/components/unsaved';
 
 export default function NewPlanScreen() {
   const { selectedVehicle, refresh } = useAppState();
@@ -24,6 +25,7 @@ export default function NewPlanScreen() {
         vehicleId={selectedVehicle.id}
         onSaved={async () => {
           await refresh();
+          allowExit();
           router.back();
         }}
       />

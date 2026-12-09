@@ -26,6 +26,8 @@ export interface DialogRequest {
   confirmLabel: string | null;
   /** Pulsante di conferma rosso. */
   destructive: boolean;
+  /** Il pulsante che annulla (di solito "Annulla"). */
+  cancelLabel?: string;
   resolve: (confirmed: boolean) => void;
 }
 
@@ -81,12 +83,20 @@ function push(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> 
 export function confirm(
   title: string,
   message: string,
-  options: { confirmLabel?: string; destructive?: boolean; tone?: 'warning'; icon?: IconName } = {},
+  options: { confirmLabel?: string; cancelLabel?: string; destructive?: boolean; tone?: 'warning'; icon?: IconName } = {},
 ): Promise<boolean> {
   const destructive = options.destructive ?? false;
   const tone: DialogTone = destructive ? 'danger' : (options.tone ?? 'question');
   const icon: IconName = options.icon ?? (destructive ? 'delete' : tone === 'warning' ? 'warning' : 'help');
-  return push({ title, message, tone, icon, confirmLabel: options.confirmLabel ?? 'Conferma', destructive });
+  return push({
+    title,
+    message,
+    tone,
+    icon,
+    confirmLabel: options.confirmLabel ?? 'Conferma',
+    cancelLabel: options.cancelLabel,
+    destructive,
+  });
 }
 
 const NOTIFY_ICONS: Record<'error' | 'warning' | 'success', IconName> = {

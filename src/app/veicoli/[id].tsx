@@ -24,6 +24,7 @@ import { useAppState } from '@/state/app-state';
 import { deletePhotoFiles } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { allowExit } from '@/components/unsaved';
 
 interface Loaded {
   vehicle: Vehicle;
@@ -80,6 +81,7 @@ export default function EditVehicleScreen() {
     try {
       await setVehicleArchived(db, vehicle.id, archiving);
       await refresh();
+      allowExit();
       router.back();
     } catch (error) {
       notify('Operazione non riuscita', error instanceof Error ? error.message : String(error));
@@ -106,6 +108,7 @@ export default function EditVehicleScreen() {
       const files = await deleteVehicle(db, vehicle.id);
       deletePhotoFiles(files);
       await refresh();
+      allowExit();
       router.back();
     } catch (error) {
       notify('Eliminazione non riuscita', error instanceof Error ? error.message : String(error));
@@ -127,6 +130,7 @@ export default function EditVehicleScreen() {
         currentKm={loaded.currentKm}
         onSaved={async () => {
           await refresh();
+          allowExit();
           router.back();
         }}
       />

@@ -41,6 +41,7 @@ import { notify } from './confirm';
 import { DateField } from './date-field';
 import { TYRE_DATE_HINTS, TYRE_NOTES_PLACEHOLDER, TyreSection } from './tyre-form';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
   | {
@@ -86,15 +87,19 @@ export function DeadlineForm(props: Props) {
   const [draft, setDraft] = useState<DeadlineDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<DeadlineField, string>>>({});
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
   const [proposed, setProposed] = useState(false);
   const [tyresChosen, setTyresChosen] = useState(false);
 
   const update = <K extends DeadlineField>(field: K, value: DeadlineDraft[K]) => {
+    setDirty(true);
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const chooseType = (choice: TypeChoice) => {
+    setDirty(true);
     if (choice === TYRE_CHOICE) {
       setTyresChosen(true);
       setProposed(false);
@@ -128,9 +133,14 @@ export function DeadlineForm(props: Props) {
     setSaving(true);
     try {
       if (props.mode === 'create') {
-        props.onSaved(await createDeadline(db, props.vehicleId, result.value));
+        const newId = await createDeadline(db, props.vehicleId, result.value);
+        allowExit();
+        setDirty(false);
+        props.onSaved(newId);
       } else {
         await updateDeadline(db, props.deadline.id, result.value);
+        allowExit();
+        setDirty(false);
         props.onSaved(props.deadline.id);
       }
     } catch (error) {

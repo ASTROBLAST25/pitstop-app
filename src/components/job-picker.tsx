@@ -2,7 +2,7 @@
  * "Cosa hai fatto?" nel modulo dell'intervento (v1.1, SPEC.md P43): i lavori da spuntare.
  * La logica (cosa si apre, cosa si spunta da solo) è in domain/jobs.ts.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { CategoryJob, Job, JobList, JobPlan, JobSelection } from '@/domain/jobs';
@@ -73,6 +73,7 @@ export function JobPicker({
   onTogglePlan,
   onToggleAltro,
   onAltroText,
+  extra,
 }: {
   list: JobList;
   selection: JobSelection;
@@ -86,6 +87,8 @@ export function JobPicker({
   onTogglePlan: (planId: string) => void;
   onToggleAltro: () => void;
   onAltroText: (text: string) => void;
+  /** Una domanda in più sotto un lavoro spuntato (Gomme: "Hai cambiato le gomme?"). */
+  extra?: (job: CategoryJob) => ReactNode;
 }) {
   const palette = usePalette();
   const moreTicked = list.more.some((j) => isJobTicked(selection, j));
@@ -127,6 +130,7 @@ export function JobPicker({
         />
       );
     }
+    const extraNode = checked && extra ? extra(job) : null;
     return (
       <View key={job.category}>
         <JobRow label={job.label} category={job.category} checked={checked} onPress={() => onToggleCategory(job)} />
@@ -145,6 +149,7 @@ export function JobPicker({
             ))}
           </View>
         ) : null}
+        {extraNode ? <View style={styles.extra}>{extraNode}</View> : null}
       </View>
     );
   };
@@ -185,6 +190,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   indent: { paddingLeft: SPACING.md },
   children: { marginLeft: 11, borderLeftWidth: 2, marginBottom: SPACING.xs },
+  extra: { paddingLeft: SPACING.md, paddingBottom: SPACING.sm },
   more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 44 },
   moreText: { fontWeight: '600' },
 });

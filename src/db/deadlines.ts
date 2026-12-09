@@ -7,7 +7,7 @@
  */
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import type { AdminDeadline, DeadlineInput, DeadlineStatus, DoneInput } from '@/domain/deadline';
-import { ADMIN_DEFAULT_RECURRENCE, ADMIN_LABELS, proposeRevision, type AdminType } from '@/domain/schedule';
+import { ADMIN_DEFAULT_RECURRENCE, ADMIN_LABELS, isTyreType, proposeNextDue, proposeRevision, type AdminType } from '@/domain/schedule';
 import type { StandardDeadlineType } from '@/domain/standard-plans';
 
 import type { Db } from './database';
@@ -171,29 +171,49 @@ export async function deleteDeadline(db: Db, id: string): Promise<void> {
 export async function markDeadlineDone(db: Db, id: string, done: DoneInput): Promise<string | null> {
   let nextId: string | null = null;
   await db.transaction(async (tx) => {
-    const current = await getDeadline(tx, id);
-    if (!current || current.status !== 'aperta') throw new Error('Questa scadenza non è più aperta.');
-    await tx.runAsync(
-      "UPDATE admin_deadlines SET status = 'fatta', done_date = ?, amount_cents = ?, is_estimated = 0, updated_at = ? WHERE id = ?",
-      [done.doneDate, done.amountCents, nowTimestamp(), id],
-    );
-    if (done.nextDueDate !== null) {
-      nextId = await insertDeadline(
-        tx,
-        current.vehicleId,
-        {
-          type: current.type,
-          title: current.title,
-          dueDate: done.nextDueDate,
-          recurrenceMonths: current.recurrenceMonths,
-          isEstimated: false,
-          notes: null,
-        },
-        id,
-      );
-    }
+    nextId = await closeDeadline(tx, id, done);
   });
   return nextId;
+}
+
+/** Il corpo di markDeadlineDone, da usare dentro una transazione. */
+async function closeDeadline(tx: Db, id: string, done: DoneInput): Promise<string | null> {
+  const current = await getDeadline(tx, id);
+  if (!current || current.status !== 'aperta') throw new Error('Questa scadenza non è più aperta.');
+  await tx.runAsync(
+    "UPDATE admin_deadlines SET status = 'fatta', done_date = ?, amount_cents = ?, is_estimated = 0, updated_at = ? WHERE id = ?",
+    [done.doneDate, done.amountCents, nowTimestamp(), id],
+  );
+  if (done.nextDueDate === null) return null;
+  return insertDeadline(
+    tx,
+    current.vehicleId,
+    {
+      type: current.type,
+      title: current.title,
+      dueDate: done.nextDueDate,
+      recurrenceMonths: current.recurrenceMonths,
+      isEstimated: false,
+      notes: null,
+    },
+    id,
+  );
+}
+
+/**
+ * Gomme montate con un intervento "Gomme" (v1.1, scelta dell'utente del 09/12/2026): chiude la
+ * scadenza delle gomme estive o invernali alla data dell'intervento, senza importo (il costo sta
+ * nell'intervento), e crea la prossima (stesso giorno dell'anno dopo). Da chiamare dentro una
+ * transazione. Se la scadenza non è più aperta o non è delle gomme, non fa niente.
+ */
+export async function closeTyreDeadline(tx: Db, id: string, doneDate: IsoDate): Promise<void> {
+  const current = await getDeadline(tx, id);
+  if (!current || current.status !== 'aperta' || !isTyreType(current.type)) return;
+  await closeDeadline(tx, id, {
+    doneDate,
+    amountCents: null,
+    nextDueDate: proposeNextDue(current.type, current.dueDate, doneDate, current.recurrenceMonths),
+  });
 }
 
 /**

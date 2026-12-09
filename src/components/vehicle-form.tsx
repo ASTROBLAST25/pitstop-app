@@ -38,6 +38,7 @@ import { usePalette } from '@/theme/use-palette';
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
+import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
   | { mode: 'create'; onSaved: (id: string, info: { needsSetup: boolean }) => void }
@@ -101,10 +102,13 @@ export function VehicleForm(props: Props) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
 
   const kmEditable = props.mode === 'create' || props.editableKm !== null;
 
   const update = <K extends VehicleField>(field: K, value: VehicleDraft[K]) => {
+    setDirty(true);
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
@@ -151,6 +155,8 @@ export function VehicleForm(props: Props) {
           planKeys,
         });
         // Le scadenze si creano sempre, anche senza piani: si passa sempre da "Configura".
+        allowExit();
+        setDirty(false);
         props.onSaved(id, { needsSetup: true });
       } else {
         const before = props.vehicle;
@@ -166,6 +172,8 @@ export function VehicleForm(props: Props) {
           before.timingDrive !== result.value.timingDrive ||
           before.hasAdblue !== result.value.hasAdblue;
         if (partsChanged) await offerMissingPlans(props.vehicle.id, result.value.fuelType, result.value);
+        allowExit();
+        setDirty(false);
         props.onSaved(props.vehicle.id);
       }
     } catch (error) {

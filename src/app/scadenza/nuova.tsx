@@ -8,6 +8,7 @@ import { listOpenTypes } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
 import type { AdminType } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
+import { allowExit } from '@/components/unsaved';
 
 export default function NewDeadlineScreen() {
   const db = useDb();
@@ -39,6 +40,7 @@ export default function NewDeadlineScreen() {
         registrationDate={selectedVehicle.registrationDate}
         onSaved={async () => {
           await refresh();
+          allowExit();
           router.back();
         }}
       />

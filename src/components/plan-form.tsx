@@ -22,6 +22,7 @@ import { SPACING } from '@/theme/colors';
 import { notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { allowExit, useUnsavedGuard } from './unsaved';
 
 const SLOT_OPTIONS = SERVICE_SLOTS.map((value) => ({ value, label: SERVICE_SLOT_LABELS[value] }));
 
@@ -78,8 +79,11 @@ export function PlanForm(props: Props) {
   const [draft, setDraft] = useState<PlanDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
 
   const update = <K extends PlanField>(field: K, value: PlanDraft[K]) => {
+    setDirty(true);
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
@@ -107,9 +111,14 @@ export function PlanForm(props: Props) {
         return;
       }
       if (props.mode === 'create') {
-        props.onSaved(await createPlan(db, vehicleId, result.value));
+        const newId = await createPlan(db, vehicleId, result.value);
+        allowExit();
+        setDirty(false);
+        props.onSaved(newId);
       } else {
         await updatePlan(db, props.plan.id, result.value);
+        allowExit();
+        setDirty(false);
         props.onSaved(props.plan.id);
       }
     } catch (error) {

@@ -13,6 +13,7 @@ import { MAX_PHOTOS, type ServiceCategory, type ServiceInput, type ServiceRecord
 import { nowTimestamp } from '@/domain/clock';
 
 import type { Db } from './database';
+import { closeTyreDeadline } from './deadlines';
 import { newId } from './ids';
 import { listReadings } from './odometer';
 import { replaceServicePlans } from './plans';
@@ -144,6 +145,8 @@ export interface SaveServiceParams {
   removeAttachmentIds: readonly string[];
   /** Piani eseguiti con questo intervento (sostituiscono quelli collegati prima). */
   planIds: readonly string[];
+  /** Gomme montate: la scadenza delle gomme da chiudere con questo intervento (v1.1). */
+  tyreDeadlineId?: string | null;
 }
 
 /**
@@ -222,6 +225,7 @@ export async function saveServiceRecord(
     }
 
     await replaceServicePlans(tx, id, params.vehicleId, params.planIds);
+    if (params.tyreDeadlineId) await closeTyreDeadline(tx, params.tyreDeadlineId, input.date);
   });
 
   return { id, removedFileNames };

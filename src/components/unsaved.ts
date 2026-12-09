@@ -1,0 +1,39 @@
+/**
+ * "Uscire senza salvare?" (v1.1, scelta dell'utente del 09/12/2026).
+ *
+ * Un modulo in cui l'utente ha scritto o scelto qualcosa chiede conferma prima di chiudersi con
+ * Indietro (tasto del telefono o freccia in alto): "Resta" o "Esci". Se non ha toccato niente,
+ * esce subito.
+ *
+ * Dopo un salvataggio (o un'eliminazione) la pagina si chiude da sola: chi la chiude chiama prima
+ * `allowExit()`, così la domanda non compare.
+ */
+import { usePreventRemove } from 'expo-router';
+
+import { confirm } from './confirm';
+
+/** Fino a quando l'uscita è permessa senza domanda (millisecondi). */
+let allowedUntil = 0;
+
+/** Da chiamare subito prima di chiudere la pagina dopo un salvataggio riuscito. */
+export function allowExit(): void {
+  allowedUntil = Date.now() + 3000;
+}
+
+/** Con `dirty` vero, Indietro chiede "Uscire senza salvare?". */
+export function useUnsavedGuard(dirty: boolean): void {
+  // `repeat` toglie il blocco e ripete l'uscita: ripetere l'azione a mano la bloccherebbe di nuovo.
+  usePreventRemove(dirty, ({ repeat }) => {
+    if (Date.now() < allowedUntil) {
+      repeat();
+      return;
+    }
+    void confirm('Uscire senza salvare?', 'Quello che hai scritto si perde.', {
+      confirmLabel: 'Esci',
+      cancelLabel: 'Resta',
+      tone: 'warning',
+    }).then((leave) => {
+      if (leave) repeat();
+    });
+  });
+}

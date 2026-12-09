@@ -23,12 +23,14 @@ import {
   describeAdmin,
   describeRecurrence,
   gplTankTestDate,
+  isTyreType,
   type AdminSchedule,
 } from '@/domain/schedule';
 import { addToCalendar } from '@/export/calendar';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { allowExit } from '@/components/unsaved';
 
 interface Loaded {
   deadline: AdminDeadline;
@@ -100,6 +102,7 @@ export default function DeadlineScreen() {
     try {
       await deleteDeadline(db, d.id);
       await refresh();
+      allowExit();
       router.back();
     } catch (e) {
       notify('Eliminazione non riuscita', e instanceof Error ? e.message : String(e));
@@ -164,9 +167,15 @@ export default function DeadlineScreen() {
 
       {isOpen && d.dueDate ? (
         <Button
-          label={verb.action}
+          label={isTyreType(d.type) ? 'Ho montato le gomme' : verb.action}
           icon="task_alt"
-          onPress={() => router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })}
+          onPress={() =>
+            // Gomme (v1.1, scelta dell'utente del 09/12/2026): si registra un intervento "Gomme",
+            // che chiude questa scadenza; il costo va solo nell'intervento.
+            isTyreType(d.type)
+              ? router.push({ pathname: '/intervento/nuovo', params: { gomme: d.id } })
+              : router.push({ pathname: '/scadenza/fatta/[id]', params: { id: d.id } })
+          }
         />
       ) : null}
       {calendarEvent ? (
@@ -203,6 +212,7 @@ export default function DeadlineScreen() {
             deadline={d}
             onSaved={async () => {
               await refresh();
+              allowExit();
               router.back();
             }}
           />

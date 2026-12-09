@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { AppText, Screen } from '@/components/ui';
 import { VehicleForm } from '@/components/vehicle-form';
 import { useAppState } from '@/state/app-state';
+import { allowExit } from '@/components/unsaved';
 
 export default function NewVehicleScreen() {
   const { selectVehicle } = useAppState();
@@ -17,6 +18,7 @@ export default function NewVehicleScreen() {
         mode="create"
         onSaved={async (id, { needsSetup }) => {
           await selectVehicle(id);
+          allowExit();
           if (needsSetup) router.replace({ pathname: '/configura/[vehicleId]', params: { vehicleId: id } });
           else router.dismissTo('/');
         }}

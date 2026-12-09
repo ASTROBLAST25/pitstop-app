@@ -5,6 +5,7 @@ import { FuelForm } from '@/components/fuel-form';
 import { AppText, Screen } from '@/components/ui';
 import { fuelLogEnabled } from '@/domain/fuel';
 import { useAppState } from '@/state/app-state';
+import { allowExit } from '@/components/unsaved';
 
 export default function NewFuelScreen() {
   const { selectedVehicle, refresh } = useAppState();
@@ -33,6 +34,7 @@ export default function NewFuelScreen() {
         vehicleFuel={selectedVehicle.fuelType}
         onSaved={async () => {
           await refresh();
+          allowExit();
           router.back();
         }}
       />

@@ -10,6 +10,9 @@ import {
   type CategoryJob,
   type JobCategory,
   type JobPlan,
+  defaultTyreChoice,
+  NO_TYRE_CHANGE,
+  tyreChoices,
 } from '../jobs';
 
 const CATS: JobCategory[] = [
@@ -201,5 +204,24 @@ describe('selectionFromRecord', () => {
   test('categoria senza manutenzioni (Batteria)', () => {
     const back = selectionFromRecord({ category: 'batteria', title: 'Batteria' }, [], PLANS, CATS);
     expect(back).toEqual({ categories: ['batteria'], planIds: [], altroText: '' });
+  });
+});
+
+describe('gomme montate (v1.1)', () => {
+  const winter = { id: 'w', type: 'gomme_invernali' as const, dueDate: '2027-11-15' };
+  const summer = { id: 's', type: 'gomme_estive' as const, dueDate: '2027-05-15' };
+
+  it('propone prima le gomme che vanno montate prima, poi "No, altro lavoro"', () => {
+    expect(tyreChoices([winter, summer])).toEqual([
+      { value: 's', label: 'Montate le estive' },
+      { value: 'w', label: 'Montate le invernali' },
+      { value: NO_TYRE_CHANGE, label: 'No, altro lavoro' },
+    ]);
+    expect(defaultTyreChoice([winter, summer])).toBe('s');
+  });
+
+  it('senza scadenze delle gomme (4 stagioni) non chiede niente', () => {
+    expect(tyreChoices([])).toEqual([]);
+    expect(defaultTyreChoice([])).toBe(NO_TYRE_CHANGE);
   });
 });

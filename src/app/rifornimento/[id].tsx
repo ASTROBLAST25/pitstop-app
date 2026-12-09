@@ -13,6 +13,7 @@ import { getVehicle } from '@/db/vehicles';
 import type { FuelEntry } from '@/domain/fuel';
 import type { FuelType } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
+import { allowExit } from '@/components/unsaved';
 
 export default function FuelEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,6 +50,7 @@ export default function FuelEntryScreen() {
 
   const done = async () => {
     await refresh();
+    allowExit();
     router.back();
   };
 

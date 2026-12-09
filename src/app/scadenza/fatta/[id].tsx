@@ -21,6 +21,7 @@ import { formatDate } from '@/domain/format';
 import { isTyreType, monthsText, proposeNextDue, type AdminType } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 
 const DATE_LABELS: Record<AdminType, string> = {
   assicurazione: 'Data del pagamento',
@@ -42,6 +43,9 @@ export default function MarkDoneScreen() {
   const [nextTouched, setNextTouched] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof DoneDraft, string>>>({});
   const [saving, setSaving] = useState(false);
+  // "Uscire senza salvare?" se l'utente ha scritto qualcosa (v1.1).
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +103,7 @@ export default function MarkDoneScreen() {
     try {
       await markDeadlineDone(db, deadline.id, result.value);
       await refresh();
+      allowExit();
       router.back();
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
@@ -136,6 +141,7 @@ export default function MarkDoneScreen() {
           label={deadline.type === 'assicurazione' || deadline.type === 'bollo' ? 'Importo pagato (€)' : 'Costo (€)'}
           value={draft.amountText}
           onChangeText={(t) => {
+            setDirty(true);
             setDraft((prev) => ({ ...prev, amountText: t }));
             setErrors((prev) => ({ ...prev, amountText: undefined }));
           }}
@@ -154,6 +160,7 @@ export default function MarkDoneScreen() {
             value={draft.nextDueDate}
             onChange={(v) => {
               setNextTouched(true);
+              setDirty(true);
               setDraft((prev) => ({ ...prev, nextDueDate: v }));
               setErrors((prev) => ({ ...prev, nextDueDate: undefined }));
             }}

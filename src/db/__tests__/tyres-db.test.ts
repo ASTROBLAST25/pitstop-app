@@ -12,6 +12,7 @@ import { listCostEntries } from '../costs';
 import { prepareDatabase, runMigrations, type Db } from '../database';
 import { createDeadline, createDeadlines, deleteDeadline, getDeadline, listOpenDeadlines, markDeadlineDone } from '../deadlines';
 import { MIGRATIONS } from '../migrations';
+import { saveServiceRecord } from '../services';
 import { createVehicle, deleteVehicle } from '../vehicles';
 
 jest.mock('../ids', () => {
@@ -152,5 +153,77 @@ describe('promemoria del cambio gomme', () => {
     expect(await listCostEntries(db, vehicleId)).toEqual([
       expect.objectContaining({ source: 'scadenza', category: 'gomme', cents: 6_000, date: '2027-11-02', label: 'Gomme invernali' }),
     ]);
+  });
+});
+
+describe('gomme montate con un intervento "Gomme" (v1.1)', () => {
+  const TYRE_SERVICE = {
+    date: '2027-04-20',
+    km: 200_000,
+    category: 'gomme',
+    title: 'Gomme',
+    workshop: null,
+    costCents: 6_000,
+    notes: null,
+  } as const;
+
+  it("chiude la scadenza scelta alla data dell'intervento e prepara quella dell'anno dopo", async () => {
+    const db = await freshDb();
+    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
+    const [winterId, summerId] = await createDeadlines(db, vehicleId, [WINTER, SUMMER]);
+    await saveServiceRecord(db, {
+      id: null,
+      vehicleId,
+      input: TYRE_SERVICE,
+      addPhotos: [],
+      planIds: [],
+      removeAttachmentIds: [],
+      tyreDeadlineId: summerId,
+    });
+    const closed = await getDeadline(db, summerId);
+    expect(closed).toEqual(expect.objectContaining({ status: 'fatta', doneDate: '2027-04-20', amountCents: null }));
+    const open = await listOpenDeadlines(db, vehicleId);
+    expect(open.find((d) => d.type === 'gomme_estive')?.dueDate).toBe('2028-05-15');
+    // Le invernali non si toccano.
+    expect((await getDeadline(db, winterId))?.status).toBe('aperta');
+    // Il costo conta una volta sola: quello dell'intervento.
+    const costs = await listCostEntries(db, vehicleId);
+    expect(costs.map((c) => c.cents)).toEqual([6_000]);
+  });
+
+  it("senza data nella scadenza, la prossima è a un anno dal cambio", async () => {
+    const db = await freshDb();
+    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
+    const [summerId] = await createDeadlines(db, vehicleId, [{ ...SUMMER, dueDate: null }]);
+    await saveServiceRecord(db, {
+      id: null,
+      vehicleId,
+      input: TYRE_SERVICE,
+      addPhotos: [],
+      planIds: [],
+      removeAttachmentIds: [],
+      tyreDeadlineId: summerId,
+    });
+    const open = await listOpenDeadlines(db, vehicleId);
+    expect(open.find((d) => d.type === 'gomme_estive')?.dueDate).toBe('2028-04-20');
+  });
+
+  it('senza scelta, o con una scadenza già chiusa, non tocca niente', async () => {
+    const db = await freshDb();
+    const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
+    const [winterId] = await createDeadlines(db, vehicleId, [WINTER]);
+    await saveServiceRecord(db, { id: null, vehicleId, input: TYRE_SERVICE, addPhotos: [], planIds: [], removeAttachmentIds: [] });
+    expect((await getDeadline(db, winterId))?.status).toBe('aperta');
+    await markDeadlineDone(db, winterId, { doneDate: '2026-11-02', amountCents: null, nextDueDate: '2027-11-15' });
+    await saveServiceRecord(db, {
+      id: null,
+      vehicleId,
+      input: TYRE_SERVICE,
+      addPhotos: [],
+      planIds: [],
+      removeAttachmentIds: [],
+      tyreDeadlineId: winterId,
+    });
+    expect((await listOpenDeadlines(db, vehicleId)).filter((d) => d.type === 'gomme_invernali')).toHaveLength(1);
   });
 });
