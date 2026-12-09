@@ -211,7 +211,7 @@ export interface DueLayout {
   next: NextDue | null;
   /** Le altre scadute o probabilmente raggiunte, quando lo è anche la prossima: "e altre N scadute". */
   overdue: NextDue[];
-  /** Tutte le altre con una data, dalla più vicina alla più lontana: «Poi». */
+  /** Tutte le altre con una data, dalla più vicina alla più lontana, poi il tagliando senza data: «Poi». */
   later: NextDue[];
 }
 
@@ -235,7 +235,10 @@ export function dueLayout(grouped: readonly NextDue[]): DueLayout {
   const next = dated[0] ?? null;
   const overdue = next && isLate(next) ? dated.slice(1).filter(isLate) : [];
   const later = dated.slice(1).filter((d) => !overdue.includes(d)).sort(byDate);
-  return { next, overdue, later };
+  // Il tagliando senza data resta in fondo a «Poi»: così si apre la sua pagina e «Modifica il
+  // tagliando» anche prima di dargli la data (v1.1, P50; scelta dell'utente del 09/12/2026).
+  const undatedTagliando = grouped.filter((d) => d.kind === 'tagliando' && d.status === 'da_completare');
+  return { next, overdue, later: [...later, ...undatedTagliando] };
 }
 
 /** La prossima è vicina (scaduta, probabilmente raggiunta o in arrivo): il riquadro mostra il pulsante. */

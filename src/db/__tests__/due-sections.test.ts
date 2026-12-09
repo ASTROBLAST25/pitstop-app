@@ -36,8 +36,20 @@ describe('dueLayout', () => {
     expect(ids(l.later)).toEqual(['b', 'k']);
   });
 
-  test('tutto senza data: niente prossima', () => {
-    expect(dueLayout([item('tagliando', 't', 'da_completare')])).toEqual({ next: null, overdue: [], later: [] });
+  test('il tagliando senza data va dopo tutte le altre in «Poi», mai come prossima (P50)', () => {
+    const l = dueLayout([
+      item('tagliando', 't', 'da_completare'),
+      item('scadenza', 'a', 'ok', '2027-04-15'),
+      item('piano', 'k', 'ok'),
+      item('scadenza', 'b', 'ok', '2027-05-01'),
+    ]);
+    expect(l.next?.id).toBe('a');
+    expect(ids(l.later)).toEqual(['b', 'k', 't']);
+  });
+
+  test('tutto senza data: niente prossima; il tagliando senza data resta in «Poi» (P50)', () => {
+    expect(ids(dueLayout([item('tagliando', 't', 'da_completare')]).later)).toEqual(['t']);
+    expect(dueLayout([item('tagliando', 't', 'da_completare')]).next).toBeNull();
     expect(dueLayout([])).toEqual({ next: null, overdue: [], later: [] });
   });
 

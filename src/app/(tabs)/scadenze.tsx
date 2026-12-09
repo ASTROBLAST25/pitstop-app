@@ -6,7 +6,8 @@
  *   giusto se è vicina; se ne sono scadute altre, sotto "e altre N scadute", che si apre;
  * - «Poi»: tutte le altre, manutenzioni e scadenze insieme, per data, righe compatte con il pallino;
  * - il tagliando è una riga sola che apre la sua pagina (app/tagliando/[vehicleId].tsx);
- * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa").
+ * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa"); il tagliando
+ *   senza data resta anche in fondo a «Poi», per aprire la sua pagina (P50).
  * Dal widget e dalla Home arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
  * "?apri=tagliando-<id>": la pagina si apre sopra questa scheda, così "Indietro" torna all'elenco.
  */
