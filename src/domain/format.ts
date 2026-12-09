@@ -31,7 +31,7 @@ export function formatEuro(cents: number): string {
   const abs = Math.abs(Math.round(cents));
   const euros = Math.trunc(abs / 100);
   const rest = String(abs % 100).padStart(2, '0');
-  return `${sign}${groupThousands(euros)},${rest} €`;
+  return `${sign}${groupThousands(euros)},${rest} €`;
 }
 
 /**

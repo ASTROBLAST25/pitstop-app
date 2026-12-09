@@ -44,16 +44,16 @@ const EXAMPLE_G: CostEntry[] = [
 describe('riepilogo dei costi', () => {
   it('CA-19: esempio G', () => {
     const summary = yearCosts(EXAMPLE_G, 2026);
-    expect(formatEuro(summary.totalCents)).toBe('2.362,00 €');
+    expect(formatEuro(summary.totalCents)).toBe('2.362,00\u00A0€');
     expect(summary.count).toBe(7);
     expect(
       summary.categories.map((c) => [costCategoryLabel(c.category), formatEuro(c.cents), formatPercent(c.percentTenths)]),
     ).toEqual([
-      ['Carburante', '1.200,00 €', '50,8 %'],
-      ['Assicurazione', '410,00 €', '17,4 %'],
-      ['Gomme', '320,00 €', '13,5 %'],
-      ['Tagliando', '280,00 €', '11,9 %'],
-      ['Bollo', '152,00 €', '6,4 %'],
+      ['Carburante', '1.200,00\u00A0€', '50,8 %'],
+      ['Assicurazione', '410,00\u00A0€', '17,4 %'],
+      ['Gomme', '320,00\u00A0€', '13,5 %'],
+      ['Tagliando', '280,00\u00A0€', '11,9 %'],
+      ['Bollo', '152,00\u00A0€', '6,4 %'],
     ]);
     expect(summary.categories[0].count).toBe(3);
   });

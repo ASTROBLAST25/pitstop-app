@@ -31,9 +31,9 @@ describe('importi in euro', () => {
   });
 
   it('mostra gli importi in formato italiano', () => {
-    expect(formatEuro(123456)).toBe('1.234,56 €');
-    expect(formatEuro(5)).toBe('0,05 €');
-    expect(formatEuro(28000)).toBe('280,00 €');
+    expect(formatEuro(123456)).toBe('1.234,56\u00A0€');
+    expect(formatEuro(5)).toBe('0,05\u00A0€');
+    expect(formatEuro(28000)).toBe('280,00\u00A0€');
   });
 });
 

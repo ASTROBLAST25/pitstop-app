@@ -109,6 +109,13 @@ describe('CA-03: piano esempio A (arriva prima la scadenza a tempo)', () => {
       'Scade il 15/03/2027 o a 212.000 km; stima per i km: 18/08/2029.',
     );
   });
+
+  it('spiegazione senza stima dei km: dice cosa fare', () => {
+    const fewReadings = kmContext([r('2026-12-01', 193_000)]);
+    expect(explainPlan(computePlanSchedule(rule, base, fewReadings, '2026-12-01'))).toBe(
+      'Scade il 15/03/2027 o a 212.000 km. Aggiorna i km di tanto in tanto: così ti dirò anche quando ci arrivi.',
+    );
+  });
 });
 
 describe('CA-04: piano esempio B (arrivano prima i km)', () => {

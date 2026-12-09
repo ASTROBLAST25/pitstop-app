@@ -498,7 +498,7 @@ export function explainPlan(schedule: PlanSchedule): string {
       ? `; stima per i km: ${formatDate(schedule.estDueDate)}`
       : schedule.kmLeft !== null && schedule.kmLeft <= 0
         ? '; km già raggiunti'
-        : '; stima per i km non disponibile (servono letture dei km distanti almeno 30 giorni)';
+        : '. Aggiorna i km di tanto in tanto: così ti dirò anche quando ci arrivi';
   }
   return `${text}.`;
 }
