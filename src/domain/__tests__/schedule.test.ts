@@ -19,6 +19,7 @@ import {
   nextRevisionAfter,
   plusMonths,
   proposeNextDue,
+  newCarDue,
   proposeRevision,
   type KmContext,
   type PlanBase,
@@ -353,5 +354,21 @@ describe('ordinamento (S5)', () => {
       'compl',
       'ok',
     ]);
+  });
+});
+
+describe("auto nuova: scadenze certe dall'immatricolazione (v1.1, P47)", () => {
+  it('revisione: la prima, 4 anni dopo a fine mese', () => {
+    expect(newCarDue('revisione', '2026-03-10', '2026-12-09')).toBe('2030-03-31');
+  });
+  it('revisione: se la prima è già passata, nessuna data certa', () => {
+    expect(newCarDue('revisione', '2021-03-10', '2026-12-09')).toBeNull();
+  });
+  it("serbatoio GPL: 10 anni dall'immatricolazione", () => {
+    expect(newCarDue('serbatoio_gpl', '2026-03-10', '2026-12-09')).toBe('2036-03-10');
+  });
+  it('assicurazione e bollo: nessuna data (si chiedono)', () => {
+    expect(newCarDue('assicurazione', '2026-03-10', '2026-12-09')).toBeNull();
+    expect(newCarDue('bollo', '2026-03-10', '2026-12-09')).toBeNull();
   });
 });

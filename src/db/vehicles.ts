@@ -82,7 +82,13 @@ export async function getVehicle(db: Db, id: string): Promise<Vehicle | null> {
 export async function createVehicle(
   db: Db,
   input: VehicleInput,
-  options: { initialKm: number; today: IsoDate; planKeys: readonly string[] | null },
+  options: {
+    initialKm: number;
+    today: IsoDate;
+    planKeys: readonly string[] | null;
+    /** Auto nuova (v1.1, SPEC P47): piani dall'immatricolazione a 0 km, revisione e serbatoio GPL certi. */
+    isNew?: boolean;
+  },
 ): Promise<string> {
   const id = newId();
   const stamp = nowTimestamp();
@@ -113,10 +119,17 @@ export async function createVehicle(
       [newId(), id, options.today, options.initialKm, stamp, stamp],
     );
     if (options.planKeys !== null) {
-      await insertStandardPlans(tx, id, STANDARD_PLANS.filter((p) => options.planKeys?.includes(p.key)));
+      const start = options.isNew ? input.registrationDate : null;
+      await insertStandardPlans(
+        tx,
+        id,
+        STANDARD_PLANS.filter((p) => options.planKeys?.includes(p.key)),
+        start,
+      );
       await insertStandardDeadlines(tx, id, proposeDeadlines(input.fuelType), {
         registrationDate: input.registrationDate,
         today: options.today,
+        isNew: options.isNew,
       });
       // I piani proposti sono già "a posto": "Sistema il tagliando" non serve (v1.1, SPEC.md §5.7).
       await markTagliandoReviewed(tx, id);

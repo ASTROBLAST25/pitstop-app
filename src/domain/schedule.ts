@@ -391,6 +391,20 @@ export function proposeRevision(registrationDate: IsoDate, today: IsoDate): IsoD
   return candidate;
 }
 
+/**
+ * Auto nuova (v1.1, SPEC P47): scadenze certe dall'immatricolazione. Revisione: la prima, 4 anni dopo
+ * (fine mese), se non è già passata; serbatoio GPL: 10 anni (collaudo = immatricolazione).
+ * Per gli altri tipi, o se la prima revisione è passata, null (si fa come per un'auto usata).
+ */
+export function newCarDue(type: AdminType, registrationDate: IsoDate, today: IsoDate): IsoDate | null {
+  if (type === 'revisione') {
+    const first = lastDayOfMonth(plusMonths(registrationDate, 48));
+    return first >= today ? first : null;
+  }
+  if (type === 'serbatoio_gpl') return gplTankDue(registrationDate);
+  return null;
+}
+
 /** Scadenza del serbatoio GPL dalla data di collaudo o installazione. */
 export function gplTankDue(testDate: IsoDate): IsoDate {
   return plusMonths(testDate, GPL_TANK_MONTHS);

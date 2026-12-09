@@ -21,6 +21,10 @@ import {
   updateVehicleAndInitialKm,
 } from '../vehicles';
 import type { VehicleInput } from '@/domain/vehicle';
+import { proposePlans } from '@/domain/standard-plans';
+import { listOpenDeadlines } from '../deadlines';
+import { loadVehicleDues } from '../dues';
+import { listPlans } from '../plans';
 
 jest.mock('../ids', () => {
   let counter = 0;
@@ -171,5 +175,42 @@ describe('impostazioni', () => {
     await setSetting(db, SETTING_KEYS.selectedVehicleId, 'def');
     expect(await getSetting(db, SETTING_KEYS.onboardingDone)).toBe(true);
     expect(await getSetting(db, SETTING_KEYS.selectedVehicleId)).toBe('def');
+  });
+});
+
+describe('auto nuova (v1.1, P47)', () => {
+  const NEW_CAR: VehicleInput = { ...INPUT, plate: null, registrationDate: '2026-03-10', timingDrive: 'cinghia' };
+  const keys = proposePlans('benzina_gpl', { timingDrive: 'cinghia', hasAdblue: false }).map((p) => p.key);
+
+  it("i piani partono dall'immatricolazione a 0 km; revisione e serbatoio GPL certi; restano assicurazione e bollo", async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, NEW_CAR, { initialKm: 4200, today: '2026-12-09', planKeys: keys, isNew: true });
+
+    const plans = await listPlans(db, id);
+    expect(plans.length).toBe(keys.length);
+    for (const p of plans) {
+      expect(p.baselineDate).toBe('2026-03-10');
+      expect(p.baselineKm).toBe(p.intervalKm !== null ? 0 : null);
+    }
+    const deadlines = await listOpenDeadlines(db, id);
+    const byType = new Map(deadlines.map((d) => [d.type, d]));
+    expect(byType.get('revisione')).toMatchObject({ dueDate: '2030-03-31', isEstimated: false });
+    expect(byType.get('serbatoio_gpl')).toMatchObject({ dueDate: '2036-03-10', isEstimated: false });
+    expect(byType.get('assicurazione')?.dueDate).toBeNull();
+    expect(byType.get('bollo')?.dueDate).toBeNull();
+
+    const dues = await loadVehicleDues(db, id, '2026-12-09');
+    expect(dues.plans.filter((d) => d.status === 'da_completare')).toEqual([]);
+    const tagliando = dues.plans.find((d) => d.plan.serviceSlot === 'tagliando');
+    expect(tagliando?.status).not.toBe('scaduto');
+  });
+
+  it('auto usata: come prima, tutto da completare e revisione stimata', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, NEW_CAR, { initialKm: 4200, today: '2026-12-09', planKeys: keys });
+    expect((await listPlans(db, id)).every((p) => p.baselineDate === null && p.baselineKm === null)).toBe(true);
+    const revision = (await listOpenDeadlines(db, id)).find((d) => d.type === 'revisione');
+    expect(revision).toMatchObject({ dueDate: '2030-03-31', isEstimated: true });
+    expect((await listOpenDeadlines(db, id)).find((d) => d.type === 'serbatoio_gpl')?.dueDate).toBeNull();
   });
 });

@@ -7,7 +7,7 @@
  */
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import type { AdminDeadline, DeadlineInput, DeadlineStatus, DoneInput } from '@/domain/deadline';
-import { ADMIN_DEFAULT_RECURRENCE, ADMIN_LABELS, isTyreType, proposeNextDue, proposeRevision, type AdminType } from '@/domain/schedule';
+import { ADMIN_DEFAULT_RECURRENCE, ADMIN_LABELS, isTyreType, newCarDue, proposeNextDue, proposeRevision, type AdminType } from '@/domain/schedule';
 import type { StandardDeadlineType } from '@/domain/standard-plans';
 
 import type { Db } from './database';
@@ -243,24 +243,27 @@ export async function recordPastDone(
 }
 
 /**
- * Scadenze di un'auto nuova (domain/standard-plans.ts, proposeDeadlines): assicurazione, bollo,
+ * Scadenze di un'auto appena inserita (domain/standard-plans.ts, proposeDeadlines): assicurazione, bollo,
  * revisione (stimata se c'è l'immatricolazione), serbatoio GPL. Salta i tipi che hanno già una
  * scadenza aperta. Da chiamare dentro una transazione.
+ * Auto nuova (`isNew`, v1.1, SPEC P47): revisione e serbatoio GPL certi dall'immatricolazione.
  */
 export async function insertStandardDeadlines(
   db: Db,
   vehicleId: string,
   deadlines: readonly { type: StandardDeadlineType; recurrenceMonths: number }[],
-  options: { registrationDate: IsoDate | null; today: IsoDate },
+  options: { registrationDate: IsoDate | null; today: IsoDate; isNew?: boolean },
 ): Promise<void> {
   const open = await listOpenTypes(db, vehicleId);
   for (const d of deadlines) {
     if (open.includes(d.type)) continue;
-    const estimated = d.type === 'revisione' && options.registrationDate !== null;
+    const certain =
+      options.isNew && options.registrationDate !== null ? newCarDue(d.type, options.registrationDate, options.today) : null;
+    const estimated = certain === null && d.type === 'revisione' && options.registrationDate !== null;
     await insertDeadline(db, vehicleId, {
       type: d.type,
       title: null,
-      dueDate: estimated ? proposeRevision(options.registrationDate as IsoDate, options.today) : null,
+      dueDate: certain ?? (estimated ? proposeRevision(options.registrationDate as IsoDate, options.today) : null),
       recurrenceMonths: d.recurrenceMonths ?? ADMIN_DEFAULT_RECURRENCE[d.type],
       isEstimated: estimated,
       notes: null,

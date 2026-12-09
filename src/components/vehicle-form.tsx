@@ -11,6 +11,8 @@
  * - I km sono obbligatori alla creazione; in modifica si possono correggere solo finché
  *   il veicolo ha la sola lettura iniziale.
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
+ * - Alla creazione, "L'auto è Nuova / Usata" (v1.1, SPEC P47): con "Nuova" serve l'immatricolazione e
+ *   i piani partono da lì a 0 km; revisione e serbatoio GPL si calcolano (restano assicurazione e bollo).
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -60,6 +62,11 @@ const ADBLUE_OPTIONS: { value: 'si' | 'no'; label: string }[] = [
   { value: 'si', label: 'Sì' },
   { value: 'no', label: 'No' },
 ];
+type Condition = 'nuova' | 'usata';
+const CONDITION_OPTIONS: { value: Condition; label: string }[] = [
+  { value: 'nuova', label: 'Nuova' },
+  { value: 'usata', label: 'Usata' },
+];
 const FUEL_OPTIONS = FUEL_TYPES.map((value) => ({ value, label: FUEL_LABELS[value] }));
 
 function initialDraft(props: Props): VehicleDraft {
@@ -101,6 +108,10 @@ export function VehicleForm(props: Props) {
   // Piani proposti a cui l'utente ha tolto la spunta (alla creazione).
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
+  // Solo alla creazione: nuova o usata (nessuna scelta già fatta).
+  const [condition, setCondition] = useState<Condition | null>(null);
+  const [conditionError, setConditionError] = useState<string | undefined>();
+  const isNew = props.mode === 'create' && condition === 'nuova';
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -125,8 +136,14 @@ export function VehicleForm(props: Props) {
   const save = async () => {
     if (saving) return;
     const result = validateVehicleDraft(draft, { requireKm: kmEditable, today: today() });
-    if (!result.ok) {
-      setErrors(result.errors);
+    const missingCondition = props.mode === 'create' && condition === null;
+    const missingRegistration = isNew && draft.registrationDate === null;
+    if (!result.ok || missingCondition || missingRegistration) {
+      setErrors({
+        ...(result.ok ? {} : result.errors),
+        ...(missingRegistration ? { registrationDate: "Per un'auto nuova serve: da qui partono le manutenzioni." } : {}),
+      });
+      setConditionError(missingCondition ? 'Scegli se è nuova o usata.' : undefined);
       notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
@@ -153,6 +170,7 @@ export function VehicleForm(props: Props) {
           initialKm: result.km ?? 0,
           today: today(),
           planKeys,
+          isNew,
         });
         // Le scadenze si creano sempre, anche senza piani: si passa sempre da "Configura".
         allowExit();
@@ -210,6 +228,28 @@ export function VehicleForm(props: Props) {
   return (
     <View style={{ gap: SPACING.lg }}>
       <Card style={{ gap: SPACING.lg }}>
+        {props.mode === 'create' ? (
+          <ChoiceField<Condition>
+            label="L'auto è"
+            required
+            options={CONDITION_OPTIONS}
+            value={condition}
+            onChange={(v) => {
+              setDirty(true);
+              setCondition(v);
+              setConditionError(undefined);
+              if (v === 'usata') setErrors((prev) => ({ ...prev, registrationDate: undefined }));
+            }}
+            error={conditionError}
+            hint={
+              condition === 'nuova'
+                ? 'Mai fatto il tagliando: le manutenzioni partono dalla data di immatricolazione, a 0 km.'
+                : condition === 'usata'
+                  ? "Dopo ti chiedo quando hai fatto l'ultimo tagliando."
+                  : undefined
+            }
+          />
+        ) : null}
         <TextField
           label="Nome breve"
           required
@@ -270,7 +310,12 @@ export function VehicleForm(props: Props) {
           onChange={(v) => update('registrationDate', v)}
           maximumDate={today()}
           error={errors.registrationDate}
-          hint="Facoltativa, ma serve per proporre la data della revisione."
+          required={isNew}
+          hint={
+            isNew
+              ? 'Da qui partono tagliando, revisione (dopo 4 anni) e le altre manutenzioni.'
+              : 'Facoltativa, ma serve per proporre la data della revisione.'
+          }
         />
         {kmEditable ? (
           <TextField
@@ -307,7 +352,13 @@ export function VehicleForm(props: Props) {
       </Card>
 
       {props.mode === 'create' && proposed.length > 0 ? (
-        <ProposedPlans plans={proposed} unticked={unticked} onToggle={togglePlan} fuelLabel={FUEL_LABELS[draft.fuelType as FuelType]} />
+        <ProposedPlans
+          plans={proposed}
+          unticked={unticked}
+          onToggle={togglePlan}
+          fuelLabel={FUEL_LABELS[draft.fuelType as FuelType]}
+          isNew={isNew}
+        />
       ) : null}
 
       <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
@@ -325,11 +376,13 @@ function ProposedPlans({
   unticked,
   onToggle,
   fuelLabel,
+  isNew,
 }: {
   plans: readonly StandardPlan[];
   unticked: ReadonlySet<string>;
   onToggle: (key: string) => void;
   fuelLabel: string;
+  isNew: boolean;
 }) {
   const ticked = plans.filter((p) => !unticked.has(p.key)).length;
   return (
@@ -337,7 +390,8 @@ function ProposedPlans({
       <AppText variant="subtitle">Manutenzioni</AppText>
       <AppText variant="caption">
         {`Quelli di solito previsti per un'auto ${fuelLabel.toLowerCase().replace('gpl', 'GPL')}. Togli la spunta a quelli che non vuoi: ` +
-          "dopo ti chiedo quando sono stati fatti l'ultima volta. Valori indicativi: confrontali col libretto, li puoi sempre cambiare."}
+          (isNew ? "partono dalla data di immatricolazione. " : "dopo ti chiedo quando sono stati fatti l'ultima volta. ") +
+          "Valori indicativi: confrontali col libretto, li puoi sempre cambiare."}
       </AppText>
       {plans.map((plan) => (
         <CheckRow

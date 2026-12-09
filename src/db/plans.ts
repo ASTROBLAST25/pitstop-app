@@ -5,7 +5,7 @@
  *   l'ultimo intervento collegato: qui si legge l'intervento, la scelta è in domain/schedule.ts.
  * - Eliminare un intervento toglie anche il collegamento (a cascata): il piano ricalcola la base.
  */
-import { nowTimestamp } from '@/domain/clock';
+import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import type { MaintenancePlan, PlanInput } from '@/domain/plan';
 import type { ServiceCategory } from '@/domain/service';
 import type { TagliandoChange } from '@/domain/tagliando';
@@ -160,8 +160,16 @@ export async function createPlan(db: Db, vehicleId: string, input: PlanInput): P
   return insertPlan(db, vehicleId, input, { position: await nextPosition(db, vehicleId), templateItemKey: null, active: true });
 }
 
-/** Piani proposti scelti, tutti "da completare" (senza ultima esecuzione). Da chiamare dentro una transazione. */
-export async function insertStandardPlans(db: Db, vehicleId: string, plans: readonly StandardPlan[]): Promise<void> {
+/**
+ * Piani proposti scelti, tutti "da completare" (senza ultima esecuzione). Da chiamare dentro una transazione.
+ * Con `start` (auto nuova, v1.1, SPEC P47) partono invece da quella data a 0 km (i km solo ai piani a km).
+ */
+export async function insertStandardPlans(
+  db: Db,
+  vehicleId: string,
+  plans: readonly StandardPlan[],
+  start: IsoDate | null = null,
+): Promise<void> {
   let position = await nextPosition(db, vehicleId);
   for (const plan of plans) {
     await insertPlan(
@@ -172,8 +180,8 @@ export async function insertStandardPlans(db: Db, vehicleId: string, plans: read
         category: plan.category as ServiceCategory,
         intervalKm: plan.intervalKm,
         intervalMonths: plan.intervalMonths,
-        baselineDate: null,
-        baselineKm: null,
+        baselineDate: start,
+        baselineKm: start !== null && plan.intervalKm !== null ? 0 : null,
         serviceSlot: plan.slot,
         notes: plan.note,
       },
