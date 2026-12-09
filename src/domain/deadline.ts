@@ -7,6 +7,7 @@ import { parseEuroInput, parseIntegerInput } from './format';
 import {
   ADMIN_DEFAULT_RECURRENCE,
   ADMIN_LABELS,
+  ADMIN_TYPES,
   gplTankDue,
   isTyreType,
   MAX_RECURRENCE_MONTHS,
@@ -14,6 +15,7 @@ import {
   type TyreType,
 } from './schedule';
 import { MAX_COST_CENTS } from './service';
+import type { FuelType } from './vehicle';
 
 export type DeadlineStatus = 'aperta' | 'fatta';
 
@@ -54,6 +56,20 @@ export function doneVerb(type: AdminType): { action: string; past: string } {
   if (type === 'assicurazione' || type === 'bollo') return { action: 'Segna come pagata', past: 'Pagata' };
   if (isTyreType(type)) return { action: 'Segna come montate', past: 'Montate' };
   return { action: 'Segna come fatta', past: 'Fatta' };
+}
+
+/**
+ * Tipi che il modulo «+ Scadenza» propone (gomme escluse: hanno la voce «Cambio gomme»).
+ * Mancano quelli che hanno già una scadenza aperta («altro» si può ripetere) e il serbatoio GPL
+ * se l'auto non è a benzina + GPL.
+ */
+export function newDeadlineTypes(openTypes: readonly AdminType[], fuel: FuelType): AdminType[] {
+  return ADMIN_TYPES.filter(
+    (t) =>
+      !isTyreType(t) &&
+      (t === 'altro' || !openTypes.includes(t)) &&
+      (t !== 'serbatoio_gpl' || fuel === 'benzina_gpl'),
+  );
 }
 
 /** La ricorrenza si può cambiare solo per l'assicurazione (es. 6 mesi) e per "altro". */

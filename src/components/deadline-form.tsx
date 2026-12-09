@@ -14,6 +14,7 @@ import { createDeadline, updateDeadline } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import {
+  newDeadlineTypes,
   recurrenceEditable,
   validateDeadlineDraft,
   type AdminDeadline,
@@ -21,10 +22,10 @@ import {
   type DeadlineField,
 } from '@/domain/deadline';
 import { formatDate } from '@/domain/format';
+import type { FuelType } from '@/domain/vehicle';
 import {
   ADMIN_DEFAULT_RECURRENCE,
   ADMIN_LABELS,
-  ADMIN_TYPES,
   gplTankDue,
   gplTankTestDate,
   insuranceRecurrenceOptions,
@@ -49,6 +50,8 @@ type Props =
       vehicleId: string;
       /** Tipi che hanno già una scadenza aperta (non si possono aggiungere di nuovo). */
       openTypes: AdminType[];
+      /** Il serbatoio GPL si propone solo per le auto a benzina + GPL. */
+      fuelType: FuelType;
       registrationDate: IsoDate | null;
       onSaved: (id: string) => void;
     }
@@ -152,9 +155,10 @@ export function DeadlineForm(props: Props) {
 
   const openTypes = props.mode === 'create' ? props.openTypes : [];
   const missingTyres = TYRE_TYPES.filter((t) => !openTypes.includes(t));
-  const typeOptions: { value: TypeChoice; label: string }[] = ADMIN_TYPES.filter(
-    (t) => !isTyreType(t) && (t === 'altro' || !openTypes.includes(t)),
-  ).map((t) => ({ value: t, label: ADMIN_LABELS[t] }));
+  const typeOptions: { value: TypeChoice; label: string }[] =
+    props.mode === 'create'
+      ? newDeadlineTypes(openTypes, props.fuelType).map((t) => ({ value: t, label: ADMIN_LABELS[t] }))
+      : [];
   // "Cambio gomme" prima di "Altro", finché manca almeno uno dei due promemoria.
   if (missingTyres.length > 0) typeOptions.splice(typeOptions.length - 1, 0, { value: TYRE_CHOICE, label: 'Cambio gomme' });
   const type = draft.type;

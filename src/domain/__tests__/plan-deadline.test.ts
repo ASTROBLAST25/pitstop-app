@@ -1,8 +1,25 @@
 /**
  * Controllo dei moduli di piano, scadenza e "segna come fatta".
  */
-import { validateDeadlineDraft, validateDoneDraft, type DeadlineDraft } from '../deadline';
+import { newDeadlineTypes, validateDeadlineDraft, validateDoneDraft, type DeadlineDraft } from '../deadline';
 import { describeInterval, validatePlanDraft, type PlanDraft } from '../plan';
+
+describe('tipi proposti da «+ Scadenza»', () => {
+  it('serbatoio GPL solo per le auto a benzina + GPL', () => {
+    expect(newDeadlineTypes([], 'benzina_gpl')).toEqual(['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'altro']);
+    expect(newDeadlineTypes([], 'benzina')).toEqual(['assicurazione', 'bollo', 'revisione', 'altro']);
+    expect(newDeadlineTypes([], 'diesel')).not.toContain('serbatoio_gpl');
+    expect(newDeadlineTypes([], 'altro')).not.toContain('serbatoio_gpl');
+  });
+
+  it('mancano i tipi già aperti, tranne «altro» che si può ripetere', () => {
+    expect(newDeadlineTypes(['assicurazione', 'serbatoio_gpl', 'altro'], 'benzina_gpl')).toEqual([
+      'bollo',
+      'revisione',
+      'altro',
+    ]);
+  });
+});
 
 const TODAY = '2026-12-07';
 const READINGS = [

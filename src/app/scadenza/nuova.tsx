@@ -37,6 +37,7 @@ export default function NewDeadlineScreen() {
         mode="create"
         vehicleId={selectedVehicle.id}
         openTypes={openTypes}
+        fuelType={selectedVehicle.fuelType}
         registrationDate={selectedVehicle.registrationDate}
         onSaved={async () => {
           await refresh();
