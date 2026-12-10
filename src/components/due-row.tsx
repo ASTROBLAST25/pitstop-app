@@ -290,7 +290,8 @@ export function NextDueCard({
   const near = isNear(due);
   const action = near ? nextAction(due, vehicleId) : null;
   return (
-    <Card style={{ gap: SPACING.md, borderColor: near ? statusColor(due.status, palette) : palette.border }}>
+    // Colorato, il bordo è spesso 1,5: a un pixel sugli angoli arrotondati sembrava più sottile.
+    <Card style={[{ gap: SPACING.md }, near ? { borderColor: statusColor(due.status, palette), borderWidth: 1.5 } : null]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}: ${statusLabel(due.status, { feminine, dueToday })}, ${summary}. Apri`}
