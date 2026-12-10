@@ -45,11 +45,14 @@ export interface CategoryInfo {
   /** true per le categorie aggiunte dall'utente. */
   custom: boolean;
   /**
-   * true se l'icona l'ha scelta l'utente (categoria sua, o pronta con l'icona cambiata): allora
-   * vale anche per i piani del modello, che altrimenti hanno un'icona propria (planIcon).
+   * true se l'icona del gruppo l'ha scelta l'utente (categoria sua, o pronta con l'icona cambiata
+   * prima della v1.1). Non vale più per i lavori: ognuno ha la sua (theme/accents.ts, planIcon).
    */
   iconChosen: boolean;
-  /** true per una categoria pronta che l'utente ha tolto dai moduli (resta negli elenchi e nei dati). */
+  /**
+   * Sempre false dalla v1.1 («Gruppi», PROGETTO-LAVORI-10-12-2026): gli interruttori per
+   * togliere un gruppo dai moduli non ci sono più. La colonna resta nel database.
+   */
   hidden: boolean;
 }
 
@@ -132,7 +135,8 @@ export function resolveCategories(
       icon: icon ?? c.icon,
       accent: isAccentName(pref.color) ? pref.color : c.accent,
       iconChosen: icon !== null && icon !== c.icon,
-      hidden: c.key !== 'altro' && pref.hidden,
+      // Gli interruttori non ci sono più: anche un gruppo nascosto prima della v1.1 torna visibile.
+      hidden: false,
     };
   });
   const custom = data.custom

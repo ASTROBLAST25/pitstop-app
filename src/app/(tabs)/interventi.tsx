@@ -107,7 +107,7 @@ export default function InterventionsScreen() {
                 }}
               />
               <FilterChips
-                label="Categoria"
+                label="Gruppo"
                 options={categories.map((c) => ({ value: c, label: categoryOf(c).label }))}
                 value={active.category}
                 onChange={(category) => set({ category })}

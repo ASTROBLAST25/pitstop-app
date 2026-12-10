@@ -62,7 +62,7 @@ export default function CostCategoryScreen() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Spese' }} />
-        <AppText>Categoria non trovata.</AppText>
+        <AppText>Gruppo non trovato.</AppText>
       </Screen>
     );
   }

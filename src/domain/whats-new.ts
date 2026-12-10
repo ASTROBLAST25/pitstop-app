@@ -91,8 +91,8 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
       {
         icon: 'category',
         accent: 'purple',
-        title: 'Le tue categorie',
-        text: 'Crea categorie con nome, icona e colore. Di quelle già pronte puoi cambiare icona e colore, o nasconderle. Impostazioni → Categorie.',
+        title: 'Gruppi e icone',
+        text: 'Ogni lavoro ha la sua icona: la cambi toccandola accanto al nome, in «Modifica». Il colore lo dà il gruppo (Freni, Gomme…): lo scegli tu, sposti i lavori da un gruppo all\'altro e crei i tuoi gruppi. Impostazioni → Gruppi.',
       },
       {
         icon: 'ac_unit',

@@ -26,6 +26,11 @@ export interface MaintenancePlan {
   templateItemKey: string | null;
   /** "Al tagliando" (v1.1, domain/standard-plans.ts). */
   serviceSlot: ServiceSlot;
+  /**
+   * L'icona scelta per questo lavoro (v1.1, PROGETTO-LAVORI-10-12-2026); null = quella di partenza
+   * (theme/accents.ts, planIcon). Il colore invece è del gruppo.
+   */
+  icon: string | null;
   notes: string | null;
   position: number;
   createdAt: string;
@@ -42,6 +47,8 @@ export interface PlanInput {
   baselineKm: number | null;
   serviceSlot: ServiceSlot;
   notes: string | null;
+  /** L'icona del lavoro (null = quella di partenza). Assente = non cambia (updatePlan). */
+  icon?: string | null;
 }
 
 /** Valori del modulo così come li scrive l'utente. */
@@ -54,6 +61,8 @@ export interface PlanDraft {
   baselineKmText: string;
   serviceSlot: ServiceSlot;
   notes: string;
+  /** L'icona da salvare (null = quella di partenza). Assente = non cambia. */
+  icon?: string | null;
 }
 
 export type PlanField = keyof PlanDraft;
@@ -94,7 +103,7 @@ export function validatePlanDraft(
 ): PlanValidation {
   const errors: Partial<Record<PlanField, string>> = {};
 
-  if (!draft.category || !isServiceCategory(draft.category)) errors.category = 'Scegli la categoria.';
+  if (!draft.category || !isServiceCategory(draft.category)) errors.category = 'Scegli il gruppo.';
 
   const name = draft.name.trim();
   if (name.length > 80) errors.name = 'Al massimo 80 caratteri.';
@@ -130,7 +139,7 @@ export function validatePlanDraft(
     errors.baselineDate = "Inserisci anche la data dell'ultima esecuzione.";
   }
   if (date !== null && draft.intervalKmText.trim() && !draft.baselineKmText.trim()) {
-    errors.baselineKmText = 'La manutenzione è a km: inserisci anche i km di quel giorno.';
+    errors.baselineKmText = 'Il lavoro è a km: inserisci anche i km di quel giorno.';
   }
 
   if (date !== null && baselineKm !== null && !errors.baselineDate && !errors.baselineKmText) {
@@ -164,6 +173,7 @@ export function validatePlanDraft(
       baselineKm: date !== null ? baselineKm : null,
       serviceSlot: draft.serviceSlot,
       notes,
+      ...(draft.icon !== undefined ? { icon: draft.icon } : {}),
     },
   };
 }

@@ -119,8 +119,9 @@ function RootNavigator() {
             <Stack.Screen name="impostazioni/esportazioni" options={{ title: 'Esporta' }} />
             <Stack.Screen name="impostazioni/esporta" options={{ title: 'Tabelle per Excel' }} />
             <Stack.Screen name="impostazioni/report" options={{ title: 'Report PDF' }} />
-            <Stack.Screen name="impostazioni/categorie" options={{ title: 'Categorie' }} />
-            <Stack.Screen name="impostazioni/categoria" options={{ title: 'Categoria' }} />
+            <Stack.Screen name="impostazioni/gruppi" options={{ title: 'Gruppi' }} />
+            <Stack.Screen name="impostazioni/gruppo" options={{ title: 'Gruppo' }} />
+            <Stack.Screen name="impostazioni/sposta" options={{ title: 'Sposta il lavoro' }} />
             <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
             <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
             {/* presentation esplicita: si apre anche sopra il selettore dei veicoli, che è una finestra modale. */}
@@ -133,11 +134,12 @@ function RootNavigator() {
             <Stack.Screen name="rifornimento/[id]" options={{ title: 'Rifornimento' }} />
             <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
             <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
-            <Stack.Screen name="piano/aggiungi" options={{ title: 'Aggiungi una manutenzione' }} />
-            <Stack.Screen name="piano/nuovo" options={{ title: 'Nuova manutenzione' }} />
-            <Stack.Screen name="piano/[id]" options={{ title: 'Manutenzione' }} />
-            <Stack.Screen name="piano/modifica/[id]" options={{ title: 'Modifica la manutenzione' }} />
-            <Stack.Screen name="piano/copia" options={{ title: 'Copia manutenzioni' }} />
+            <Stack.Screen name="piano/aggiungi" options={{ title: 'Aggiungi un lavoro' }} />
+            <Stack.Screen name="piano/nuovo" options={{ title: 'Nuovo lavoro' }} />
+            <Stack.Screen name="piano/[id]" options={{ title: 'Lavoro' }} />
+            <Stack.Screen name="piano/modifica/[id]" options={{ title: 'Modifica il lavoro' }} />
+            <Stack.Screen name="piano/copia" options={{ title: 'Copia i lavori' }} />
+            <Stack.Screen name="piano/icona" options={{ title: "Scegli l'icona" }} />
             <Stack.Screen name="tagliando/[vehicleId]" options={{ title: 'Tagliando' }} />
             <Stack.Screen name="tagliando/modifica" options={{ title: 'Modifica il tagliando' }} />
             <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />

@@ -32,6 +32,7 @@ function JobRow({
   subtitle,
   category,
   templateItemKey = null,
+  icon = null,
   checked,
   onPress,
   indent = false,
@@ -40,6 +41,7 @@ function JobRow({
   subtitle?: string;
   category: string | null;
   templateItemKey?: string | null;
+  icon?: string | null;
   checked: boolean;
   onPress: () => void;
   indent?: boolean;
@@ -54,7 +56,7 @@ function JobRow({
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, indent ? styles.indent : null]}>
       <CheckBox checked={checked} />
-      {category !== null ? <CategoryBubble category={category} templateItemKey={templateItemKey} size={indent ? 28 : 32} /> : null}
+      {category !== null ? <CategoryBubble category={category} templateItemKey={templateItemKey} icon={icon} size={indent ? 28 : 32} /> : null}
       <View style={styles.text}>
         <AppText>{label}</AppText>
         {subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
@@ -122,9 +124,10 @@ export function JobPicker({
         <JobRow
           key={job.plan.id}
           label={job.plan.name}
-          subtitle={job.plan.active ? undefined : 'Manutenzione disattivata'}
+          subtitle={job.plan.active ? undefined : 'Lavoro disattivato'}
           category={job.plan.category}
           templateItemKey={job.plan.templateItemKey}
+          icon={job.plan.icon}
           checked={checked}
           onPress={() => onTogglePlan(job.plan.id)}
         />

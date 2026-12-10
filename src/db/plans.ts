@@ -25,6 +25,7 @@ interface PlanRow {
   active: number;
   template_item_key: string | null;
   service_slot: string | null;
+  icon: string | null;
   notes: string | null;
   position: number;
   created_at: string;
@@ -44,6 +45,7 @@ function toPlan(row: PlanRow): MaintenancePlan {
     active: row.active === 1,
     templateItemKey: row.template_item_key,
     serviceSlot: toServiceSlot(row.service_slot),
+    icon: row.icon ?? null,
     notes: row.notes,
     position: row.position,
     createdAt: row.created_at,
@@ -132,8 +134,8 @@ async function insertPlan(
   const stamp = nowTimestamp();
   await db.runAsync(
     `INSERT INTO maintenance_plans (id, vehicle_id, name, category, interval_km, interval_months, baseline_date, baseline_km,
-       active, template_item_key, service_slot, notes, position, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       active, template_item_key, service_slot, icon, notes, position, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       vehicleId,
@@ -146,6 +148,7 @@ async function insertPlan(
       extra.active ? 1 : 0,
       extra.templateItemKey,
       input.serviceSlot,
+      input.icon ?? null,
       input.notes,
       extra.position,
       stamp,
@@ -265,9 +268,11 @@ export async function fillMissingServiceSlots(db: Db): Promise<number> {
 }
 
 export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<void> {
+  // L'icona cambia solo se il modulo la manda (icon assente = resta com'è).
+  const withIcon = input.icon !== undefined;
   const result = await db.runAsync(
     `UPDATE maintenance_plans SET name = ?, category = ?, interval_km = ?, interval_months = ?, baseline_date = ?,
-       baseline_km = ?, service_slot = ?, notes = ?, updated_at = ?
+       baseline_km = ?, service_slot = ?, notes = ?, ${withIcon ? 'icon = ?, ' : ''}updated_at = ?
      WHERE id = ?`,
     [
       input.name,
@@ -278,11 +283,12 @@ export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<
       input.baselineKm,
       input.serviceSlot,
       input.notes,
+      ...(withIcon ? [input.icon ?? null] : []),
       nowTimestamp(),
       id,
     ],
   );
-  if (result.changes === 0) throw new Error('Questa manutenzione non esiste più.');
+  if (result.changes === 0) throw new Error('Questo lavoro non esiste più.');
   const vehicleId = await vehicleOfPlan(db, id);
   if (vehicleId) await syncEveryTimeIntervals(db, vehicleId);
 }
@@ -371,6 +377,21 @@ export async function setPlanActive(db: Db, id: string, active: boolean): Promis
   if (vehicleId) await syncEveryTimeIntervals(db, vehicleId);
 }
 
+/**
+ * Sposta il lavoro in un altro gruppo (v1.1, «Gruppi»). `icon`: l'icona da salvare, così il
+ * lavoro tiene quella che aveva (theme/accents.ts, iconToStore). Gli interventi già registrati
+ * restano nel loro gruppo.
+ */
+export async function movePlanToGroup(db: Db, id: string, category: ServiceCategory, icon: string | null): Promise<void> {
+  const result = await db.runAsync('UPDATE maintenance_plans SET category = ?, icon = ?, updated_at = ? WHERE id = ?', [
+    category,
+    icon,
+    nowTimestamp(),
+    id,
+  ]);
+  if (result.changes === 0) throw new Error('Questo lavoro non esiste più.');
+}
+
 /** Elimina il piano; gli interventi restano, perdono solo il collegamento. */
 export async function deletePlan(db: Db, id: string): Promise<void> {
   await db.runAsync('DELETE FROM maintenance_plans WHERE id = ?', [id]);
@@ -398,6 +419,7 @@ export async function copyPlans(db: Db, fromVehicleId: string, toVehicleId: stri
           baselineKm: null,
           serviceSlot: plan.serviceSlot,
           notes: plan.notes,
+          icon: plan.icon,
         },
         { position: position++, templateItemKey: plan.templateItemKey, active: true },
       );

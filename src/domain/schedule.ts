@@ -487,7 +487,7 @@ export function describePlan(schedule: PlanSchedule, today: IsoDate): string {
 /** Spiegazione del calcolo: "Scade il 15/03/2027 o a 212.000 km; stima km: 18/08/2029". */
 export function explainPlan(schedule: PlanSchedule): string {
   if (schedule.status === 'da_completare') {
-    return "Per calcolare la scadenza serve l'ultima esecuzione (data e, se la manutenzione è a km, i km).";
+    return "Per calcolare la scadenza serve l'ultima esecuzione (data e, se il lavoro è a km, i km).";
   }
   const parts: string[] = [];
   if (schedule.dueDate !== null) parts.push(`il ${formatDate(schedule.dueDate)}`);

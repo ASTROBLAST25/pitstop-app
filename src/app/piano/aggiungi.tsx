@@ -54,7 +54,7 @@ export default function AddPlanScreen() {
     <Screen>
       {suggested.length > 0 ? (
         <View>
-          <SectionTitle>{`Consigliate per ${selectedVehicle.name}`}</SectionTitle>
+          <SectionTitle>{`Consigliati per ${selectedVehicle.name}`}</SectionTitle>
           {suggested.map((plan) => (
             <Pressable
               key={plan.key}
@@ -73,10 +73,10 @@ export default function AddPlanScreen() {
           ))}
         </View>
       ) : (
-        <AppText color={palette.textSecondary}>Hai già tutte le manutenzioni consigliate per questa auto.</AppText>
+        <AppText color={palette.textSecondary}>Hai già tutti i lavori consigliati per questa auto.</AppText>
       )}
       <AppText variant="caption">I valori sono indicativi: confrontali con il libretto, li puoi sempre cambiare.</AppText>
-      <Button label="Non c'è? Creane una" icon="add" variant="secondary" onPress={() => router.push('/piano/nuovo')} />
+      <Button label="Non c'è? Creane uno" icon="add" variant="secondary" onPress={() => router.push('/piano/nuovo')} />
       {vehicles.some((v) => v.id !== selectedVehicle.id) ? (
         <Button label="Copia da un'altra auto" icon="content_copy" variant="ghost" onPress={() => router.push('/piano/copia')} />
       ) : null}

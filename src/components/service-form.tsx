@@ -254,7 +254,7 @@ export function ServiceForm(props: Props) {
   };
 
   const childSubtitle = (parent: CategoryJob, plan: JobPlan): string | undefined => {
-    if (!plan.active) return 'Manutenzione disattivata';
+    if (!plan.active) return 'Lavoro disattivato';
     if (parent.category !== 'tagliando' || plan.serviceSlot !== 'alterno') return undefined;
     return isDueThisTime(plan) ? 'Serve questa volta' : 'Non serve questa volta';
   };

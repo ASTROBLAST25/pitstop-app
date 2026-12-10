@@ -1,5 +1,5 @@
 /** Categorie (v1.1, SPEC.md P36 e P38): nome, icona, colore, ordine nei moduli, categorie nascoste. */
-import { planIcon } from '@/theme/accents';
+import { iconToStore, planIcon } from '@/theme/accents';
 
 import {
   builtInChanges,
@@ -10,6 +10,9 @@ import {
   firstFreeAccent,
   iconLabel,
   isCustomCategoryIcon,
+  isOfferedCategoryIcon,
+  OFFERED_CATEGORY_ICONS,
+  RETIRED_CATEGORY_ICONS,
   validateCategoryDraft,
 } from '../categories';
 import { costCategoryLabel, isCostCategory } from '../costs';
@@ -118,6 +121,22 @@ describe('modulo della categoria', () => {
     expect(iconLabel('local_car_wash')).toBe('Autolavaggio');
   });
 
+  test('25 icone tolte dalle scelte il 10/12/2026: restano valide per chi le ha già', () => {
+    expect(OFFERED_CATEGORY_ICONS).toHaveLength(73);
+    expect(RETIRED_CATEGORY_ICONS).toHaveLength(25);
+    for (const { icon } of RETIRED_CATEGORY_ICONS) {
+      expect([icon, isOfferedCategoryIcon(icon)]).toEqual([icon, false]);
+      expect([icon, isCustomCategoryIcon(icon)]).toEqual([icon, true]);
+    }
+    // Scelte dall'utente: via la moto, la bici, il campeggio, la neve; resta il meccanico.
+    expect(isOfferedCategoryIcon('two_wheeler')).toBe(false);
+    expect(isOfferedCategoryIcon('downhill_skiing')).toBe(false);
+    expect(isOfferedCategoryIcon('engineering')).toBe(true);
+    expect(iconLabel('camping')).toBe('Campeggio');
+    // Un gruppo che aveva un'icona tolta si salva ancora.
+    expect(validateCategoryDraft({ name: 'Viaggi', icon: 'luggage', color: 'blue' }).ok).toBe(true);
+  });
+
   test('le 24 icone della prima versione ci sono ancora (le categorie create prima le ritrovano)', () => {
     const first = ['label', 'build', 'handyman', 'engineering', 'car_repair', 'directions_car', 'local_car_wash',
       'cleaning_services', 'ac_unit', 'air', 'water_drop', 'oil_barrel', 'tire_repair', 'battery_charging_full',
@@ -127,10 +146,10 @@ describe('modulo della categoria', () => {
   });
 
   test('testo di quanti interventi e piani la usano', () => {
-    expect(describeCategoryUse(0, 0)).toBe('nessun intervento o manutenzione');
+    expect(describeCategoryUse(0, 0)).toBe('nessun intervento o lavoro');
     expect(describeCategoryUse(1, 0)).toBe('1 intervento');
-    expect(describeCategoryUse(3, 1)).toBe('3 interventi e 1 manutenzione');
-    expect(describeCategoryUse(0, 2)).toBe('2 manutenzioni');
+    expect(describeCategoryUse(3, 1)).toBe('3 interventi e 1 lavoro');
+    expect(describeCategoryUse(0, 2)).toBe('2 lavori');
   });
 });
 
@@ -165,23 +184,38 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
     expect(categoryInfo('tagliando')).toMatchObject({ icon: 'build', accent: 'blue', iconChosen: false, hidden: false });
   });
 
-  test('l\'icona scelta vale anche per i piani del modello, che altrimenti hanno la loro', () => {
+  test("l'icona è di ogni lavoro: la sua, se no quella della voce consigliata, se no quella del gruppo", () => {
     expect(planIcon({ category: 'candele', templateItemKey: 'candele' })).toBe('bolt');
     expect(planIcon({ category: 'olio_filtri', templateItemKey: 'filtro-aria' })).toBe('air');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: null })).toBe('oil_barrel');
+    // L'icona cambiata a un gruppo non vale più per i suoi lavori (v1.1, «Gruppi»)…
     setCustomCategories([], [pref('olio_filtri', { icon: 'filter_alt' })]);
-    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'filtro-aria' })).toBe('filter_alt');
-    // Anche spostato in una categoria tua, il piano ne prende l'icona.
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'filtro-aria' })).toBe('air');
+    // …tranne per quelli senza voce consigliata, che non hanno un'icona propria.
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: null })).toBe('filter_alt');
     setCustomCategories([custom('c_1', 'Accensione', 'electric_bolt')]);
-    expect(planIcon({ category: 'c_1', templateItemKey: 'candele' })).toBe('electric_bolt');
+    expect(planIcon({ category: 'c_1', templateItemKey: 'candele' })).toBe('bolt');
+    expect(planIcon({ category: 'c_1', templateItemKey: null })).toBe('electric_bolt');
+    // Quella scelta per il lavoro vale sopra tutto; una sconosciuta vale come quella di partenza.
+    expect(planIcon({ category: 'c_1', templateItemKey: 'candele', icon: 'local_car_wash' })).toBe('local_car_wash');
+    expect(planIcon({ category: 'candele', templateItemKey: 'candele', icon: 'stop_circle' })).toBe('stop_circle');
+    expect(planIcon({ category: 'candele', templateItemKey: 'candele', icon: 'icona_del_futuro' })).toBe('bolt');
   });
 
-  test('nascoste: restano negli elenchi ma non nei moduli, tranne quella già scelta; "Altro" mai', () => {
+  test("iconToStore: null se è l'icona di partenza, così il lavoro segue la sua voce o il suo gruppo", () => {
+    expect(iconToStore('bolt', { category: 'candele', templateItemKey: 'candele' })).toBeNull();
+    expect(iconToStore('electric_bolt', { category: 'candele', templateItemKey: 'candele' })).toBe('electric_bolt');
+    expect(iconToStore('tire_repair', { category: 'gomme', templateItemKey: null })).toBeNull();
+    // Spostando "Batteria" (icona del gruppo Batteria) in Altro, tiene la sua icona.
+    expect(iconToStore('battery_charging_full', { category: 'altro', templateItemKey: null })).toBe('battery_charging_full');
+  });
+
+  test('nessun gruppo è più nascosto (v1.1): anche quelli nascosti prima tornano nei moduli', () => {
     setCustomCategories([], [pref('impianto_gpl', { hidden: true }), pref('altro', { hidden: true })]);
-    expect(categoryInfo('impianto_gpl').hidden).toBe(true);
+    expect(categoryInfo('impianto_gpl').hidden).toBe(false);
     expect(categoryInfo('altro').hidden).toBe(false);
     expect(allCategories().map((c) => c.key)).toContain('impianto_gpl');
-    expect(visibleCategories(allCategories()).map((c) => c.key)).not.toContain('impianto_gpl');
-    expect(visibleCategories(allCategories(), 'impianto_gpl').map((c) => c.key)).toContain('impianto_gpl');
+    expect(visibleCategories(allCategories()).map((c) => c.key)).toContain('impianto_gpl');
     expect(isServiceCategory('impianto_gpl')).toBe(true);
     // Il nome di una nascosta resta occupato.
     const twin = validateCategoryDraft({ name: 'Impianto gpl', icon: 'label', color: null });

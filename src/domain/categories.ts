@@ -10,9 +10,9 @@ import { ACCENT_CHOICES, isAccentName, type AccentName } from '@/theme/colors';
 import { allCategories, builtInDefaults, type BuiltInCategory } from './service';
 
 /**
- * Icone tra cui scegliere, divise in gruppi con un titolo (scelte dall'utente l'08/12/2026, P38).
- * Il nome italiano serve a TalkBack. Le 24 icone della prima versione ci sono tutte: le categorie
- * create prima le ritrovano.
+ * Icone tra cui scegliere, divise in gruppi con un titolo (scelte dall'utente l'08/12/2026, P38;
+ * il 10/12/2026 l'utente ne ha tolte 25 che non c'entrano con l'auto: RETIRED_CATEGORY_ICONS).
+ * Il nome italiano serve a TalkBack.
  */
 export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { icon: IconName; label: string }[] }[] = [
   {
@@ -53,10 +53,7 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
     icons: [
       { icon: 'local_car_wash', label: 'Autolavaggio' },
       { icon: 'cleaning_services', label: 'Pulizia' },
-      { icon: 'soap', label: 'Sapone' },
-      { icon: 'sanitizer', label: 'Igienizzante' },
       { icon: 'wash', label: 'Lavaggio a mano' },
-      { icon: 'shower', label: 'Getto d\'acqua' },
       { icon: 'vacuum', label: 'Aspirapolvere' },
       { icon: 'cleaning_bucket', label: 'Secchio' },
       { icon: 'mop', label: 'Mocio' },
@@ -66,11 +63,7 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'imagesearch_roller', label: 'Ritocchi' },
       { icon: 'air_freshener', label: 'Profumatore' },
       { icon: 'dry_cleaning', label: 'Tappezzeria' },
-      { icon: 'pets', label: 'Animali' },
-      { icon: 'sunny', label: 'Sole' },
-      { icon: 'umbrella', label: 'Pioggia' },
       { icon: 'eco', label: 'Ecologico' },
-      { icon: 'recycling', label: 'Riciclo' },
     ],
   },
   {
@@ -88,13 +81,8 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'id_card', label: 'Tessera' },
       { icon: 'payments', label: 'Contanti' },
       { icon: 'euro', label: 'Euro' },
-      { icon: 'credit_card', label: 'Carta' },
-      { icon: 'account_balance', label: 'Banca' },
-      { icon: 'account_balance_wallet', label: 'Portafoglio' },
       { icon: 'savings', label: 'Risparmi' },
       { icon: 'request_quote', label: 'Preventivo' },
-      { icon: 'shopping_cart', label: 'Acquisti' },
-      { icon: 'sell', label: 'Vendita' },
       { icon: 'handshake', label: 'Accordo' },
       { icon: 'gavel', label: 'Multe' },
       { icon: 'local_police', label: 'Polizia' },
@@ -109,20 +97,7 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'key', label: 'Chiavi' },
       { icon: 'local_parking', label: 'Parcheggio' },
       { icon: 'toll', label: 'Pedaggio' },
-      { icon: 'map', label: 'Mappa' },
-      { icon: 'route', label: 'Percorso' },
-      { icon: 'navigation', label: 'Navigatore' },
-      { icon: 'luggage', label: 'Valigie' },
-      { icon: 'backpack', label: 'Zaino' },
-      { icon: 'car_rental', label: 'Noleggio' },
-      { icon: 'local_shipping', label: 'Furgone' },
-      { icon: 'two_wheeler', label: 'Moto' },
-      { icon: 'pedal_bike', label: 'Bici' },
-      { icon: 'camping', label: 'Campeggio' },
-      { icon: 'beach_access', label: 'Mare' },
-      { icon: 'downhill_skiing', label: 'Neve' },
       { icon: 'music_note', label: 'Musica' },
-      { icon: 'phone_android', label: 'Telefono' },
       { icon: 'bluetooth', label: 'Bluetooth' },
       { icon: 'usb', label: 'USB' },
       { icon: 'videocam', label: 'Telecamera' },
@@ -135,8 +110,43 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
   },
 ];
 
-/** Tutte le icone tra cui scegliere. */
-export const CUSTOM_CATEGORY_ICONS: readonly IconName[] = CATEGORY_ICON_GROUPS.flatMap((g) => g.icons.map((i) => i.icon));
+/**
+ * Icone che non si scelgono più (tolte dall'utente il 10/12/2026), ma restano valide: un gruppo o un
+ * lavoro che le aveva già le tiene, e nella scelta compaiono a parte ("Scelta prima").
+ */
+export const RETIRED_CATEGORY_ICONS: readonly { icon: IconName; label: string }[] = [
+  { icon: 'soap', label: 'Sapone' },
+  { icon: 'sanitizer', label: 'Igienizzante' },
+  { icon: 'shower', label: 'Getto d\'acqua' },
+  { icon: 'pets', label: 'Animali' },
+  { icon: 'sunny', label: 'Sole' },
+  { icon: 'umbrella', label: 'Pioggia' },
+  { icon: 'recycling', label: 'Riciclo' },
+  { icon: 'credit_card', label: 'Carta' },
+  { icon: 'account_balance', label: 'Banca' },
+  { icon: 'account_balance_wallet', label: 'Portafoglio' },
+  { icon: 'shopping_cart', label: 'Acquisti' },
+  { icon: 'sell', label: 'Vendita' },
+  { icon: 'map', label: 'Mappa' },
+  { icon: 'route', label: 'Percorso' },
+  { icon: 'navigation', label: 'Navigatore' },
+  { icon: 'luggage', label: 'Valigie' },
+  { icon: 'backpack', label: 'Zaino' },
+  { icon: 'car_rental', label: 'Noleggio' },
+  { icon: 'local_shipping', label: 'Furgone' },
+  { icon: 'two_wheeler', label: 'Moto' },
+  { icon: 'pedal_bike', label: 'Bici' },
+  { icon: 'camping', label: 'Campeggio' },
+  { icon: 'beach_access', label: 'Mare' },
+  { icon: 'downhill_skiing', label: 'Neve' },
+  { icon: 'phone_android', label: 'Telefono' },
+];
+
+/** Le icone tra cui si sceglie oggi. */
+export const OFFERED_CATEGORY_ICONS: readonly IconName[] = CATEGORY_ICON_GROUPS.flatMap((g) => g.icons.map((i) => i.icon));
+
+/** Tutte le icone valide: quelle da scegliere più quelle tolte (le 24 della prima versione ci sono tutte). */
+export const CUSTOM_CATEGORY_ICONS: readonly IconName[] = [...OFFERED_CATEGORY_ICONS, ...RETIRED_CATEGORY_ICONS.map((i) => i.icon)];
 
 /** L'icona proposta per una categoria nuova. */
 export const DEFAULT_CATEGORY_ICON: IconName = 'label';
@@ -147,11 +157,18 @@ export function iconLabel(icon: IconName): string {
     const found = group.icons.find((i) => i.icon === icon);
     if (found) return found.label;
   }
+  const retired = RETIRED_CATEGORY_ICONS.find((i) => i.icon === icon);
+  if (retired) return retired.label;
   return icon.replace(/_/g, ' ');
 }
 
 export function isCustomCategoryIcon(icon: string): icon is IconName {
   return (CUSTOM_CATEGORY_ICONS as readonly string[]).includes(icon);
+}
+
+/** Un'icona tra quelle che si scelgono oggi (non tra quelle tolte). */
+export function isOfferedCategoryIcon(icon: string): icon is IconName {
+  return (OFFERED_CATEGORY_ICONS as readonly string[]).includes(icon);
 }
 
 export const MAX_CATEGORY_NAME = 30;
@@ -240,6 +257,6 @@ export function firstFreeAccent(used: readonly (AccentName | null)[]): AccentNam
 export function describeCategoryUse(services: number, plans: number): string {
   const parts: string[] = [];
   if (services > 0) parts.push(services === 1 ? '1 intervento' : `${services} interventi`);
-  if (plans > 0) parts.push(plans === 1 ? '1 manutenzione' : `${plans} manutenzioni`);
-  return parts.length > 0 ? parts.join(' e ') : 'nessun intervento o manutenzione';
+  if (plans > 0) parts.push(plans === 1 ? '1 lavoro' : `${plans} lavori`);
+  return parts.length > 0 ? parts.join(' e ') : 'nessun intervento o lavoro';
 }

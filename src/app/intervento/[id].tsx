@@ -84,7 +84,7 @@ export default function ServiceDetailScreen() {
   const rows: [string, string][] = [
     ['Data', formatDate(record.date)],
     ['Km', formatKm(record.km)],
-    ['Categoria', categoryOf(record.category).label],
+    ['Gruppo', categoryOf(record.category).label],
     ['Officina', record.workshop ?? '—'],
     ['Costo', record.costCents !== null ? formatEuro(record.costCents) : 'Non indicato'],
   ];

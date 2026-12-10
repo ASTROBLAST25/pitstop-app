@@ -80,7 +80,12 @@ export default function TagliandoScreen() {
     <Screen>
       <Card>
         <View style={styles.titleRow}>
-          <CategoryBubble category={tagliando.plan.category} templateItemKey={tagliando.plan.templateItemKey} size={48} />
+          <CategoryBubble
+            category={tagliando.plan.category}
+            templateItemKey={tagliando.plan.templateItemKey}
+            icon={tagliando.plan.icon}
+            size={48}
+          />
           <AppText variant="title" style={styles.flex}>
             Tagliando
           </AppText>

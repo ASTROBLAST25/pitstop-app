@@ -130,7 +130,7 @@ export function VehicleForm(props: Props) {
     if (!result.ok || missingCondition || missingRegistration) {
       setErrors({
         ...(result.ok ? {} : result.errors),
-        ...(missingRegistration ? { registrationDate: "Per un'auto nuova serve: da qui partono le manutenzioni." } : {}),
+        ...(missingRegistration ? { registrationDate: "Per un'auto nuova serve: da qui partono i lavori." } : {}),
       });
       setConditionError(missingCondition ? 'Scegli se è nuova o usata.' : undefined);
       notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
@@ -198,9 +198,9 @@ export function VehicleForm(props: Props) {
     ).filter(isBasePlan);
     if (missing.length === 0) return;
     const add = await confirm(
-      'Aggiungere le manutenzioni che mancano?',
+      'Aggiungere i lavori che mancano?',
       `Per un'auto ${FUEL_LABELS[fuel].toLowerCase().replace('gpl', 'GPL')} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
-        "Le manutenzioni che non servono più restano: se vuoi, eliminale da Scadenze. Quelle nuove sono da completare con l'ultima volta che sono state fatte.",
+        "I lavori che non servono più restano: se vuoi, eliminali da Scadenze. Quelli nuovi sono da completare con l'ultima volta che sono stati fatti.",
       { confirmLabel: 'Aggiungi' },
     );
     if (!add) return;
@@ -230,7 +230,7 @@ export function VehicleForm(props: Props) {
             error={conditionError}
             hint={
               condition === 'nuova'
-                ? 'Mai fatto il tagliando: le manutenzioni partono dalla data di immatricolazione, a 0 km.'
+                ? 'Mai fatto il tagliando: i lavori partono dalla data di immatricolazione, a 0 km.'
                 : condition === 'usata'
                   ? "Dopo ti chiedo quando hai fatto l'ultimo tagliando e, se c'è, cambiato la cinghia."
                   : undefined
@@ -271,7 +271,7 @@ export function VehicleForm(props: Props) {
           options={TIMING_OPTIONS}
           value={draft.timingDrive}
           onChange={(v) => update('timingDrive', v)}
-          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo la manutenzione della cinghia: la elimini quando lo scopri."
+          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il cambio della cinghia: lo elimini quando lo scopri."
         />
         {draft.fuelType === 'diesel' ? (
           <ChoiceField<'si' | 'no'>
@@ -300,7 +300,7 @@ export function VehicleForm(props: Props) {
           required={isNew}
           hint={
             isNew
-              ? 'Da qui partono tagliando, revisione (dopo 4 anni) e le altre manutenzioni.'
+              ? 'Da qui partono tagliando, revisione (dopo 4 anni) e gli altri lavori.'
               : 'Facoltativa, ma serve per proporre la data della revisione.'
           }
         />

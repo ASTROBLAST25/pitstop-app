@@ -188,7 +188,8 @@ describe("categorie già pronte cambiate dall'utente (P38)", () => {
     await setBuiltInCategoryHidden(db, 'freni', true);
     expect(await rows(db)).toEqual([{ key: 'freni', icon: 'warning', color: 'teal', hidden: 1 }]);
     await reload(db);
-    expect(categoryInfo('freni')).toMatchObject({ label: 'Freni', icon: 'warning', accent: 'teal', hidden: true });
+    // Dalla v1.1 («Gruppi») "nascosta" resta nel database ma non nasconde più niente.
+    expect(categoryInfo('freni')).toMatchObject({ label: 'Freni', icon: 'warning', accent: 'teal', hidden: false });
 
     // Cambiare l'aspetto non tocca "nascosta", e viceversa.
     await setBuiltInCategoryLook(db, 'freni', { icon: null, color: null });

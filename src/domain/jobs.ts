@@ -29,6 +29,8 @@ export interface JobPlan {
   active: boolean;
   position: number;
   templateItemKey: string | null;
+  /** L'icona scelta per il lavoro (null o assente = quella di partenza). */
+  icon?: string | null;
 }
 
 export interface JobCategory {

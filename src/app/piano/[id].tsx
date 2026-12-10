@@ -89,7 +89,7 @@ export default function PlanScreen() {
   if (missing) {
     return (
       <Screen>
-        <AppText>Questa manutenzione non esiste più.</AppText>
+        <AppText>Questo lavoro non esiste più.</AppText>
       </Screen>
     );
   }
@@ -99,8 +99,8 @@ export default function PlanScreen() {
   const toggleActive = async () => {
     if (plan.active) {
       const ok = await confirm(
-        'Disattivare la manutenzione?',
-        'Una manutenzione disattivata non ha stato e non manda avvisi. Lo storico resta e puoi riattivarlo quando vuoi.',
+        'Disattivare il lavoro?',
+        'Un lavoro disattivato non ha stato e non manda avvisi. Lo storico resta e puoi riattivarlo quando vuoi.',
         { confirmLabel: 'Disattiva' },
       );
       if (!ok) return;
@@ -138,8 +138,8 @@ export default function PlanScreen() {
 
   const remove = async () => {
     const ok = await confirm(
-      'Eliminare la manutenzione?',
-      `La manutenzione "${plan.name}" verrà eliminata. Gli interventi restano, perdono solo il collegamento a questa manutenzione. L'operazione non si può annullare.`,
+      'Eliminare il lavoro?',
+      `Il lavoro "${plan.name}" verrà eliminato. Gli interventi restano, perdono solo il collegamento a questo lavoro. L'operazione non si può annullare.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
@@ -157,7 +157,7 @@ export default function PlanScreen() {
     <Screen>
       <Card>
         <View style={styles.titleRow}>
-          <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} size={48} />
+          <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} icon={plan.icon} size={48} />
           <AppText variant="title" style={styles.flex}>
             {plan.name}
           </AppText>
@@ -172,7 +172,7 @@ export default function PlanScreen() {
             <AppText variant="caption">{describeBase(due.schedule.base)}</AppText>
           </>
         ) : (
-          <AppText color={palette.textSecondary}>Manutenzione disattivata: nessuno stato e nessun avviso.</AppText>
+          <AppText color={palette.textSecondary}>Lavoro disattivato: nessuno stato e nessun avviso.</AppText>
         )}
       </Card>
       {plan.active && plan.vehicleId === selectedVehicle?.id ? (
@@ -218,12 +218,12 @@ export default function PlanScreen() {
         onPress={() => router.push({ pathname: '/piano/modifica/[id]', params: { id: plan.id } })}
       />
       <Button
-        label={plan.active ? 'Disattiva la manutenzione' : 'Riattiva la manutenzione'}
+        label={plan.active ? 'Disattiva il lavoro' : 'Riattiva il lavoro'}
         icon={plan.active ? 'toggle_off' : 'toggle_on'}
         variant="secondary"
         onPress={toggleActive}
       />
-      <Button label="Elimina la manutenzione" icon="delete" variant="danger" onPress={remove} />
+      <Button label="Elimina il lavoro" icon="delete" variant="danger" onPress={remove} />
     </Screen>
   );
 }

@@ -303,4 +303,20 @@ export const MIGRATIONS: readonly Migration[] = [
           WHERE t.vehicle_id = maintenance_plans.vehicle_id AND t.service_slot = 'tagliando' AND t.active = 1);
     `,
   },
+  {
+    version: 11,
+    name: "Ogni lavoro ha la sua icona",
+    // v1.1, PROGETTO-LAVORI-10-12-2026: il colore lo dà il gruppo (la categoria), l'icona è di ogni
+    // lavoro (piano). NULL = l'icona di partenza (quella della sua voce consigliata, se no quella del
+    // gruppo). Nessun CHECK: un'icona sconosciuta (per esempio da un backup di una versione futura)
+    // si legge come quella di partenza. Prima un'icona scelta per il gruppo valeva anche per i suoi
+    // lavori: la si copia nei lavori, così a vista non cambia niente.
+    sql: `
+      ALTER TABLE maintenance_plans ADD COLUMN icon TEXT;
+      UPDATE maintenance_plans SET icon = (SELECT c.icon FROM custom_categories c WHERE c.id = maintenance_plans.category)
+        WHERE category IN (SELECT id FROM custom_categories);
+      UPDATE maintenance_plans SET icon = (SELECT b.icon FROM builtin_categories b WHERE b.key = maintenance_plans.category)
+        WHERE category IN (SELECT key FROM builtin_categories WHERE icon IS NOT NULL);
+    `,
+  },
 ];

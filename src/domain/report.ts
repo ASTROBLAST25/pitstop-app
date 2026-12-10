@@ -410,9 +410,9 @@ function costsSection(costs: readonly YearCosts[]): string {
   const byCategory = costs
     .map(
       (y) =>
-        `<div class="keep"><h3>${e(`${y.year} per categoria`)}</h3>` +
+        `<div class="keep"><h3>${e(`${y.year} per gruppo`)}</h3>` +
         table(
-          ['Categoria', { html: 'Importo', className: 'num' }, { html: 'Quota', className: 'num' }],
+          ['Gruppo', { html: 'Importo', className: 'num' }, { html: 'Quota', className: 'num' }],
           y.categories.map((c): Cell[] => [
             text(costCategoryLabel(c.category)),
             num(formatEuro(c.cents)),

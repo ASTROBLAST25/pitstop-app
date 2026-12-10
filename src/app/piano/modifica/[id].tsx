@@ -36,7 +36,7 @@ export default function EditPlanScreen() {
   if (missing) {
     return (
       <Screen>
-        <AppText>Questa manutenzione non esiste più.</AppText>
+        <AppText>Questo lavoro non esiste più.</AppText>
       </Screen>
     );
   }

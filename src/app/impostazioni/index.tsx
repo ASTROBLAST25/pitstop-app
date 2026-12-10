@@ -29,9 +29,9 @@ export default function SettingsScreen() {
         />
         <ListRow
           icon="category"
-          title="Categorie"
-          subtitle="Aggiungi le tue, cambia icone e colori, nascondi quelle che non usi"
-          onPress={() => router.push('/impostazioni/categorie')}
+          title="Gruppi"
+          subtitle="Il colore di ogni gruppo, sposta i lavori, crea i tuoi gruppi"
+          onPress={() => router.push('/impostazioni/gruppi')}
         />
         <ListRow
           icon="backup"

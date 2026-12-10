@@ -60,7 +60,7 @@ export default function AboutScreen() {
         ['Interventi', groupThousands(info.services)],
         ['Foto', groupThousands(info.photos)],
         ['Rifornimenti', groupThousands(info.fuel)],
-        ['Manutenzioni', groupThousands(info.plans)],
+        ['Lavori', groupThousands(info.plans)],
         ['Scadenze (anche passate)', groupThousands(info.deadlines)],
         ['Spazio delle foto', formatMegabytes(info.photoBytes)],
       ]

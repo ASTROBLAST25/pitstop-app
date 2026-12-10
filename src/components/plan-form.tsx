@@ -1,7 +1,10 @@
 /**
  * Modulo del piano di manutenzione (SPEC.md §6.2, S6). Dalla v1.1 (P48) è corto: nome, ogni quanto e
  * ultima volta, con «Non lo so: conta da oggi» (e «Mai fatta: conta dall'immatricolazione», solo se
- * contando da lì non sarebbe già scaduta). Categoria, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
+ * contando da lì non sarebbe già scaduta). Gruppo, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
+ * - Gruppo e icona (v1.1, PROGETTO-LAVORI-10-12-2026): il colore lo dà il gruppo, l'icona è del lavoro.
+ *   L'icona sta accanto al nome: toccandola si apre «Scegli l'icona» (piano/icona, P52).
+ *   Si salva null se l'icona è quella di partenza; cambiando gruppo il lavoro tiene la sua icona.
  * - Nuova: nome e ultima volta obbligatori (così non resta "da completare"). Da una consigliata
  *   (`standard`) è già tutto compilato tranne l'ultima volta.
  * - Modifica: l'ultima volta si può lasciare vuota (il piano resta "da completare").
@@ -21,20 +24,23 @@ import { canCountFromRegistration, describeInterval, validatePlanDraft, type Mai
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
 import { SERVICE_SLOT_LABELS, serviceSlotChoices, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
+import { newIconRequest, onIconChosen } from '@/state/icon-events';
+import { accentColor, defaultPlanIcon, iconToStore, isPlanIcon, planIcon } from '@/theme/accents';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 import { notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, ChoiceField, Icon, TextField } from './ui';
+import { AppText, Button, Card, ChoiceField, Icon, TextField, type IconName } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
+import { IconBubble } from './visuals';
 
 
 const SLOT_HINTS: Record<ServiceSlot, string> = {
-  tagliando: 'È il tagliando stesso: raccoglie le manutenzioni che si fanno al tagliando, con un avviso solo.',
-  ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntata. Ti avvisa il tagliando.',
+  tagliando: 'È il tagliando stesso: raccoglie i lavori che si fanno al tagliando, con un avviso solo.',
+  ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntato. Ti avvisa il tagliando.',
   alterno: 'Si fa al tagliando, ma non ogni volta: solo quando è il momento.',
   parte: 'Un lavoro a parte, con il suo avviso.',
 };
@@ -129,11 +135,38 @@ export function PlanForm(props: Props) {
     };
   }, [db, vehicleId]);
 
+  // L'icona scelta a mano (null = non toccata): nuova, segue il gruppo; in modifica, quella di adesso.
+  const categoryOf = useCategoryInfo();
+  const [pickedIcon, setPickedIcon] = useState<IconName | null>(null);
+  const templateItemKey = props.mode === 'edit' ? props.plan.templateItemKey : (props.standard?.key ?? null);
+  const shownCategory = draft.category ?? 'altro';
+  const startIcon: IconName =
+    props.mode === 'edit' ? planIcon(props.plan, categoryOf) : defaultPlanIcon({ category: shownCategory, templateItemKey }, categoryOf);
+  const shownIcon: IconName = pickedIcon ?? startIcon;
+  const groupColor = accentColor(categoryOf(shownCategory).accent, palette);
+
   const update = <K extends PlanField>(field: K, value: PlanDraft[K]) => {
     setDirty(true);
     setDraft((prev) => ({ ...prev, [field]: value }));
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
+
+  // «Scegli l'icona» (P52): tornando qui, l'icona scelta si vede subito; si salva con «Salva».
+  const [iconRequest] = useState(newIconRequest);
+  useEffect(
+    () =>
+      onIconChosen(iconRequest, (icon) => {
+        if (!isPlanIcon(icon)) return;
+        setDirty(true);
+        setPickedIcon(icon);
+      }),
+    [iconRequest],
+  );
+  const chooseIcon = () =>
+    router.push({
+      pathname: '/piano/icona',
+      params: { richiesta: iconRequest, icona: shownIcon, partenza: startIcon, colore: groupColor },
+    });
 
   // "+ Nuova" categoria: tornando qui, quella appena creata è già scelta (P38).
   const [categoryRequest] = useState(newCategoryRequest);
@@ -160,7 +193,8 @@ export function PlanForm(props: Props) {
               intervalMonthsText: tagliando.intervalMonths !== null ? String(tagliando.intervalMonths) : '',
             }
           : draft;
-      const result = validatePlanDraft(checked, { today: today(), readings });
+      const icon = iconToStore(shownIcon, { category: shownCategory, templateItemKey }, categoryOf);
+      const result = validatePlanDraft({ ...checked, icon }, { today: today(), readings });
       // Nuova: nome e ultima volta obbligatori (P48).
       const extra: Partial<Record<PlanField, string>> = {};
       if (isCreate && !draft.name.trim()) extra.name = 'Scrivi il nome, per esempio «Batteria».';
@@ -210,16 +244,32 @@ export function PlanForm(props: Props) {
   return (
     <View style={{ gap: SPACING.lg }}>
       <Card style={{ gap: SPACING.lg }}>
-        <TextField
-          label="Nome"
-          required={isCreate}
-          value={draft.name}
-          onChangeText={(t) => update('name', t)}
-          error={errors.name}
-          placeholder="Es. Batteria"
-          maxLength={80}
-          hint={isCreate ? undefined : 'Facoltativo: se lo lasci vuoto uso il nome della categoria.'}
-        />
+        <View style={styles.nameRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cambia l'icona"
+            accessibilityHint="Apre la pagina con le icone"
+            onPress={chooseIcon}
+            hitSlop={8}
+            style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
+            <IconBubble icon={shownIcon} color={groupColor} size={56} />
+            <View style={[styles.editBadge, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <Icon name="edit" size={14} color={palette.primary} />
+            </View>
+          </Pressable>
+          <View style={styles.flex}>
+            <TextField
+              label="Nome"
+              required={isCreate}
+              value={draft.name}
+              onChangeText={(t) => update('name', t)}
+              error={errors.name}
+              placeholder="Es. Batteria"
+              maxLength={80}
+              hint={isCreate ? undefined : 'Facoltativo: se lo lasci vuoto uso il nome del gruppo.'}
+            />
+          </View>
+        </View>
         {followsTagliando && tagliando ? (
           <View style={{ gap: SPACING.xs }}>
             <AppText style={styles.bold}>{`Segue il tagliando: ${describeInterval(tagliando)}.`}</AppText>
@@ -252,7 +302,7 @@ export function PlanForm(props: Props) {
         <AppText variant="subtitle">{isCreate ? "Quando l'hai fatta l'ultima volta?" : 'Ultima esecuzione'}</AppText>
         {isCreate ? null : (
           <AppText variant="caption">
-            Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la manutenzione resta senza data.
+            Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: il lavoro resta senza data.
           </AppText>
         )}
         {lastService ? (
@@ -275,7 +325,7 @@ export function PlanForm(props: Props) {
           error={errors.baselineKmText}
           keyboardType="number-pad"
           placeholder="Es. 182000"
-          hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché la manutenzione è a km.' : undefined}
+          hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché il lavoro è a km.' : undefined}
         />
         <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
         {canCountFromRegistration({
@@ -300,24 +350,24 @@ export function PlanForm(props: Props) {
           </AppText>
           <Icon name={moreOpen ? 'expand_less' : 'expand_more'} color={palette.textSecondary} />
         </Pressable>
-        {moreOpen ? null : <AppText variant="caption">Categoria, se si fa al tagliando, note.</AppText>}
+        {moreOpen ? null : <AppText variant="caption">Gruppo, se si fa al tagliando, note.</AppText>}
         {moreOpen ? (
           <>
             <ChoiceField<ServiceCategory>
-              label="Categoria"
+              label="Gruppo"
               required
               options={categoryOptions}
               value={draft.category}
               onChange={(v) => update('category', v)}
               error={errors.category}
-              hint="Quando registri un intervento di questa categoria, la manutenzione si trova tra i lavori da spuntare."
+              hint="Il colore viene dal gruppo."
               extra={
                 canAddCategory
                   ? {
-                      label: 'Nuova',
+                      label: 'Nuovo',
                       icon: 'add',
-                      accessibilityLabel: 'Nuova categoria',
-                      onPress: () => router.push({ pathname: '/impostazioni/categoria', params: { modulo: categoryRequest } }),
+                      accessibilityLabel: 'Nuovo gruppo',
+                      onPress: () => router.push({ pathname: '/impostazioni/gruppo', params: { modulo: categoryRequest } }),
                     }
                   : undefined
               }
@@ -348,6 +398,20 @@ export function PlanForm(props: Props) {
 
 const styles = StyleSheet.create({
   moreHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  // L'icona accanto al nome (P52): toccandola si apre «Scegli l'icona».
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
+  iconButton: { marginTop: 22 },
+  editBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
   bold: { fontWeight: '600' },
 });

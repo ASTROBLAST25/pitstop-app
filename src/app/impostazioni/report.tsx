@@ -21,7 +21,7 @@ const CONTENTS = [
   'Manutenzione programmata',
   'Scadenze e pagamenti',
   'Riepilogo di rifornimenti e consumi',
-  'Costi per anno e per categoria',
+  'Costi per anno e per gruppo',
 ];
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -241,7 +241,7 @@ test('costi: anni dal più recente, categorie con la quota', () => {
   expect(text).toContain('2026 2 533,45 €');
   expect(text).toContain('2024 1 300,00 €');
   expect(text).toContain('Totale 3 833,45 €');
-  expect(text).toContain('2026 per categoria Categoria Importo Quota Assicurazione 410,00 € 76,9 % Olio e filtri 123,45 € 23,1 %');
+  expect(text).toContain('2026 per gruppo Gruppo Importo Quota Assicurazione 410,00 € 76,9 % Olio e filtri 123,45 € 23,1 %');
 });
 
 test('veicolo senza dati: ogni sezione lo dice', () => {

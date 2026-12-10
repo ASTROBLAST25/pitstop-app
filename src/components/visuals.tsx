@@ -32,15 +32,18 @@ export function IconBubble({ icon, color, size = 40 }: { icon: IconName; color: 
 export function CategoryBubble({
   category,
   templateItemKey = null,
+  icon: planIconName = null,
   size,
 }: {
   category: string;
   templateItemKey?: string | null;
+  /** L'icona scelta per il lavoro (null = quella di partenza). Il colore resta del gruppo. */
+  icon?: string | null;
   size?: number;
 }) {
   const palette = usePalette();
   const categoryOf = useCategoryInfo();
-  const icon = planIcon({ category, templateItemKey }, categoryOf);
+  const icon = planIcon({ category, templateItemKey, icon: planIconName }, categoryOf);
   return <IconBubble icon={icon} color={accentColor(categoryOf(category).accent, palette)} size={size} />;
 }
 

@@ -100,7 +100,7 @@ export function DueRow({ due, today, compact = false }: { due: Due; today: IsoDa
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
       {isPlan ? (
-        <CategoryBubble category={due.plan.category} templateItemKey={due.plan.templateItemKey} />
+        <CategoryBubble category={due.plan.category} templateItemKey={due.plan.templateItemKey} icon={due.plan.icon} />
       ) : (
         <AdminBubble type={due.deadline.type} />
       )}
@@ -155,11 +155,11 @@ export function TagliandoRow({
     <Pressable
       accessibilityRole="button"
       accessibilityState={open === undefined ? undefined : { expanded: open }}
-      accessibilityLabel={`Tagliando, ${count} manutenzioni: ${statusLabel(due.status, { dueToday: due.group.lead.schedule.dueToday })}, ${summary}`}
+      accessibilityLabel={`Tagliando, ${count} lavori: ${statusLabel(due.status, { dueToday: due.group.lead.schedule.dueToday })}, ${summary}`}
       onPress={onPress}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
-      <CategoryBubble category={tagliando.plan.category} templateItemKey={tagliando.plan.templateItemKey} />
+      <CategoryBubble category={tagliando.plan.category} templateItemKey={tagliando.plan.templateItemKey} icon={tagliando.plan.icon} />
       <View style={styles.text}>
         <View style={styles.titleRow}>
           <AppText style={styles.title} numberOfLines={2}>
@@ -171,7 +171,7 @@ export function TagliandoRow({
         <AppText variant="caption" color={palette.text}>
           {summary}
         </AppText>
-        {compact ? null : <AppText variant="caption">{`${count} manutenzioni: ${open ? 'tocca per chiudere' : 'tocca per vederli'}`}</AppText>}
+        {compact ? null : <AppText variant="caption">{`${count} lavori: ${open ? 'tocca per chiudere' : 'tocca per vederli'}`}</AppText>}
         {progress !== null && !compact ? <ProgressBar value={progress} status={due.status} /> : null}
       </View>
     </Pressable>
@@ -226,6 +226,7 @@ export function DueLine({
         <CategoryBubble
           category={due.kind === 'tagliando' ? due.group.tagliando.plan.category : due.plan.category}
           templateItemKey={due.kind === 'tagliando' ? due.group.tagliando.plan.templateItemKey : due.plan.templateItemKey}
+          icon={due.kind === 'tagliando' ? due.group.tagliando.plan.icon : due.plan.icon}
           size={36}
         />
       )}
@@ -301,6 +302,7 @@ export function NextDueCard({
           <CategoryBubble
             category={due.kind === 'tagliando' ? due.group.tagliando.plan.category : due.plan.category}
             templateItemKey={due.kind === 'tagliando' ? due.group.tagliando.plan.templateItemKey : due.plan.templateItemKey}
+            icon={due.kind === 'tagliando' ? due.group.tagliando.plan.icon : due.plan.icon}
             size={48}
           />
         )}

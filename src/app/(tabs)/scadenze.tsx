@@ -28,6 +28,7 @@ import { basePlans } from '@/domain/standard-plans';
 import { FUEL_LABELS } from '@/domain/vehicle';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
+import { planIcon } from '@/theme/accents';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { parseWidgetTarget } from '@/widget/link';
@@ -80,9 +81,9 @@ export default function DeadlinesScreen() {
   const createProposed = async () => {
     if (creating || proposed.length === 0) return;
     const ok = await confirm(
-      'Creare le manutenzioni proposte?',
-      `Creo le ${proposed.length} manutenzioni di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
-        "e le scadenze che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le altre le aggiungi con «+ Manutenzione».",
+      'Creare i lavori proposti?',
+      `Creo i ${proposed.length} lavori di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
+        "e le scadenze che mancano. Poi ti chiedo quando sono stati fatti l'ultima volta. Gli altri li aggiungi con «+ Lavoro».",
       { confirmLabel: 'Crea' },
     );
     if (!ok) return;
@@ -118,12 +119,12 @@ export default function DeadlinesScreen() {
 
       {!hasPlans && proposed.length > 0 ? (
         <Card>
-          <AppText variant="subtitle">Manutenzioni proposte</AppText>
+          <AppText variant="subtitle">Lavori proposti</AppText>
           <AppText color={palette.textSecondary}>
-            {`Questo veicolo non ha ancora manutenzioni. Posso creare quelle di base per un'auto ${fuelLabel}: il tagliando, i lavori che si fanno ogni volta e, se c'è, la cinghia.`}
+            {`Questo veicolo non ha ancora lavori. Posso creare quelli di base per un'auto ${fuelLabel}: il tagliando, quello che si fa ogni volta e, se c'è, la cinghia.`}
           </AppText>
           <Button
-            label={creating ? 'Creo…' : 'Crea le manutenzioni proposte'}
+            label={creating ? 'Creo…' : 'Crea i lavori proposti'}
             icon="playlist_add"
             onPress={createProposed}
             disabled={creating}
@@ -174,7 +175,7 @@ export default function DeadlinesScreen() {
 
       {!next && !undated ? (
         <AppText color={palette.textSecondary}>
-          Nessuna scadenza. Aggiungi una manutenzione (per esempio il cambio dell&apos;olio ogni 15.000 km) o una scadenza come
+          Nessuna scadenza. Aggiungi un lavoro (per esempio il cambio dell&apos;olio ogni 15.000 km) o una scadenza come
           assicurazione, bollo e revisione.
         </AppText>
       ) : null}
@@ -183,7 +184,7 @@ export default function DeadlinesScreen() {
 
       <View style={styles.actions}>
         <View style={styles.flex}>
-          <Button label="Manutenzione" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
+          <Button label="Lavoro" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
         </View>
         <View style={styles.flex}>
           <Button label="Scadenza" icon="add" variant="secondary" onPress={() => router.push('/scadenza/nuova')} />
@@ -192,13 +193,13 @@ export default function DeadlinesScreen() {
 
       {dues.inactivePlans.length > 0 ? (
         <View>
-          <SectionTitle>Manutenzioni disattivate</SectionTitle>
+          <SectionTitle>Lavori disattivati</SectionTitle>
           {dues.inactivePlans.map((plan) => (
             <ListRow
               key={plan.id}
-              icon={categoryOf(plan.category).icon}
+              icon={planIcon(plan, categoryOf)}
               title={plan.name}
-              subtitle={`${describeInterval(plan)} · disattivata`}
+              subtitle={`${describeInterval(plan)} · disattivato`}
               onPress={() => router.push({ pathname: '/piano/[id]', params: { id: plan.id } })}
             />
           ))}

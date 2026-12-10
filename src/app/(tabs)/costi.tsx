@@ -122,7 +122,7 @@ export default function CostsScreen() {
       </Card>
 
       <Card style={styles.gap}>
-        <AppText variant="subtitle">Per categoria</AppText>
+        <AppText variant="subtitle">Per gruppo</AppText>
         {summary.categories.length === 0 ? (
           <AppText color={palette.textSecondary}>{`Nessuna spesa registrata nel ${year}.`}</AppText>
         ) : (

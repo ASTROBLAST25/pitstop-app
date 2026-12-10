@@ -163,7 +163,7 @@ export default function SetupWizardScreen() {
           <Icon name="checklist" size={40} color={palette.primary} />
           <AppText variant="title">{`Configura ${loaded.vehicleName}`}</AppText>
           {steps.length === 0 ? (
-            <AppText>Non c&apos;è niente da completare: manutenzioni e scadenze hanno già le loro date.</AppText>
+            <AppText>Non c&apos;è niente da completare: lavori e scadenze hanno già le loro date.</AppText>
           ) : (
             <>
               <AppText>
@@ -297,7 +297,7 @@ function PlanStep({
     <>
       <Card style={{ gap: SPACING.md }}>
         <View style={styles.titleRow}>
-          <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} size={48} />
+          <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} icon={plan.icon} size={48} />
           <AppText variant="subtitle" style={styles.flex}>
             {plan.name}
           </AppText>
@@ -381,7 +381,7 @@ function introTopics(steps: readonly Step[]): string {
     s.plan.serviceSlot === 'tagliando' ? "fatto l'ultimo tagliando" : s.plan.templateItemKey === 'distribuzione' ? 'cambiato la cinghia' : null,
   );
   if (plans.length > 0 && named.every((n) => n !== null)) parts.push(`quando hai ${named.join(' e ')}`);
-  else if (plans.length > 0) parts.push("quando sono stati fatti l'ultima volta i lavori di manutenzione");
+  else if (plans.length > 0) parts.push("quando sono stati fatti l'ultima volta i lavori");
   if (unique.length > 0) {
     const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(', ')} e ${unique[unique.length - 1]}`;
     parts.push(`quando ${unique.length === 1 ? 'scade' : 'scadono'} ${list}`);

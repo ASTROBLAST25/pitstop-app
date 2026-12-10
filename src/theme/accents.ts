@@ -8,9 +8,10 @@
  * (domain/service.ts), perché l'utente li può cambiare (P38).
  */
 import type { IconName } from '@/components/ui';
+import { isCustomCategoryIcon } from '@/domain/categories';
 import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
-import { categoryInfo, type CategoryInfo } from '@/domain/service';
+import { categoryInfo, SERVICE_CATEGORIES, type CategoryInfo } from '@/domain/service';
 
 import type { AccentName, Palette } from './colors';
 
@@ -79,15 +80,49 @@ export function adminColor(type: AdminType, palette: Palette): string {
 }
 
 /**
- * Icona del piano: quella della sua voce del modello, altrimenti quella della categoria. Se
- * l'icona della categoria l'ha scelta l'utente (categoria sua, o pronta con l'icona cambiata),
- * vale quella anche per le voci del modello: così si vede dappertutto (P38).
+ * Un'icona che l'app sa disegnare per un lavoro: una di quelle da scegliere, di un lavoro
+ * consigliato o di un gruppo già pronto. Le altre (per esempio da un backup di una versione
+ * futura) valgono come quella di partenza.
+ */
+export function isPlanIcon(icon: string): icon is IconName {
+  return (
+    isCustomCategoryIcon(icon) ||
+    (Object.values(PLAN_ITEM_ICONS) as string[]).includes(icon) ||
+    SERVICE_CATEGORIES.some((c) => c.icon === icon)
+  );
+}
+
+/**
+ * L'icona di partenza di un lavoro: quella della sua voce consigliata, altrimenti quella del
+ * gruppo (la categoria).
+ */
+export function defaultPlanIcon(
+  plan: { category: string; templateItemKey: string | null },
+  infoOf: (category: string) => Pick<CategoryInfo, 'icon'> = categoryInfo,
+): IconName {
+  return (plan.templateItemKey && PLAN_ITEM_ICONS[plan.templateItemKey]) || infoOf(plan.category).icon;
+}
+
+/**
+ * Icona del lavoro (v1.1, PROGETTO-LAVORI-10-12-2026): quella scelta per il lavoro, altrimenti
+ * quella di partenza. Il colore invece è del gruppo.
  */
 export function planIcon(
-  plan: { category: string; templateItemKey: string | null },
-  infoOf: (category: string) => Pick<CategoryInfo, 'icon' | 'iconChosen'> = categoryInfo,
+  plan: { category: string; templateItemKey: string | null; icon?: string | null },
+  infoOf: (category: string) => Pick<CategoryInfo, 'icon'> = categoryInfo,
 ): IconName {
-  const category = infoOf(plan.category);
-  if (category.iconChosen) return category.icon;
-  return (plan.templateItemKey && PLAN_ITEM_ICONS[plan.templateItemKey]) || category.icon;
+  if (plan.icon && isPlanIcon(plan.icon)) return plan.icon;
+  return defaultPlanIcon(plan, infoOf);
+}
+
+/**
+ * L'icona da salvare per un lavoro: null se è quella di partenza (così segue la sua voce o il
+ * suo gruppo), altrimenti quella scelta.
+ */
+export function iconToStore(
+  icon: IconName,
+  plan: { category: string; templateItemKey: string | null },
+  infoOf: (category: string) => Pick<CategoryInfo, 'icon'> = categoryInfo,
+): IconName | null {
+  return icon === defaultPlanIcon(plan, infoOf) ? null : icon;
 }
