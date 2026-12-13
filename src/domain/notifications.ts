@@ -19,6 +19,9 @@
  * - entro 400 giorni, al massimo 60 notifiche (le più vicine);
  * - piani e scadenze "da completare", piani disattivati e veicoli archiviati: nessuna notifica;
  * - backup vecchio: 30 giorni dopo l'ultimo backup (o dalla fine del primo avvio), poi ogni 7 (i prossimi 4);
+ * - controllo del mese (v1.1, P58, solo se acceso in Impostazioni → Notifiche): il primo sabato di
+ *   ogni mese, un avviso solo per tutte le auto non archiviate (gomme, olio, lavavetri, refrigerante).
+ *   Non si spunta e non si ripete: torna il mese dopo. Sta dopo gli avvisi dei veicoli;
  * - tagliando (v1.1, 09/12/2026): un avviso solo, "Tagliando". I suoi piani ("a ogni tagliando" e
  *   "quando tocca") stanno zitti se scadono insieme al tagliando o dopo; se scadono prima avvisano
  *   come "Tagliando: <piano>". Vale solo se il tagliando è attivo e completo.
@@ -97,8 +100,11 @@ export interface PlannedNotification {
   lines: string[];
   /** Veicolo del primo avviso: toccando la notifica si apre la scheda Scadenze di quel veicolo. */
   vehicleId: string;
-  /** 'backup' se la notifica contiene solo il promemoria di backup: toccandola si apre Backup. */
-  kind: 'scadenze' | 'backup';
+  /**
+   * Cosa apre toccandola, secondo il primo avviso: 'scadenze' le Scadenze del veicolo, 'backup'
+   * Backup e ripristino, 'controlli' (il controllo del mese) la Home.
+   */
+  kind: 'scadenze' | 'backup' | 'controlli';
 }
 
 /** Dati per il promemoria di backup (SPEC.md §7.5). */
@@ -116,6 +122,47 @@ interface NotificationEvent {
   order: number;
   text: string;
   vehicleId: string;
+  /** Solo per il controllo del mese e il backup, che non sono di un veicolo. */
+  kind?: 'backup' | 'controlli';
+}
+
+/** I controlli del mese, scelti dall'utente il 13/12/2026. */
+export const MONTHLY_CHECKS = "pressione delle gomme, livello dell'olio, liquido lavavetri e liquido refrigerante";
+export const MONTHLY_CHECK_TITLE = 'Controllo del mese';
+
+/** "Panda", "Panda e Rio", "Panda, Punto e Rio". */
+export function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+}
+
+/** Il primo sabato di un mese (month da 1 a 12). */
+export function firstSaturday(year: number, month: number): IsoDate {
+  const weekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0 = domenica, 6 = sabato
+  const day = 1 + ((6 - weekday + 7) % 7);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Il controllo del mese: il primo sabato di ogni mese tra from e until, per tutte le auto. */
+function monthlyCheckEvents(names: readonly string[], from: IsoDate, until: IsoDate): NotificationEvent[] {
+  if (names.length === 0) return [];
+  const text = `${MONTHLY_CHECK_TITLE} (${joinNames(names)}): ${MONTHLY_CHECKS}`;
+  const events: NotificationEvent[] = [];
+  let year = Number(from.slice(0, 4));
+  let month = Number(from.slice(5, 7));
+  for (;;) {
+    const date = firstSaturday(year, month);
+    if (date > until) break;
+    if (date >= from) {
+      events.push({ date, vehicleIndex: Number.MAX_SAFE_INTEGER - 1, order: 0, text, vehicleId: '', kind: 'controlli' });
+    }
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return events;
 }
 
 function daysText(days: number): string {
@@ -167,6 +214,7 @@ function backupEvents(input: BackupReminderInput, from: IsoDate): NotificationEv
     order: 0,
     text: BACKUP_REMINDER_TEXT,
     vehicleId: '',
+    kind: 'backup' as const,
   }));
 }
 
@@ -295,11 +343,13 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
 /**
  * Le notifiche da programmare, una per giorno, ordinate per data.
  * @param now istante attuale secondo l'orologio VERO del telefono
+ * @param monthlyCheck true se il controllo del mese è acceso (Impostazioni → Notifiche)
  */
 export function planNotifications(
   vehicles: readonly NotificationVehicle[],
   now: Date,
   backup: BackupReminderInput | null = null,
+  monthlyCheck = false,
 ): PlannedNotification[] {
   const today = toIsoDate(now);
   const from = firstSchedulableDate(now);
@@ -307,6 +357,7 @@ export function planNotifications(
 
   const events = vehicles
     .flatMap((v, i) => (v.archived ? [] : vehicleEvents(v, i, today, from)))
+    .concat(monthlyCheck ? monthlyCheckEvents(vehicles.filter((v) => !v.archived).map((v) => v.name), from, until) : [])
     .concat(backup ? backupEvents(backup, from) : [])
     .filter((e) => e.date >= from && e.date <= until)
     .sort(
@@ -327,13 +378,17 @@ export function planNotifications(
   return [...byDay.entries()].slice(0, MAX_NOTIFICATIONS).map(([date, list]) => {
     const lines = list.map((e) => e.text);
     const single = lines.length === 1;
-    const kind = list[0].vehicleId === '' ? 'backup' : 'scadenze';
+    const kind = list[0].kind ?? 'scadenze';
+    // Il controllo del mese da solo: titolo corto, le auto e i controlli sotto.
+    const monthlyAlone = single && kind === 'controlli';
+    const singleBody =
+      kind === 'backup' ? 'Tocca per salvare i tuoi dati.' : 'Tocca per vedere le scadenze.';
     return {
       id: `ag-${date}`,
       date,
       hour: NOTIFY_HOUR,
-      title: single ? lines[0] : `${APP_NAME} · ${lines.length} avvisi`,
-      body: single ? (kind === 'backup' ? 'Tocca per salvare i tuoi dati.' : 'Tocca per vedere le scadenze.') : lines.join('\n'),
+      title: monthlyAlone ? MONTHLY_CHECK_TITLE : single ? lines[0] : `${APP_NAME} · ${lines.length} avvisi`,
+      body: monthlyAlone ? lines[0].replace(/^Controllo del mese \((.*)\): /, '$1: ') : single ? singleBody : lines.join('\n'),
       lines,
       vehicleId: list[0].vehicleId,
       kind,

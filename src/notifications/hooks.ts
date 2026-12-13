@@ -4,7 +4,8 @@
  * - useNotificationSync: riprogramma tutto all'avvio, dopo ogni modifica dei dati (dataVersion)
  *   e a ogni ritorno in primo piano (così cambia anche il giorno di "oggi").
  * - useNotificationTap: toccando una notifica delle scadenze si apre la scheda Scadenze
- *   del veicolo del primo avviso; il promemoria di backup apre Backup e ripristino.
+ *   del veicolo del primo avviso; il promemoria di backup apre Backup e ripristino; il controllo
+ *   del mese (P58) apre la Home.
  */
 import * as Notifications from 'expo-notifications';
 import { router, useRootNavigationState } from 'expo-router';
@@ -40,7 +41,7 @@ export function useNotificationSync(): void {
 
 function isDueData(data: unknown): data is DueNotificationData {
   const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : null;
-  return kind === 'scadenze' || kind === 'backup';
+  return kind === 'scadenze' || kind === 'backup' || kind === 'controlli';
 }
 
 export function useNotificationTap(): void {
@@ -61,6 +62,11 @@ export function useNotificationTap(): void {
     if (!isDueData(data)) return; // la notifica di prova apre solo l'app
     if (data.kind === 'backup') {
       router.navigate('/impostazioni/backup');
+      return;
+    }
+    if (data.kind === 'controlli') {
+      // Il controllo del mese (v1.1, P58): basta l'avviso, si apre la Home.
+      router.navigate('/');
       return;
     }
     (async () => {

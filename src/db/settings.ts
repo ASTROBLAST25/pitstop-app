@@ -49,6 +49,8 @@ export const SETTING_KEYS = {
   tagliandoReviewed: 'tagliando_reviewed_vehicles',
   /** Tendina "Tagliando" della scheda Scadenze aperta (true) o chiusa (v1.1, SPEC.md §6.2 S5). */
   deadlinesTagliandoOpen: 'deadlines_tagliando_open',
+  /** Controllo del mese acceso (v1.1, SPEC.md P58): il primo sabato del mese. Predefinito: spento. */
+  monthlyCheck: 'monthly_check',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];

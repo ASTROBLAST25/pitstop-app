@@ -1,6 +1,7 @@
 /**
- * Notifiche (SPEC.md §6.2 S14, §7.5): stato del permesso, ora degli avvisi, preavvisi in uso,
- * consigli sul risparmio batteria e sull'arresto forzato.
+ * Notifiche (SPEC.md §6.2 S14, §7.5): stato del permesso, ora degli avvisi, il controllo del mese
+ * (v1.1, P58: spento finché non lo accendi), preavvisi in uso, consigli sul risparmio batteria e
+ * sull'arresto forzato.
  * Azioni: "Invia notifica di prova", "Apri impostazioni di sistema".
  */
 import Constants from 'expo-constants';
@@ -9,9 +10,12 @@ import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { notify } from '@/components/confirm';
-import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
+import { AppText, Button, Card, CheckRow, Icon, Screen } from '@/components/ui';
+import { useDb } from '@/db/provider';
+import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { APP_NAME } from '@/domain/app-name';
 import { formatDate } from '@/domain/format';
+import { requestReschedule } from '@/notifications/scheduler';
 import { listScheduled, sendTestNotificationNow, TEST_NOTIFICATION_ID } from '@/notifications/system';
 import { useNotificationPermission } from '@/notifications/use-permission';
 import { useAppState } from '@/state/app-state';
@@ -25,6 +29,7 @@ const RULES = [
   'Tagliando: un avviso solo per tutto il tagliando. I lavori che si fanno al tagliando (olio, filtri, controllo freni…) non avvisano da soli, a meno che scadano prima del tagliando.',
   'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
   'Km non aggiornati da 30 giorni: un promemoria, poi ogni 30 giorni.',
+  'Controllo del mese, se lo accendi qui sopra: il primo sabato di ogni mese.',
   'Al massimo una notifica al giorno: se gli avvisi sono più di uno, arrivano tutti insieme.',
 ];
 
@@ -32,7 +37,9 @@ export default function NotificationsScreen() {
   // Nome come compare nell'elenco delle app di Android ("PitStop" o "PitStop (dev)").
   const label = Constants.expoConfig?.name ?? APP_NAME;
   const palette = usePalette();
+  const db = useDb();
   const { dataVersion } = useAppState();
+  const [monthlyCheck, setMonthlyCheck] = useState<boolean | null>(null);
   const { permission, activate } = useNotificationPermission();
   const [upcoming, setUpcoming] = useState<{ count: number; next: string | null } | null>(null);
 
@@ -48,10 +55,24 @@ export default function NotificationsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadUpcoming();
+      getSetting<boolean>(db, SETTING_KEYS.monthlyCheck).then((on) => setMonthlyCheck(on === true));
       // dataVersion: dopo ogni modifica le notifiche vengono riprogrammate
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loadUpcoming, dataVersion]),
+    }, [loadUpcoming, db, dataVersion]),
   );
+
+  const toggleMonthlyCheck = async () => {
+    const on = !monthlyCheck;
+    setMonthlyCheck(on);
+    try {
+      await setSetting(db, SETTING_KEYS.monthlyCheck, on);
+      await requestReschedule(db);
+      await loadUpcoming();
+    } catch (e) {
+      setMonthlyCheck(!on);
+      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const enable = async () => {
     await activate();
@@ -106,6 +127,23 @@ export default function NotificationsScreen() {
         {permission === 'da_chiedere' ? <Button label="Consenti le notifiche" icon="notifications" onPress={enable} /> : null}
         {permission === 'negato' ? (
           <Button label="Apri impostazioni di sistema" icon="settings" onPress={() => Linking.openSettings()} />
+        ) : null}
+      </Card>
+
+      <Card style={{ gap: SPACING.sm }}>
+        <AppText variant="subtitle">Controllo del mese</AppText>
+        {monthlyCheck !== null ? (
+          <CheckRow
+            label="Ricordami il controllo del mese"
+            subtitle="Il primo sabato del mese, verso le 9:00, un avviso solo per tutte le auto: pressione delle gomme, livello dell'olio, liquido lavavetri e liquido refrigerante."
+            checked={monthlyCheck}
+            onToggle={toggleMonthlyCheck}
+          />
+        ) : null}
+        {monthlyCheck && permission !== 'concesso' ? (
+          <AppText variant="caption" color={palette.warning}>
+            Per ricevere l&apos;avviso servono le notifiche attive (vedi sopra).
+          </AppText>
         ) : null}
       </Card>
 
