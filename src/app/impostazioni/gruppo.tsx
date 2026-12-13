@@ -11,6 +11,7 @@
  *   (piano/icona, come nei lavori; scelta dell'utente del 13/12/2026, P54).
  * - Un gruppo già pronto: solo il colore (il nome resta) e "Ripristina com'era".
  * - Di un gruppo che c'è già, l'elenco dei lavori dell'auto scelta, ciascuno con «Sposta».
+ * - Se hai cambiato nome, colore o icona, Indietro chiede «Uscire senza salvare?» (unsaved.ts, dal 13/12/2026).
  */
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { confirm, notify } from '@/components/confirm';
 import { ColorPicker } from '@/components/icon-picker';
 import { AppText, Button, Card, Icon, Screen, TextField, type IconName } from '@/components/ui';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { CategoryBubble, IconBubble } from '@/components/visuals';
 import {
   countCategoryUse,
@@ -73,6 +75,9 @@ export default function GroupScreen() {
   const [loaded, setLoaded] = useState(!editing);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Nome, colore o icona cambiati e non ancora salvati: Indietro chiede «Uscire senza salvare?».
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
   // I lavori dell'auto scelta in questo gruppo (null = ancora da leggere).
   const [jobs, setJobs] = useState<MaintenancePlan[] | null>(null);
   const groupKey = builtInKey ?? (editing ? id : null);
@@ -82,6 +87,7 @@ export default function GroupScreen() {
     () =>
       onIconChosen(iconRequest, (icon) => {
         if (!isCustomCategoryIcon(icon)) return;
+        setDirty(true);
         setDraft((d) => ({ ...d, icon }));
         setErrors((e) => ({ ...e, icon: undefined }));
       }),
@@ -154,6 +160,7 @@ export default function GroupScreen() {
       try {
         await setBuiltInCategoryLook(db, builtInKey, result.value);
         await refresh();
+        allowExit();
         router.back();
       } catch (error) {
         notify('Gruppo non salvato', message(error));
@@ -176,6 +183,7 @@ export default function GroupScreen() {
         await refresh();
         if (typeof modulo === 'string' && modulo.length > 0) announceCategoryCreated(modulo, key);
       }
+      allowExit();
       router.back();
     } catch (error) {
       notify('Gruppo non salvato', message(error));
@@ -200,6 +208,7 @@ export default function GroupScreen() {
     try {
       await deleteCustomCategory(db, id);
       await refresh();
+      allowExit();
       router.back();
     } catch (error) {
       notify('Eliminazione non riuscita', message(error));
@@ -250,6 +259,7 @@ export default function GroupScreen() {
                   required
                   value={draft.name}
                   onChangeText={(name) => {
+                    setDirty(true);
                     setDraft((d) => ({ ...d, name }));
                     setErrors((e) => ({ ...e, name: undefined }));
                   }}
@@ -277,6 +287,7 @@ export default function GroupScreen() {
           <ColorPicker
             value={draft.color}
             onChange={(c) => {
+              setDirty(true);
               setDraft((d) => ({ ...d, color: c }));
               setErrors((e) => ({ ...e, color: undefined }));
             }}
@@ -322,7 +333,10 @@ export default function GroupScreen() {
           label="Ripristina com'era"
           icon="undo"
           variant="secondary"
-          onPress={() => setDraft((d) => ({ ...d, icon: defaults.icon, color: defaults.accent }))}
+          onPress={() => {
+            setDirty(true);
+            setDraft((d) => ({ ...d, icon: defaults.icon, color: defaults.accent }));
+          }}
           disabled={saving}
         />
       ) : null}
