@@ -20,15 +20,21 @@ export function allowExit(): void {
   allowedUntil = Date.now() + 3000;
 }
 
-/** Con `dirty` vero, Indietro chiede "Uscire senza salvare?". */
-export function useUnsavedGuard(dirty: boolean): void {
+/**
+ * Con `dirty` vero, Indietro chiede "Uscire senza salvare?". Le parole si possono cambiare
+ * (es. "Uscire senza inviare?" nella pagina dei suggerimenti, P61).
+ */
+export function useUnsavedGuard(
+  dirty: boolean,
+  words: { title: string; message: string } = { title: 'Uscire senza salvare?', message: 'Quello che hai scritto si perde.' },
+): void {
   // `repeat` toglie il blocco e ripete l'uscita: ripetere l'azione a mano la bloccherebbe di nuovo.
   usePreventRemove(dirty, ({ repeat }) => {
     if (Date.now() < allowedUntil) {
       repeat();
       return;
     }
-    void confirm('Uscire senza salvare?', 'Quello che hai scritto si perde.', {
+    void confirm(words.title, words.message, {
       confirmLabel: 'Esci',
       cancelLabel: 'Resta',
       tone: 'warning',

@@ -1,5 +1,5 @@
 /**
- * Feedback (v1.3, SPEC.md P61): "Invia un suggerimento o un problema" in Impostazioni → Informazioni.
+ * Feedback (v1.3, SPEC.md P61): "Invia un feedback" in Impostazioni → Informazioni.
  * Scelte dell'utente del 13/12/2026: lo usano l'amico e chi scarica l'app dal sito; arriva per email
  * a un indirizzo creato solo per PitStop (il codice è pubblico: mai l'indirizzo personale); dentro ci
  * sono il tipo (problema o idea), il testo, la versione di PitStop, il modello del telefono, la

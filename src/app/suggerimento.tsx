@@ -1,9 +1,11 @@
 /**
- * "Invia un suggerimento o un problema" (v1.3, SPEC.md P61), da Impostazioni → Informazioni.
+ * "Invia un feedback" (v1.3, SPEC.md P61), da Impostazioni → Informazioni.
  * Si sceglie "Problema" o "Idea", si scrive il messaggio e, se si vuole, si aggiunge uno screenshot
  * dalla galleria. "Invia" apre l'app di posta con tutto pronto: indirizzo di PitStop, oggetto, testo con
  * versione dell'app, modello del telefono e versione di Android, screenshot in allegato. L'invio vero
  * si fa dalla posta. Nessun dato delle auto.
+ * Se si esce dopo aver scritto o scelto qualcosa, e prima di aver aperto la posta, chiede
+ * "Uscire senza inviare?" (Resta / Esci).
  */
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -13,6 +15,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { notify, toast } from '@/components/confirm';
+import { useUnsavedGuard } from '@/components/unsaved';
 import { AppText, Button, Card, ChoiceField, Screen, TextField } from '@/components/ui';
 import {
   FEEDBACK_EMAIL,
@@ -45,7 +48,15 @@ export default function FeedbackScreen() {
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [errors, setErrors] = useState<FeedbackErrors>({});
   const [busy, setBusy] = useState(false);
+  /** Il messaggio così com'era quando si è aperta la posta: uscire dopo non chiede niente. */
+  const [handedOff, setHandedOff] = useState<string | null>(null);
   const device = deviceInfo();
+  const snapshot = `${kind ?? ''}|${text.trim()}|${screenshot ?? ''}`;
+  const touched = kind !== null || text.trim() !== '' || screenshot !== null;
+  useUnsavedGuard(touched && snapshot !== handedOff, {
+    title: 'Uscire senza inviare?',
+    message: 'Il messaggio che hai scritto si perde.',
+  });
 
   const addScreenshot = async () => {
     const [uri] = await pickFromGallery(1);
@@ -72,6 +83,7 @@ export default function FeedbackScreen() {
         body: feedbackBody(text, device, screenshot !== null),
         attachments: screenshot ? [screenshot] : [],
       });
+      setHandedOff(snapshot);
       toast('Controlla il messaggio e invialo dalla posta');
     } catch {
       notify('Posta non aperta', `Non sono riuscito ad aprire la posta. Puoi scrivere a ${FEEDBACK_EMAIL}.`);
