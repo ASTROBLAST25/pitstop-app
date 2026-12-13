@@ -32,6 +32,35 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.2.0',
+    items: [
+      {
+        icon: 'show_chart',
+        accent: 'teal',
+        title: 'Prezzo al litro',
+        text: 'Nei Rifornimenti tocca «Prezzo al litro»: vedi quanto hai pagato il carburante nel tempo e quali distributori ti costano meno.',
+      },
+      {
+        icon: 'notifications',
+        accent: 'blue',
+        title: 'Controllo del mese',
+        text: "Se vuoi, il primo sabato del mese PitStop ti ricorda di controllare gomme, olio, lavavetri e refrigerante. Si accende in Impostazioni → Notifiche.",
+      },
+      {
+        icon: 'build',
+        accent: 'brown',
+        title: 'Controllo freni nel tagliando',
+        text: 'Nel nuovo intervento il controllo dei freni è tra i pezzi del tagliando. Pastiglie e dischi restano sotto «Freni».',
+      },
+      {
+        icon: 'tune',
+        accent: 'indigo',
+        title: 'Piccoli miglioramenti',
+        text: "Scritte più chiare nelle Scadenze, l'icona a scelta anche per i gruppi creati da te e un avviso se dai a due auto lo stesso nome.",
+      },
+    ],
+  },
+  {
     version: '1.1.0',
     items: [
       {
