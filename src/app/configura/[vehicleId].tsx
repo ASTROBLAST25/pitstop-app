@@ -48,6 +48,8 @@ import { usePalette } from '@/theme/use-palette';
 type Step = { kind: 'piano'; plan: PlanWithLastService } | { kind: 'scadenza'; deadline: AdminDeadline };
 /** Data e km salvati per una manutenzione, per «Stessa data e km di prima». */
 type Baseline = { date: IsoDate; km: number | null };
+/** Quello che si è scritto in una domanda di scadenza già salvata (per ritrovarlo tornando indietro). */
+type DeadlineAnswer = { date: IsoDate | null; lastRevision: IsoDate | null; months: string };
 
 const TYPE_ORDER: AdminType[] = ['assicurazione', 'bollo', 'revisione', 'serbatoio_gpl', 'gomme_invernali', 'gomme_estive', 'altro'];
 /** Le scadenze chieste alla prima configurazione (P46). */
@@ -81,6 +83,8 @@ export default function SetupWizardScreen() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   // Data e km salvati in questa procedura, per manutenzione.
   const [baselines, setBaselines] = useState<Record<string, Baseline>>({});
+  // Risposte già salvate delle scadenze: tornando indietro la domanda le mostra (prima appariva vuota).
+  const [deadlineAnswers, setDeadlineAnswers] = useState<Record<string, DeadlineAnswer>>({});
 
   useEffect(() => {
     let active = true;
@@ -140,8 +144,9 @@ export default function SetupWizardScreen() {
     router.dismissTo('/');
   };
   const stepId = (step: Step) => (step.kind === 'piano' ? step.plan.id : step.deadline.id);
-  const next = (saved: boolean, baseline?: Baseline) => {
+  const next = (saved: boolean, baseline?: Baseline, answer?: DeadlineAnswer) => {
     const current = steps[index];
+    if (answer && current) setDeadlineAnswers((all) => ({ ...all, [stepId(current)]: answer }));
     if (saved && current && !savedIds.includes(stepId(current))) setSavedIds((ids) => [...ids, stepId(current)]);
     if (baseline && current) setBaselines((all) => ({ ...all, [stepId(current)]: baseline }));
     setIndex((i) => i + 1);
@@ -220,11 +225,18 @@ export default function SetupWizardScreen() {
           followers={step.plan.id === loaded.tagliandoId ? loaded.followers : []}
           readings={loaded.readings}
           previous={previousBaseline(index)}
+          saved={baselines[step.plan.id] ?? null}
           onNext={next}
           onBack={back}
         />
       ) : (
-        <DeadlineStep key={step.deadline.id} deadline={step.deadline} onNext={next} onBack={back} />
+        <DeadlineStep
+          key={step.deadline.id}
+          deadline={step.deadline}
+          saved={deadlineAnswers[step.deadline.id] ?? null}
+          onNext={(saved, answer) => next(saved, undefined, answer)}
+          onBack={back}
+        />
       )}
     </Screen>
   );
@@ -237,6 +249,7 @@ function PlanStep({
   followers,
   readings,
   previous,
+  saved,
   onNext,
   onBack,
 }: {
@@ -246,13 +259,17 @@ function PlanStep({
   readings: StoredReading[];
   /** Data e km dell'ultima manutenzione salvata prima di questa, se c'è. */
   previous: Baseline | null;
+  /** Data e km già salvati per questa domanda (tornando indietro), se ci sono. */
+  saved: Baseline | null;
   onNext: (saved: boolean, baseline?: Baseline) => void;
   onBack: () => void;
 }) {
   const db = useDb();
   const palette = usePalette();
-  const [date, setDate] = useState<IsoDate | null>(plan.baselineDate);
-  const [kmText, setKmText] = useState(plan.baselineKm !== null ? String(plan.baselineKm) : '');
+  // Tornando indietro si ritrova la risposta già salvata, non la domanda vuota.
+  const [date, setDate] = useState<IsoDate | null>(saved?.date ?? plan.baselineDate);
+  const initialKm = saved ? saved.km : plan.baselineKm;
+  const [kmText, setKmText] = useState(initialKm !== null ? String(initialKm) : '');
   const [errors, setErrors] = useState<{ date?: string; km?: string }>({});
   const [saving, setSaving] = useState(false);
   const needsKm = plan.intervalKm !== null;
@@ -403,11 +420,14 @@ const QUESTIONS: Record<AdminType, string> = {
 
 function DeadlineStep({
   deadline,
+  saved,
   onNext,
   onBack,
 }: {
   deadline: AdminDeadline;
-  onNext: (saved: boolean) => void;
+  /** Risposta già salvata per questa domanda (tornando indietro), se c'è. */
+  saved: DeadlineAnswer | null;
+  onNext: (saved: boolean, answer?: DeadlineAnswer) => void;
   onBack: () => void;
 }) {
   const db = useDb();
@@ -415,14 +435,21 @@ function DeadlineStep({
   const isRevision = type === 'revisione';
   const isGpl = type === 'serbatoio_gpl';
   // Per il serbatoio GPL si chiede la data di collaudo, non la scadenza.
-  const [date, setDate] = useState<IsoDate | null>(isGpl ? null : deadline.dueDate);
-  const [lastRevision, setLastRevision] = useState<IsoDate | null>(null);
-  const [months, setMonths] = useState<string>(String(deadline.recurrenceMonths ?? 12));
+  const [date, setDate] = useState<IsoDate | null>(saved ? saved.date : isGpl ? null : deadline.dueDate);
+  const [lastRevision, setLastRevision] = useState<IsoDate | null>(saved?.lastRevision ?? null);
+  const [months, setMonths] = useState<string>(saved?.months ?? String(deadline.recurrenceMonths ?? 12));
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (saving) return;
+    const answer: DeadlineAnswer = { date, lastRevision, months };
+    // Tornati indietro senza cambiare niente: già salvata, non si salva di nuovo (per la revisione
+    // si aggiungerebbe un'altra revisione fatta allo storico).
+    if (saved && saved.date === date && saved.lastRevision === lastRevision && saved.months === months) {
+      onNext(true, answer);
+      return;
+    }
     setSaving(true);
     try {
       if (isRevision && lastRevision) {
@@ -444,7 +471,7 @@ function DeadlineStep({
       } else {
         await setDeadlineDueDate(db, deadline.id, date);
       }
-      onNext(true);
+      onNext(true, answer);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
