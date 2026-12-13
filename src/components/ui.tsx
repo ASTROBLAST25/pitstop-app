@@ -273,6 +273,7 @@ export function ListRow({
   subtitle,
   right,
   icon,
+  leading,
   onPress,
   disabled = false,
   selected = false,
@@ -281,6 +282,8 @@ export function ListRow({
   subtitle?: string;
   right?: string;
   icon?: IconName;
+  /** Al posto dell'icona (es. la foto dell'auto, v1.4). */
+  leading?: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
   selected?: boolean;
@@ -293,7 +296,7 @@ export function ListRow({
       onPress={onPress}
       android_ripple={onPress ? { color: palette.surfaceAlt } : undefined}
       style={[styles.row, { borderBottomColor: palette.border, opacity: disabled ? 0.5 : 1 }]}>
-      {icon ? <Icon name={icon} color={palette.textSecondary} /> : null}
+      {leading ?? (icon ? <Icon name={icon} color={palette.textSecondary} /> : null)}
       <View style={styles.rowText}>
         <AppText variant="body" numberOfLines={1}>
           {title}

@@ -9,6 +9,7 @@ import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 import { AppText, Icon } from './ui';
+import { VehicleAvatar } from './vehicle-photo';
 
 export function VehicleSelectorButton() {
   const { selectedVehicle } = useAppState();
@@ -20,7 +21,8 @@ export function VehicleSelectorButton() {
       accessibilityLabel={`Veicolo selezionato: ${label}. Tocca per cambiare.`}
       onPress={() => router.push('/selettore-veicolo')}
       style={styles.selector}>
-      <View>
+      {selectedVehicle ? <VehicleAvatar photoFile={selectedVehicle.photoFile} size={32} /> : null}
+      <View style={styles.selectorText}>
         <AppText variant="subtitle" numberOfLines={1}>
           {label}
         </AppText>
@@ -51,5 +53,6 @@ export function SettingsButton() {
 
 const styles = StyleSheet.create({
   selector: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, maxWidth: 260 },
+  selectorText: { flexShrink: 1, marginLeft: SPACING.xs },
   settings: { paddingHorizontal: SPACING.lg },
 });

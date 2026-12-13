@@ -14,7 +14,7 @@ import { MIGRATIONS } from '@/db/migrations';
 import { saveFuelEntry } from '@/db/fuel';
 import { saveServiceRecord } from '@/db/services';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
-import { createVehicle, updateVehicle } from '@/db/vehicles';
+import { createVehicle, getVehicle, listVehicles, setVehiclePhoto, updateVehicle } from '@/db/vehicles';
 import { proposePlans } from '@/domain/standard-plans';
 import type { VehicleInput } from '@/domain/vehicle';
 
@@ -195,6 +195,9 @@ describe('backup: andata e ritorno (CA-21)', () => {
     const data = await exportData(source);
     const photos = { 'foto-a.jpg': fakeJpeg(700_000, 11), 'foto-b.jpg': new Uint8Array(0) };
     expect(photoFileNames(data).sort()).toEqual(['foto-a.jpg', 'foto-b.jpg']);
+    // Dalla v1.4 (P62) anche la foto dell'auto.
+    const withCar = { ...data, tables: { ...data.tables, vehicles: data.tables.vehicles.map((r, i) => (i === 0 ? { ...r, photo_file: 'auto.jpg' } : r)) } };
+    expect(photoFileNames(withCar).sort()).toEqual(['auto.jpg', 'foto-a.jpg', 'foto-b.jpg']);
     const manifest = buildManifest(data, await getSchemaVersion(source), '1.0.0', '2026-12-07T17:30:00.000Z', 2);
     const zip = await makeArchive(manifest, data, photos);
 
@@ -235,6 +238,19 @@ describe('backup: andata e ritorno (CA-21)', () => {
     // Backup di prima dei rifornimenti: niente "0 rifornimenti".
     const old = { ...manifest, counts: { ...manifest.counts, fuel_entries: 0 } };
     expect(describeBackup(old)).toMatch(/: 1 veicolo, 1 intervento, 30 foto\.$/);
+  });
+});
+
+describe("foto dell'auto (v1.4, P62)", () => {
+  test("va nel backup e il ripristino la rimette all'auto", async () => {
+    const source = await populatedDb();
+    const [car] = await listVehicles(source);
+    await setVehiclePhoto(source, car.id, 'auto.jpg');
+    const data = await exportData(source);
+    expect(photoFileNames(data)).toContain('auto.jpg');
+    const target = await newDb();
+    await replaceAllData(target, data, { schemaVersion: LATEST_SCHEMA_VERSION }, openScratch);
+    expect((await getVehicle(target, car.id))?.photoFile).toBe('auto.jpg');
   });
 });
 

@@ -319,4 +319,13 @@ export const MIGRATIONS: readonly Migration[] = [
         WHERE category IN (SELECT key FROM builtin_categories WHERE icon IS NOT NULL);
     `,
   },
+  {
+    version: 12,
+    name: "Foto dell'auto",
+    // v1.4, SPEC.md P62: il nome del file della foto dell'auto, nella cartella allegati/ come le foto
+    // degli interventi (così va nel backup). NULL = nessuna foto: si vede l'icona dell'auto.
+    sql: `
+      ALTER TABLE vehicles ADD COLUMN photo_file TEXT;
+    `,
+  },
 ];

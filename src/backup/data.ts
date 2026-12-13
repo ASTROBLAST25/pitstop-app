@@ -87,9 +87,13 @@ export function buildManifest(
   return { app: BACKUP_APP_ID, formatVersion: BACKUP_FORMAT_VERSION, schemaVersion, appVersion, createdAt, counts, photoCount };
 }
 
-/** Nomi dei file delle foto elencati nel backup. */
+/** Nomi dei file delle foto elencati nel backup: foto degli interventi e, dalla v1.4, delle auto (P62). */
 export function photoFileNames(data: BackupData): string[] {
-  return (data.tables.attachments ?? []).map((r) => String(r.file_name));
+  const attachments = (data.tables.attachments ?? []).map((r) => String(r.file_name));
+  const vehicles = (data.tables.vehicles ?? [])
+    .map((r) => r.photo_file)
+    .filter((name): name is string => typeof name === 'string' && name !== '');
+  return [...attachments, ...vehicles];
 }
 
 /** Un nome di foto accettabile: niente cartelle né caratteri strani (es. "../"). */

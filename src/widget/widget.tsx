@@ -15,7 +15,7 @@
 
 import Constants from 'expo-constants';
 import type { WidgetRepresentation } from 'react-native-android-widget';
-import { FlexWidget, IconWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, IconWidget, ImageWidget, TextWidget } from 'react-native-android-widget';
 
 import type { IconName } from '@/components/ui';
 import type { DueStatus } from '@/domain/schedule';
@@ -122,7 +122,18 @@ function Message({ text, palette }: { text: string; palette: Palette }) {
   return <TextWidget text={text} maxLines={3} style={{ fontSize: 14, color: palette.textSecondary as Hex, marginTop: 6 }} />;
 }
 
-function ScadenzeWidget({ model, heightDp, palette }: { model: WidgetModel; heightDp: number; palette: Palette }) {
+function ScadenzeWidget({
+  model,
+  heightDp,
+  palette,
+  photo,
+}: {
+  model: WidgetModel;
+  heightDp: number;
+  palette: Palette;
+  /** Foto dell'auto, piccola, come "data:image/jpeg;base64,…" (v1.4, P62); se manca, l'icona. */
+  photo: `data:image${string}` | null;
+}) {
   const secondary = palette.textSecondary as Hex;
   return (
     <FlexWidget
@@ -160,7 +171,11 @@ function ScadenzeWidget({ model, heightDp, palette }: { model: WidgetModel; heig
               paddingVertical: 2,
               marginLeft: 8,
             }}>
-            <Glyph name="directions_car" size={14} color={secondary} />
+            {photo ? (
+              <ImageWidget image={photo} imageWidth={16} imageHeight={16} radius={8} resizeMode="cover" />
+            ) : (
+              <Glyph name="directions_car" size={14} color={secondary} />
+            )}
             <TextWidget
               text={model.vehicleName}
               maxLines={1}
@@ -187,9 +202,13 @@ function ScadenzeWidget({ model, heightDp, palette }: { model: WidgetModel; heig
 }
 
 /** Le due versioni del widget: Android sceglie quella del tema del telefono. */
-export function renderScadenzeWidget(model: WidgetModel, heightDp: number): WidgetRepresentation {
+export function renderScadenzeWidget(
+  model: WidgetModel,
+  heightDp: number,
+  photo: `data:image${string}` | null = null,
+): WidgetRepresentation {
   return {
-    light: <ScadenzeWidget model={model} heightDp={heightDp} palette={LIGHT} />,
-    dark: <ScadenzeWidget model={model} heightDp={heightDp} palette={DARK} />,
+    light: <ScadenzeWidget model={model} heightDp={heightDp} palette={LIGHT} photo={photo} />,
+    dark: <ScadenzeWidget model={model} heightDp={heightDp} palette={DARK} photo={photo} />,
   };
 }

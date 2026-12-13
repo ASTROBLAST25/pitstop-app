@@ -14,12 +14,13 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
 import { DueLine, openDue } from '@/components/due-row';
 import { UndatedCard } from '@/components/undated-card';
+import { VehicleAvatar } from '@/components/vehicle-photo';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
 import { countUrgent, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
@@ -140,8 +141,20 @@ export default function HomeScreen() {
   return (
     <Screen>
       <Card>
-        <AppText variant="title">{selectedVehicle.name}</AppText>
-        <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle)}</AppText>
+        <View style={styles.vehicleHead}>
+          {/* Foto dell'auto (v1.4, P62): toccandola si aggiunge o si cambia. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={selectedVehicle.photoFile ? "Foto dell'auto. Tocca per cambiarla." : "Aggiungi una foto dell'auto"}
+            hitSlop={6}
+            onPress={() => router.push({ pathname: '/foto-auto', params: { id: selectedVehicle.id } })}>
+            <VehicleAvatar photoFile={selectedVehicle.photoFile} size={56} />
+          </Pressable>
+          <View style={styles.flex}>
+            <AppText variant="title">{selectedVehicle.name}</AppText>
+            <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle)}</AppText>
+          </View>
+        </View>
         <View style={styles.badges}>
           {selectedVehicle.plate ? <Badge text={selectedVehicle.plate} /> : null}
           <Badge text={FUEL_LABELS[selectedVehicle.fuelType]} />
@@ -282,7 +295,7 @@ export default function HomeScreen() {
             return (
               <ListRow
                 key={v.id}
-                icon="directions_car"
+                leading={<VehicleAvatar photoFile={v.photoFile} size={36} />}
                 title={v.name}
                 subtitle={[
                   v.currentKm !== null ? formatKm(v.currentKm) : null,
@@ -336,6 +349,7 @@ function Badge({ text }: { text: string }) {
 const styles = StyleSheet.create({
   backupRunning: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, justifyContent: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm },
   kmHint: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs, marginBottom: SPACING.xs },

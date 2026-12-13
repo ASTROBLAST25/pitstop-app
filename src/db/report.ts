@@ -53,6 +53,7 @@ export async function loadReportData(db: Db, vehicleId: string, today: IsoDate):
       plate: vehicle.plate,
       registrationDate: vehicle.registrationDate,
       archived: vehicle.archived,
+      photoFile: vehicle.photoFile,
     },
     currentKm,
     services: services.map((s) => ({

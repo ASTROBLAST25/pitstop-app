@@ -33,6 +33,8 @@ export interface Vehicle {
   hasAdblue: boolean;
   archived: boolean;
   notes: string | null;
+  /** Foto dell'auto (v1.4, P62): nome del file in allegati/, null = nessuna. */
+  photoFile: string | null;
   createdAt: string;
   updatedAt: string;
 }

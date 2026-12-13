@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText, Button, ListRow, Screen } from '@/components/ui';
+import { VehicleAvatar } from '@/components/vehicle-photo';
 import { formatKm } from '@/domain/format';
 import { vehicleDescription } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
@@ -21,7 +22,7 @@ export default function VehicleSelectorScreen() {
         {activeVehicles.map((v) => (
           <ListRow
             key={v.id}
-            icon="directions_car"
+            leading={<VehicleAvatar photoFile={v.photoFile} size={36} />}
             title={v.name}
             subtitle={[vehicleDescription(v), v.plate].filter(Boolean).join(' · ')}
             right={v.currentKm !== null ? formatKm(v.currentKm) : undefined}

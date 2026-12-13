@@ -53,6 +53,8 @@ export interface ReportVehicle {
   plate: string | null;
   registrationDate: IsoDate | null;
   archived: boolean;
+  /** Foto dell'auto (v1.4, P62): nome del file; la foto vera arriva in ReportOptions.vehiclePhoto. */
+  photoFile?: string | null;
 }
 
 export interface ReportService {
@@ -135,6 +137,8 @@ export interface ReportData {
 export interface ReportOptions {
   /** Elenco completo dei rifornimenti (spento di solito). */
   includeFuelList: boolean;
+  /** Foto dell'auto come "data:image/jpeg;base64,…" (v1.4, P62); se manca, niente foto. */
+  vehiclePhoto?: string | null;
 }
 
 /* ---------- Testi ---------- */
@@ -433,6 +437,8 @@ const CSS = `
 html, body { margin: 0; padding: 0; background: #ffffff; color: #1b1b1b; }
 body { font-family: sans-serif; font-size: 9.5pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 header { border-bottom: 2pt solid #1F5FAF; padding-bottom: 6pt; margin-bottom: 4pt; }
+.head { display: flex; align-items: center; gap: 10pt; }
+.car { width: 46pt; height: 46pt; border-radius: 50%; object-fit: cover; flex: none; }
 .brand { color: #1F5FAF; font-weight: 700; font-size: 9pt; letter-spacing: 0.04em; text-transform: uppercase; }
 h1 { font-size: 20pt; margin: 2pt 0 2pt; }
 h2 { font-size: 13pt; color: #1F5FAF; margin: 16pt 0 6pt; padding-bottom: 2pt; border-bottom: 0.75pt solid #b9c9e2; break-after: avoid; page-break-after: avoid; }
@@ -462,6 +468,12 @@ td.num + td:not(.num), th.num + th:not(.num) { padding-left: 12pt; }
 footer { margin-top: 20pt; padding-top: 5pt; border-top: 0.5pt solid #c4c4c4; font-size: 8pt; color: #5f5f5f; }
 `;
 
+/** Foto dell'auto in cima (v1.4, P62): solo un JPEG o PNG incorporato, mai un indirizzo esterno. */
+function carPhoto(photo: string | null | undefined): string {
+  if (!photo || !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(photo)) return '';
+  return `<img class="car" src="${photo}" alt="">`;
+}
+
 /** La pagina completa del report, pronta per expo-print. */
 export function buildReportHtml(data: ReportData, options: ReportOptions): string {
   const title = `Report ${data.vehicle.name}`;
@@ -469,8 +481,9 @@ export function buildReportHtml(data: ReportData, options: ReportOptions): strin
     '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${e(title)}</title><style>${CSS}</style></head><body>`,
-    `<header><div class="brand">PitStop · Report del veicolo</div><h1>${e(data.vehicle.name)}</h1>`,
-    `<div class="muted">Situazione al ${e(formatDate(data.today))}</div></header>`,
+    `<header><div class="head">${carPhoto(options.vehiclePhoto)}<div>`,
+    `<div class="brand">PitStop · Report del veicolo</div><h1>${e(data.vehicle.name)}</h1>`,
+    `<div class="muted">Situazione al ${e(formatDate(data.today))}</div></div></div></header>`,
     vehicleSection(data),
     servicesSection(data.services),
     plansSection(data.plans),

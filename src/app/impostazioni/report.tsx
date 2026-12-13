@@ -117,7 +117,7 @@ export default function ReportScreen() {
       <Card style={{ gap: SPACING.sm }}>
         <AppText variant="label">Prima di inviarlo</AppText>
         <AppText color={palette.textSecondary}>
-          Le foto non ci sono. Se hai inserito la targa, è scritta nel PDF. «Condividi o stampa» apre il menu di Android:
+          C&apos;è la foto dell&apos;auto, se l&apos;hai messa; le foto degli interventi no. Se hai inserito la targa, è scritta nel PDF. «Condividi o stampa» apre il menu di Android:
           stampa, Drive, WhatsApp, Gmail…
         </AppText>
       </Card>

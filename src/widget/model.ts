@@ -43,7 +43,14 @@ export interface WidgetRow {
 }
 
 export type WidgetModel =
-  | { kind: 'vehicle'; vehicleName: string; rows: WidgetRow[]; incompleteCount: number }
+  | {
+      kind: 'vehicle';
+      vehicleName: string;
+      /** Foto dell'auto (v1.4, P62): nome del file in allegati/, null = icona. */
+      photoFile?: string | null;
+      rows: WidgetRow[];
+      incompleteCount: number;
+    }
   | { kind: 'message'; text: string };
 
 export const MESSAGES = {
@@ -102,10 +109,16 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
 }
 
 /** Dalle scadenze di un veicolo: le prossime (come nella Home), senza quelle da completare. */
-export function widgetModelFromDues(vehicleName: string, dues: VehicleDues, infoOf: InfoOf = categoryInfo): WidgetModel {
+export function widgetModelFromDues(
+  vehicleName: string,
+  dues: VehicleDues,
+  infoOf: InfoOf = categoryInfo,
+  photoFile: string | null = null,
+): WidgetModel {
   return {
     kind: 'vehicle',
     vehicleName,
+    photoFile,
     rows: dues.next.map((due) => row(due, dues.today, infoOf)),
     incompleteCount: dues.incompleteCount,
   };
@@ -128,7 +141,7 @@ export async function loadWidgetModel(db: Db, today: IsoDate): Promise<WidgetMod
   const { builtIn, custom } = resolveCategories(await loadCategoryData(db), isCustomCategoryIcon);
   const byKey = new Map([...builtIn, ...custom].map((c) => [c.key as string, c]));
   const infoOf: InfoOf = (category) => byKey.get(category) ?? builtIn[builtIn.length - 1];
-  return widgetModelFromDues(vehicle.name, await loadVehicleDues(db, vehicle.id, today), infoOf);
+  return widgetModelFromDues(vehicle.name, await loadVehicleDues(db, vehicle.id, today), infoOf, vehicle.photoFile);
 }
 
 /** Misure della grafica (dp), usate da widget.tsx e per contare le righe che entrano. */

@@ -18,6 +18,7 @@ import {
   getVehicle,
   listVehicles,
   setVehicleArchived,
+  setVehiclePhoto,
   updateVehicleAndInitialKm,
 } from '../vehicles';
 import type { VehicleInput } from '@/domain/vehicle';
@@ -140,6 +141,21 @@ describe('veicoli', () => {
     expect(await getVehicle(db, id)).toBeNull();
     const orphans = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM odometer_readings');
     expect(orphans?.n).toBe(0);
+  });
+
+  it("foto dell'auto (P62): si mette, si cambia restituendo la vecchia, si toglie, va via con il veicolo", async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, INPUT, { initialKm: 1, today: '2026-12-07', planKeys: null });
+    expect((await getVehicle(db, id))?.photoFile).toBeNull();
+    expect(await setVehiclePhoto(db, id, 'auto-1.jpg')).toBeNull();
+    expect((await getVehicle(db, id))?.photoFile).toBe('auto-1.jpg');
+    expect(await setVehiclePhoto(db, id, 'auto-2.jpg')).toBe('auto-1.jpg');
+    expect((await listVehicles(db))[0].photoFile).toBe('auto-2.jpg');
+    expect(await setVehiclePhoto(db, id, null)).toBe('auto-2.jpg');
+    expect((await getVehicle(db, id))?.photoFile).toBeNull();
+    await setVehiclePhoto(db, id, 'auto-3.jpg');
+    expect(await deleteVehicle(db, id)).toEqual(['auto-3.jpg']);
+    await expect(setVehiclePhoto(db, id, 'x.jpg')).rejects.toThrow('Veicolo non trovato.');
   });
 
   it('trova altri veicoli con la stessa targa, escluso sé stesso', async () => {

@@ -30,6 +30,7 @@ interface VehicleRow {
   has_adblue: number;
   archived: number;
   notes: string | null;
+  photo_file: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -49,6 +50,7 @@ function toVehicle(row: VehicleRow): Vehicle {
     hasAdblue: row.has_adblue === 1,
     archived: row.archived === 1,
     notes: row.notes,
+    photoFile: row.photo_file ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -234,9 +236,28 @@ export async function deleteVehicle(db: Db, id: string): Promise<string[]> {
       [id],
     );
     fileNames = rows.map((r) => r.file_name);
+    // Anche la foto dell'auto (v1.4, P62).
+    // SELECT *: funziona anche su un database di prima della v12 (senza la colonna).
+    const vehicle = await tx.getFirstAsync<{ photo_file?: string | null }>('SELECT * FROM vehicles WHERE id = ?', [id]);
+    if (vehicle?.photo_file) fileNames.push(vehicle.photo_file);
     await tx.runAsync('DELETE FROM vehicles WHERE id = ?', [id]);
   });
   return fileNames;
+}
+
+/**
+ * Foto dell'auto (v1.4, P62): imposta (o toglie, con null) il file. Restituisce il file di prima,
+ * da cancellare dal disco dopo il salvataggio.
+ */
+export async function setVehiclePhoto(db: Db, id: string, fileName: string | null): Promise<string | null> {
+  let previous: string | null = null;
+  await db.transaction(async (tx) => {
+    const row = await tx.getFirstAsync<{ photo_file: string | null }>('SELECT photo_file FROM vehicles WHERE id = ?', [id]);
+    if (!row) throw new Error('Veicolo non trovato.');
+    previous = row.photo_file;
+    await tx.runAsync('UPDATE vehicles SET photo_file = ?, updated_at = ? WHERE id = ?', [fileName, nowTimestamp(), id]);
+  });
+  return previous;
 }
 
 /** Altri veicoli con la stessa targa (per l'avviso: il salvataggio resta consentito). */

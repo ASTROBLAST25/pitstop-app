@@ -18,6 +18,7 @@ import { loadReportData } from '@/db/report';
 import { deleteSetting, getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { today } from '@/domain/clock';
 import { buildReportHtml, REPORT_PAGE, reportFileName, type ReportOptions } from '@/domain/report';
+import { vehiclePhotoDataUri } from '@/storage/vehicle-photo';
 
 const CACHE_DIR = 'report-pdf';
 
@@ -26,7 +27,7 @@ async function createReportPdf(db: Db, vehicleId: string, options: ReportOptions
   const date = today();
   const data = await loadReportData(db, vehicleId, date);
   const printed = await Print.printToFileAsync({
-    html: buildReportHtml(data, options),
+    html: buildReportHtml(data, { ...options, vehiclePhoto: vehiclePhotoDataUri(data.vehicle.photoFile ?? null) }),
     width: REPORT_PAGE.width,
     height: REPORT_PAGE.height,
   });

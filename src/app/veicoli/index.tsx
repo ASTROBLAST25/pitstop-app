@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { AppText, Button, ListRow, Screen, SectionTitle } from '@/components/ui';
+import { VehicleAvatar } from '@/components/vehicle-photo';
 import type { VehicleWithKm } from '@/db/vehicles';
 import { formatKm } from '@/domain/format';
 import { vehicleDescription } from '@/domain/vehicle';
@@ -14,7 +15,7 @@ import { useAppState } from '@/state/app-state';
 function VehicleRow({ vehicle }: { vehicle: VehicleWithKm }) {
   return (
     <ListRow
-      icon={vehicle.archived ? 'inventory_2' : 'directions_car'}
+      leading={<VehicleAvatar photoFile={vehicle.photoFile} size={36} icon={vehicle.archived ? 'inventory_2' : 'directions_car'} />}
       title={vehicle.name}
       subtitle={[vehicleDescription(vehicle), vehicle.plate].filter(Boolean).join(' · ')}
       right={vehicle.currentKm !== null ? formatKm(vehicle.currentKm) : undefined}

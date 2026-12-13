@@ -269,3 +269,11 @@ test('veicolo senza dati: ogni sezione lo dice', () => {
     expect(text).toContain(message);
   }
 });
+
+test("foto dell'auto (P62): solo un'immagine incorporata, in cima", () => {
+  const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  expect(buildReportHtml(data(), { includeFuelList: false, vehiclePhoto: photo })).toContain(`<img class="car" src="${photo}"`);
+  expect(buildReportHtml(data(), { includeFuelList: false })).not.toContain('<img');
+  expect(buildReportHtml(data(), { includeFuelList: false, vehiclePhoto: 'https://example.com/a.jpg' })).not.toContain('<img');
+  expect(buildReportHtml(data(), { includeFuelList: false, vehiclePhoto: 'data:image/jpeg;base64,x" onerror="y' })).not.toContain('<img');
+});

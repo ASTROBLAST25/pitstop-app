@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { confirm, notify } from '@/components/confirm';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { VehicleForm } from '@/components/vehicle-form';
+import { VehiclePhotoCard } from '@/components/vehicle-photo';
 import { getCurrentKm } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import {
@@ -123,6 +124,7 @@ export default function EditVehicleScreen() {
           <AppText variant="caption">Non compare nel selettore e non dà avvisi.</AppText>
         </Card>
       ) : null}
+      <VehiclePhotoCard vehicleId={vehicle.id} photoFile={vehicle.photoFile} />
       <VehicleForm
         mode="edit"
         vehicle={vehicle}
