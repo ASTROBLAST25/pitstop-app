@@ -6,9 +6,10 @@
  * - sotto "Mostra altri lavori" il resto: le manutenzioni (piani) a sé, le categorie senza
  *   manutenzioni (Batteria, le categorie dell'utente…) e, finché il Tagliando non è spuntato, i
  *   pezzi del tagliando da soli (per esempio "solo l'olio").
- * - Spuntando "Tagliando" si apre sotto l'elenco dei suoi pezzi (tranne i freni), già spuntati
- *   quelli che toccano questa volta. I pezzi dei freni restano sotto "Freni", che si apre con i
- *   suoi pezzi del tagliando già spuntati.
+ * - Spuntando "Tagliando" si apre sotto l'elenco dei suoi pezzi, già spuntati quelli che toccano
+ *   questa volta. Il controllo dei freni, che si fa a ogni tagliando, è tra questi (scelta
+ *   dell'utente del 13/12/2026); pastiglie, dischi e liquido restano sotto "Freni", che si spunta
+ *   da solo solo quando uno di loro tocca questa volta.
  * - Spuntando "Freni" (o un'altra categoria con manutenzioni, come Gomme) si apre l'elenco dei suoi
  *   pezzi, nessuno spuntato.
  * - "Altro lavoro" chiede solo cosa è stato fatto: nessuna scadenza.
@@ -100,6 +101,14 @@ function tagliandoMembers(plans: readonly JobPlan[], head: JobPlan | null): JobP
 }
 
 /**
+ * Un pezzo del tagliando che nell'elenco sta sotto "Freni" invece che sotto "Tagliando": i freni
+ * "quando tocca" (pastiglie, dischi, liquido). Il controllo freni "a ogni tagliando" sta sotto il Tagliando.
+ */
+function isBrakePart(p: JobPlan): boolean {
+  return p.category === 'freni' && p.serviceSlot !== 'ogni';
+}
+
+/**
  * Costruisce l'elenco dei lavori.
  * @param plans le manutenzioni da mostrare: attive, più quelle già collegate all'intervento
  * @param categories tutte le categorie nell'ordine dell'app
@@ -127,11 +136,13 @@ export function buildJobList(plans: readonly JobPlan[], categories: readonly Job
         category: key,
         label: labelOf(key),
         headPlan: head,
-        children: members.filter((p) => p.category !== 'freni'),
+        // Il controllo freni in fondo, come nella tendina del Tagliando delle Scadenze (i freni sono l'ultima parte).
+        children: [...members.filter((p) => p.category !== 'freni'), ...members.filter((p) => p.category === 'freni' && !isBrakePart(p))],
       });
       continue;
     }
-    const children = plansOf(key);
+    // Sotto Freni non c'è il controllo freni del tagliando: sta sotto il Tagliando, o da solo negli altri lavori.
+    const children = plansOf(key).filter((p) => !(members.includes(p) && !isBrakePart(p)));
     if (children.length === 0 && hiddenOf(key)) continue;
     common.push({ kind: 'category', category: key, label: labelOf(key), headPlan: null, children });
   }
@@ -141,7 +152,7 @@ export function buildJobList(plans: readonly JobPlan[], categories: readonly Job
   // Tagliando non è spuntato), in ordine di categoria; poi le categorie senza manutenzioni.
   const commonKeys = new Set<string>(COMMON_CATEGORIES);
   const singles = sorted
-    .filter((p) => p.id !== head?.id && !(commonKeys.has(p.category) && p.category !== 'tagliando'))
+    .filter((p) => p.id !== head?.id && (!commonKeys.has(p.category) || p.category === 'tagliando' || (members.includes(p) && !isBrakePart(p))))
     .filter((p) => !(tagliandoTicked && members.includes(p)))
     // Un piano della categoria Tagliando che non è un pezzo del tagliando (un secondo tagliando?) resta a sé.
     .sort((a, b) => order(a.category) - order(b.category) || byPosition(a, b));
@@ -163,7 +174,8 @@ function findCategoryJob(list: JobList, key: string): CategoryJob | null {
 /**
  * Spunta o toglie una voce di categoria.
  * - Tagliando: spunta anche il piano del tagliando e i pezzi da fare questa volta (quelli "a ogni
- *   tagliando" e quelli "quando tocca" che toccano), compresi quelli dei freni, che aprono "Freni".
+ *   tagliando" e quelli "quando tocca" che toccano). Pastiglie, dischi o liquido dei freni che
+ *   toccano aprono anche "Freni"; il solo controllo freni no.
  *   Togliendolo, si tolgono il tagliando e tutti i suoi pezzi.
  * - Le altre con pezzi: togliendole si tolgono anche i pezzi.
  */
@@ -193,7 +205,7 @@ export function toggleCategoryJob(
       for (const p of members) {
         if (p.serviceSlot === 'ogni' || isDueThisTime(p)) {
           planIds.add(p.id);
-          if (p.category === 'freni') categories.add('freni');
+          if (isBrakePart(p)) categories.add('freni');
         }
       }
     }
@@ -302,13 +314,19 @@ export function selectionFromRecord(
   const cats = new Set<string>();
   const linked = plans.filter((p) => linkedPlanIds.includes(p.id));
   if (head && linkedPlanIds.includes(head.id)) cats.add('tagliando');
+  const members = tagliandoMembers(plans, head);
   for (const p of linked) {
-    if (p.category === 'freni' || p.category === 'gomme') cats.add(p.category);
+    if (p.category === 'gomme') cats.add(p.category);
+    // Il controllo freni del tagliando sta sotto il Tagliando, non apre Freni.
+    if (p.category === 'freni' && !(members.includes(p) && !isBrakePart(p))) cats.add(p.category);
   }
+  // Un intervento di categoria Freni con il solo controllo freni del tagliando (fatto da solo) non apre Freni.
+  const onlyBrakeCheck = (key: string) =>
+    key === 'freni' && linked.some((p) => p.category === 'freni') && linked.filter((p) => p.category === 'freni').every((p) => members.includes(p) && !isBrakePart(p));
   const withPlans = (key: string) => plans.some((p) => p.category === key);
   if (record.category === 'altro') cats.add('altro');
   else if (COMMON_CATEGORIES.includes(record.category as (typeof COMMON_CATEGORIES)[number])) {
-    if (record.category !== 'tagliando' || !head || cats.has('tagliando')) cats.add(record.category);
+    if ((record.category !== 'tagliando' || !head || cats.has('tagliando')) && !onlyBrakeCheck(record.category)) cats.add(record.category);
   } else if (!withPlans(record.category)) cats.add(record.category);
 
   let selection: JobSelection = { categories: [...cats], planIds: [...linkedPlanIds], altroText: '' };
@@ -316,6 +334,8 @@ export function selectionFromRecord(
   const withoutAltro = summarizeJobs(list, { ...selection, categories: selection.categories.filter((c) => c !== 'altro') }, plans).title;
 
   if (record.title === withoutAltro && !cats.has('altro')) return selection;
+  // Un intervento salvato col solo nome del gruppo (per esempio "Freni" con tre pezzi, prima del 13/12/2026): niente Altro.
+  if (record.title === categories.find((c) => c.key === record.category)?.label && cats.has(record.category)) return selection;
   if (withoutAltro && record.title.startsWith(`${withoutAltro} + `)) {
     selection = { ...selection, categories: [...new Set([...selection.categories, 'altro'])], altroText: record.title.slice(withoutAltro.length + 3) };
   } else if (record.title !== withoutAltro) {

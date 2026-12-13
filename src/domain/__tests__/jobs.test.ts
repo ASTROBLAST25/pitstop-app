@@ -59,15 +59,15 @@ describe('buildJobList', () => {
     expect(list.common.map((j) => (j.kind === 'category' ? j.category : j.kind))).toEqual(['tagliando', 'freni', 'gomme', 'carrozzeria', 'altro']);
   });
 
-  test('sotto il Tagliando i suoi pezzi tranne i freni; sotto Freni tutti i freni', () => {
+  test('sotto il Tagliando i suoi pezzi col controllo freni; sotto Freni pastiglie e dischi', () => {
     expect(categoryJob('tagliando').headPlan?.id).toBe('t');
-    expect(categoryJob('tagliando').children.map((p) => p.id)).toEqual(['olio', 'aria', 'candele']);
-    expect(categoryJob('freni').children.map((p) => p.id)).toEqual(['cfreni', 'pastiglie', 'dischi']);
+    expect(categoryJob('tagliando').children.map((p) => p.id)).toEqual(['olio', 'aria', 'candele', 'cfreni']);
+    expect(categoryJob('freni').children.map((p) => p.id)).toEqual(['pastiglie', 'dischi']);
   });
 
   test('altri lavori: i pezzi del tagliando da soli, le manutenzioni a parte, le categorie senza manutenzioni', () => {
     const more = buildJobList(PLANS, CATS, false).more.map((j) => (j.kind === 'plan' ? j.plan.id : j.kind === 'category' ? j.category : 'altro'));
-    expect(more).toEqual(['olio', 'aria', 'candele', 'cinghia', 'batteria', 'c_lavaggio']);
+    expect(more).toEqual(['olio', 'aria', 'candele', 'cfreni', 'cinghia', 'batteria', 'c_lavaggio']);
   });
 
   test('con il Tagliando spuntato i suoi pezzi spariscono dagli altri lavori', () => {
@@ -89,9 +89,9 @@ describe('buildJobList', () => {
 });
 
 describe('spunte', () => {
-  test('Tagliando spunta il tagliando, i pezzi "a ogni tagliando" e apre Freni con il controllo', () => {
+  test('Tagliando spunta il tagliando e i pezzi "a ogni tagliando", controllo freni compreso, senza aprire Freni', () => {
     const s = toggleCategoryJob(EMPTY_SELECTION, categoryJob('tagliando'), PLANS, notDue);
-    expect(s.categories.sort()).toEqual(['freni', 'tagliando']);
+    expect(s.categories).toEqual(['tagliando']);
     expect(s.planIds.sort()).toEqual(['aria', 'cfreni', 'olio', 't']);
   });
 
@@ -99,6 +99,8 @@ describe('spunte', () => {
     const s = toggleCategoryJob(EMPTY_SELECTION, categoryJob('tagliando'), PLANS, (p) => p.id === 'pastiglie');
     expect(s.planIds).toContain('pastiglie');
     expect(s.planIds).not.toContain('candele');
+    // Le pastiglie che toccano aprono Freni, spuntato da solo.
+    expect(s.categories.sort()).toEqual(['freni', 'tagliando']);
   });
 
   test('togliendo il Tagliando si tolgono anche i pezzi e Freni rimasto vuoto', () => {
@@ -110,6 +112,7 @@ describe('spunte', () => {
 
   test('togliendo il Tagliando Freni resta se ha altri pezzi spuntati', () => {
     let s = toggleCategoryJob(EMPTY_SELECTION, categoryJob('tagliando'), PLANS, notDue);
+    s = toggleCategoryJob(s, categoryJob('freni', true), PLANS, notDue);
     s = togglePlanJob(s, 'pastiglie');
     s = toggleCategoryJob(s, categoryJob('tagliando', true), PLANS, notDue);
     expect(s.categories).toEqual(['freni']);
@@ -136,6 +139,7 @@ describe('summarizeJobs', () => {
 
   test('Tagliando + Pastiglie: titolo senza il controllo freni già fatto col tagliando', () => {
     let s = toggleCategoryJob(EMPTY_SELECTION, categoryJob('tagliando'), PLANS, notDue);
+    s = toggleCategoryJob(s, categoryJob('freni', true), PLANS, notDue);
     s = togglePlanJob(s, 'pastiglie');
     const r = summary(s);
     expect(r.title).toBe('Tagliando + Pastiglie freni');
@@ -148,11 +152,16 @@ describe('summarizeJobs', () => {
     expect(summary(s).title).toBe('Tagliando');
   });
 
-  test('Freni senza pezzi, o con 3 pezzi, si chiama Freni', () => {
+  test('Freni senza pezzi si chiama Freni; con due pezzi, i loro nomi', () => {
     let s = toggleCategoryJob(EMPTY_SELECTION, categoryJob('freni'), PLANS, notDue);
     expect(summary(s)).toMatchObject({ title: 'Freni', category: 'freni' });
-    s = togglePlanJob(togglePlanJob(togglePlanJob(s, 'cfreni'), 'pastiglie'), 'dischi');
-    expect(summary(s).title).toBe('Freni');
+    s = togglePlanJob(togglePlanJob(s, 'pastiglie'), 'dischi');
+    expect(summary(s).title).toBe('Pastiglie freni + Dischi freni');
+  });
+
+  test('solo il controllo freni, dagli altri lavori', () => {
+    const s = togglePlanJob(EMPTY_SELECTION, 'cfreni');
+    expect(summary(s)).toEqual({ category: 'freni', title: 'Controllo freni', planIds: ['cfreni'] });
   });
 
   test('Carrozzeria e Altro lavoro: nessuna manutenzione, Altro per ultimo', () => {
@@ -176,6 +185,7 @@ describe('summarizeJobs', () => {
 describe('selectionFromRecord', () => {
   test('un intervento salvato col nuovo modulo torna con le stesse spunte', () => {
     let s = toggleCategoryJob(EMPTY_SELECTION, categoryJob('tagliando'), PLANS, notDue);
+    s = toggleCategoryJob(s, categoryJob('freni', true), PLANS, notDue);
     s = togglePlanJob(s, 'pastiglie');
     s = { ...toggleAltro(s), altroText: 'Spazzole' };
     const saved = summarizeJobs(buildJobList(PLANS, CATS, true), s, PLANS);
@@ -183,6 +193,21 @@ describe('selectionFromRecord', () => {
     expect(back.categories.sort()).toEqual(['altro', 'freni', 'tagliando']);
     expect(back.planIds.sort()).toEqual(saved.planIds.sort());
     expect(back.altroText).toBe('Spazzole');
+  });
+
+  test('un tagliando salvato prima torna senza Freni: il controllo freni è sotto il Tagliando', () => {
+    const back = selectionFromRecord({ category: 'tagliando', title: 'Tagliando' }, ['t', 'olio', 'aria', 'cfreni'], PLANS, CATS);
+    expect(back).toEqual({ categories: ['tagliando'], planIds: ['t', 'olio', 'aria', 'cfreni'], altroText: '' });
+  });
+
+  test('il solo controllo freni salvato prima (sotto Freni) torna dagli altri lavori, senza Altro', () => {
+    const back = selectionFromRecord({ category: 'freni', title: 'Controllo freni' }, ['cfreni'], PLANS, CATS);
+    expect(back).toEqual({ categories: [], planIds: ['cfreni'], altroText: '' });
+  });
+
+  test('un vecchio "Freni" con tre pezzi torna senza Altro lavoro', () => {
+    const back = selectionFromRecord({ category: 'freni', title: 'Freni' }, ['cfreni', 'pastiglie', 'dischi'], PLANS, CATS);
+    expect(back).toEqual({ categories: ['freni'], planIds: ['cfreni', 'pastiglie', 'dischi'], altroText: '' });
   });
 
   test('senza Altro, nessun testo', () => {
