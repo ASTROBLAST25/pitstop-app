@@ -5,13 +5,14 @@
  *
  * - Eventi di tutto il giorno, senza avvisi: gli avvisi restano quelli di PitStop.
  * - Scadenze: alla data di scadenza (per le gomme: "da montare entro").
- * - Piani: alla data più vicina tra la scadenza a tempo e la stima per i km (D_eff, §7.3).
+ * - Solo le scadenze: dal 09/12/2026 il pulsante non c'è più nei lavori (P51), e la funzione dei
+ *   lavori è stata tolta il 13/12/2026 nella pulizia del codice.
  * - Niente pulsante se la data manca o è già passata.
  */
 import type { IsoDate } from './clock';
 import { deadlineTitle, type AdminDeadline } from './deadline';
 import { formatDate } from './format';
-import { describeRecurrence, explainPlan, isTyreType, type PlanSchedule } from './schedule';
+import { describeRecurrence, isTyreType } from './schedule';
 
 export interface CalendarEventDraft {
   title: string;
@@ -60,21 +61,4 @@ export function deadlineCalendarEvent(
     notes: lines.filter((l): l is string => l !== null).join('\n'),
     ...allDay(date),
   };
-}
-
-/** Evento di un piano attivo; null se la scadenza non si può calcolare o se è già passata. */
-export function planCalendarEvent(
-  plan: { name: string },
-  schedule: PlanSchedule,
-  vehicleName: string,
-  today: IsoDate,
-): CalendarEventDraft | null {
-  const date = schedule.effectiveDate;
-  if (schedule.status === 'da_completare' || !date || date < today) return null;
-  const lines = [explainPlan(schedule)];
-  if (schedule.estDueDate !== null && schedule.estDueDate === date && schedule.dueDate !== date) {
-    lines.push('La data dell\'evento è la stima per i km: se guidi di più o di meno, cambia.');
-  }
-  lines.push(FOOTER);
-  return { title: `${plan.name} · ${vehicleName}`, notes: lines.join('\n'), ...allDay(date) };
 }

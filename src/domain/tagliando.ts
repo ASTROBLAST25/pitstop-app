@@ -63,39 +63,6 @@ export function groupTagliando<T extends GroupableDue>(plans: readonly T[]): { g
   return { group: { tagliando, members, lead }, others };
 }
 
-/** Ordine delle parti dentro la tendina; le altre categorie dopo, in ordine di nome. */
-const PART_ORDER: readonly string[] = ['olio_filtri', 'impianto_gpl', 'impianto_diesel', 'candele', 'freni', 'tagliando'];
-
-export interface TagliandoPart<T> {
-  category: string;
-  items: T[];
-}
-
-/** I piani del tagliando divisi per parte, nell'ordine di PART_ORDER (dentro ogni parte, l'ordine dato). */
-export function tagliandoParts<T extends { plan: { category: string } }>(
-  members: readonly T[],
-  labelOf: (category: string) => string,
-): TagliandoPart<T>[] {
-  const byCategory = new Map<string, T[]>();
-  for (const m of members) {
-    const list = byCategory.get(m.plan.category) ?? [];
-    list.push(m);
-    byCategory.set(m.plan.category, list);
-  }
-  const rank = (c: string) => {
-    const i = PART_ORDER.indexOf(c);
-    return i < 0 ? PART_ORDER.length : i;
-  };
-  return [...byCategory.keys()]
-    .sort((a, b) => rank(a) - rank(b) || labelOf(a).localeCompare(labelOf(b), 'it'))
-    .map((category) => ({ category, items: byCategory.get(category) ?? [] }));
-}
-
-/** Nome della parte dentro la tendina: la categoria "Tagliando" lì si chiama "Controlli". */
-export function partLabel(category: string, labelOf: (category: string) => string): string {
-  return category === 'tagliando' ? 'Controlli' : labelOf(category);
-}
-
 interface SetupPlan {
   id: string;
   serviceSlot: ServiceSlot;

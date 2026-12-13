@@ -208,11 +208,6 @@ export function visibleCategories(
   return categories.filter((c) => c.key === current || (!c.hidden && categoryFitsFuel(c.key, fuel)));
 }
 
-/** Solo le categorie dell'utente, in ordine di nome. */
-export function customCategoryList(): readonly CategoryInfo[] {
-  return customCategories;
-}
-
 /** Nome, icona e colore di una categoria; una chiave sconosciuta vale "Altro". Nelle schermate usa `useCategoryInfo`. */
 export function categoryInfo(key: string): CategoryInfo {
   return builtInCategories.find((c) => c.key === key) ?? customCategories.find((c) => c.key === key) ?? other();

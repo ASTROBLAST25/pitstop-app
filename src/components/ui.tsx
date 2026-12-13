@@ -358,26 +358,6 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-/* ---------- Avviso "disponibile dalla fase N" ---------- */
-
-export function PhasePlaceholder({ icon, title, phase, description }: { icon: IconName; title: string; phase: number; description: string }) {
-  const palette = usePalette();
-  return (
-    <Screen scroll={false}>
-      <View style={styles.placeholder}>
-        <Icon name={icon} size={56} color={palette.muted} />
-        <AppText variant="title" style={styles.center}>
-          {title}
-        </AppText>
-        <AppText variant="label" color={palette.primary}>{`Disponibile dalla fase ${phase}`}</AppText>
-        <AppText variant="body" color={palette.textSecondary} style={styles.center}>
-          {description}
-        </AppText>
-      </View>
-    </Screen>
-  );
-}
-
 const styles = StyleSheet.create({
   screenFill: { flex: 1 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48, paddingVertical: SPACING.xs },
@@ -425,6 +405,4 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, gap: 2 },
   sectionTitle: { textTransform: 'uppercase', letterSpacing: 0.5, marginTop: SPACING.sm },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.md, padding: SPACING.xl },
-  center: { textAlign: 'center' },
 });

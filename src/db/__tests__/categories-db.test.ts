@@ -6,7 +6,6 @@ import type { VehicleInput } from '@/domain/vehicle';
 import { createTestDb } from '@/test-utils/node-db';
 
 import {
-  categoryUseCounts,
   countCategoryUse,
   createCustomCategory,
   deleteCustomCategory,
@@ -119,9 +118,6 @@ describe('categorie dell\'utente', () => {
     await plan(key);
     await service('tagliando', 'Tagliando', 20_000);
     expect(await countCategoryUse(db, key)).toEqual({ services: 2, plans: 1 });
-    const counts = await categoryUseCounts(db);
-    expect(counts.get(key)).toEqual({ services: 2, plans: 1 });
-    expect(counts.get('tagliando')).toEqual({ services: 1, plans: 0 });
   });
 
   test('eliminandola, interventi e piani passano ad "Altro" e il resto non cambia', async () => {

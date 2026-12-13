@@ -561,15 +561,6 @@ export function describeAdmin(
   return isEstimated ? `${text} (data stimata, da confermare)` : text;
 }
 
-/** Avanzamento di una scadenza ricorrente, da 0 a 1 (null se non si può calcolare). */
-export function adminProgress(dueDate: IsoDate | null, recurrenceMonths: number | null, today: IsoDate): number | null {
-  if (dueDate === null || !recurrenceMonths) return null;
-  const start = plusMonths(dueDate, -recurrenceMonths);
-  const total = daysBetween(start, dueDate);
-  if (total <= 0) return null;
-  return Math.min(1, Math.max(0, daysBetween(start, today) / total));
-}
-
 /** "Media: 19 km al giorno (dal 01/12/2025 al 01/12/2026)." */
 export function describeRate(rate: KmRate | null): string {
   if (!rate) return 'Media non disponibile: servono due letture dei km distanti almeno 30 giorni.';

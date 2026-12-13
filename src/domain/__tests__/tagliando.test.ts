@@ -4,10 +4,8 @@
 import type { ServiceSlot } from '../standard-plans';
 import {
   groupTagliando,
-  partLabel,
   setupPlanQuestions,
   setupTagliandoFollowers,
-  tagliandoParts,
   type GroupableDue,
 } from '../tagliando';
 
@@ -65,17 +63,6 @@ describe('gruppo del tagliando', () => {
     const { group, others } = groupTagliando([t2, t1]);
     expect(group?.tagliando).toBe(t2);
     expect(others).toEqual([t1]);
-  });
-
-  it('divisi per parte: olio e filtri, GPL, diesel, candele, freni, controlli, poi le altre per nome', () => {
-    const labels: Record<string, string> = { freni: 'Freni', olio_filtri: 'Olio e filtri', tagliando: 'Tagliando', zeta: 'Accessori', altro: 'Altro' };
-    const labelOf = (c: string) => labels[c] ?? c;
-    const items = ['altro', 'freni', 'tagliando', 'olio_filtri', 'zeta', 'freni'].map((category, i) => ({ id: `${i}`, plan: { category } }));
-    const parts = tagliandoParts(items, labelOf);
-    expect(parts.map((p) => p.category)).toEqual(['olio_filtri', 'freni', 'tagliando', 'zeta', 'altro']);
-    expect(parts[1].items.map((i) => i.id)).toEqual(['1', '5']);
-    expect(partLabel('tagliando', labelOf)).toBe('Controlli');
-    expect(partLabel('freni', labelOf)).toBe('Freni');
   });
 });
 

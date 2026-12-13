@@ -136,7 +136,7 @@ export function buildJobList(plans: readonly JobPlan[], categories: readonly Job
         category: key,
         label: labelOf(key),
         headPlan: head,
-        // Il controllo freni in fondo, come nella tendina del Tagliando delle Scadenze (i freni sono l'ultima parte).
+        // Il controllo freni in fondo, dopo gli altri pezzi del tagliando.
         children: [...members.filter((p) => p.category !== 'freni'), ...members.filter((p) => p.category === 'freni' && !isBrakePart(p))],
       });
       continue;

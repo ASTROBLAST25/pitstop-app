@@ -21,10 +21,6 @@ export const FUEL_KIND_LABELS: Record<FuelKind, string> = {
   gpl: 'GPL',
 };
 
-export function isFuelKind(value: string): value is FuelKind {
-  return (FUEL_KINDS as readonly string[]).includes(value);
-}
-
 /** Litri massimi di un rifornimento (150 l): intercetta gli errori di battitura. */
 export const MAX_LITERS_CL = 15_000;
 /** Importo massimo di un rifornimento: 1.000 €. */

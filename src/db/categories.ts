@@ -164,14 +164,3 @@ export async function deleteCustomCategory(db: Db, id: string): Promise<{ servic
   return moved;
 }
 
-/** Per ogni categoria usata: quanti interventi e quanti piani (di tutti i veicoli). */
-export async function categoryUseCounts(db: Db): Promise<Map<string, { services: number; plans: number }>> {
-  const rows = await db.getAllAsync<{ category: string; services: number; plans: number }>(
-    `SELECT category, SUM(services) AS services, SUM(plans) AS plans FROM (
-       SELECT category, 1 AS services, 0 AS plans FROM service_records
-       UNION ALL
-       SELECT category, 0 AS services, 1 AS plans FROM maintenance_plans
-     ) GROUP BY category`,
-  );
-  return new Map(rows.map((r) => [r.category, { services: r.services, plans: r.plans }]));
-}

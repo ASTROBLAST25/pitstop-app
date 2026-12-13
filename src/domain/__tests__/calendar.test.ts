@@ -1,6 +1,5 @@
-/** "Aggiungi al calendario" (v1.1, SPEC.md §9.6): evento già compilato per scadenze e piani. */
-import { deadlineCalendarEvent, planCalendarEvent } from '../calendar';
-import type { PlanSchedule } from '../schedule';
+/** "Aggiungi al calendario" (v1.1, SPEC.md §9.6): evento già compilato per le scadenze. */
+import { deadlineCalendarEvent } from '../calendar';
 
 const TODAY = '2026-12-08';
 
@@ -10,21 +9,6 @@ const deadline = (over: Partial<Parameters<typeof deadlineCalendarEvent>[0]> = {
   dueDate: '2027-03-15',
   isEstimated: false,
   recurrenceMonths: 12,
-  ...over,
-});
-
-const schedule = (over: Partial<PlanSchedule> = {}): PlanSchedule => ({
-  status: 'ok',
-  base: { date: '2026-03-15', km: 180000, source: 'manuale' },
-  dueDate: '2027-03-15',
-  dueKm: 200000,
-  warnKm: 199000,
-  estDueDate: '2027-08-18',
-  estWarnDate: '2027-08-01',
-  effectiveDate: '2027-03-15',
-  dueToday: false,
-  kmLeft: 15000,
-  progress: 0.3,
   ...over,
 });
 
@@ -77,50 +61,5 @@ describe('evento di una scadenza', () => {
     expect(deadlineCalendarEvent(deadline({ dueDate: TODAY }), 'Panda', TODAY)).not.toBeNull();
     expect(deadlineCalendarEvent(deadline({ dueDate: null }), 'Panda', TODAY)).toBeNull();
     expect(deadlineCalendarEvent(deadline({ dueDate: '2026-12-07' }), 'Panda', TODAY)).toBeNull();
-  });
-});
-
-describe('evento di un piano', () => {
-  test('alla data più vicina, con la spiegazione del calcolo', () => {
-    const event = planCalendarEvent({ name: 'Tagliando' }, schedule(), 'Panda', TODAY);
-    expect(event?.title).toBe('Tagliando · Panda');
-    expect(event?.startDate.toISOString()).toBe('2027-03-15T12:00:00.000Z');
-    expect(event?.notes.split('\n')).toEqual([
-      'Scade il 15/03/2027 o a 200.000 km; stima per i km: 18/08/2027.',
-      'Promemoria creato da PitStop: se la data cambia, aggiorna anche questo evento.',
-    ]);
-  });
-
-  test('se la stima per i km arriva prima, l\'evento è alla stima e lo dice', () => {
-    const event = planCalendarEvent(
-      { name: 'Tagliando' },
-      schedule({ estDueDate: '2027-01-20', effectiveDate: '2027-01-20' }),
-      'Panda',
-      TODAY,
-    );
-    expect(event?.startDate.toISOString()).toBe('2027-01-20T12:00:00.000Z');
-    expect(event?.notes).toContain('La data dell\'evento è la stima per i km');
-  });
-
-  test('piano solo a km: la data è la stima', () => {
-    const event = planCalendarEvent(
-      { name: 'Cinghia' },
-      schedule({ dueDate: null, estDueDate: '2028-06-01', effectiveDate: '2028-06-01' }),
-      'Panda',
-      TODAY,
-    );
-    expect(event?.startDate.toISOString()).toBe('2028-06-01T12:00:00.000Z');
-    expect(event?.notes).toContain('stima per i km');
-  });
-
-  test('niente evento se il piano è da completare, senza data o già scaduto', () => {
-    const plan = { name: 'Tagliando' };
-    expect(planCalendarEvent(plan, schedule({ status: 'da_completare' }), 'Panda', TODAY)).toBeNull();
-    expect(
-      planCalendarEvent(plan, schedule({ dueDate: null, estDueDate: null, effectiveDate: null }), 'Panda', TODAY),
-    ).toBeNull();
-    expect(
-      planCalendarEvent(plan, schedule({ status: 'scaduto', effectiveDate: '2026-11-30' }), 'Panda', TODAY),
-    ).toBeNull();
   });
 });

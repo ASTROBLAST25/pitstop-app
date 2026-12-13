@@ -307,8 +307,3 @@ export async function getDataStats(
   };
 }
 
-/** Tutti i nomi dei file delle foto (per cancellare i file orfani o tutto, negli strumenti sviluppatore). */
-export async function listAllPhotoFileNames(db: Db): Promise<string[]> {
-  const rows = await db.getAllAsync<{ file_name: string }>('SELECT file_name FROM attachments');
-  return rows.map((r) => r.file_name);
-}
