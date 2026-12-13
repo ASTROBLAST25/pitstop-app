@@ -1,0 +1,173 @@
+/**
+ * Grafico del prezzo al litro (v1.1, SPEC.md P57): un punto per rifornimento, uniti da una linea,
+ * con la data in orizzontale (in proporzione al tempo) e il prezzo in verticale. Disegnato con
+ * semplici View (niente librerie in più): i tratti della linea sono View sottili ruotate.
+ * Toccando il grafico si sceglie il punto più vicino; con TalkBack si scorre con su e giù.
+ */
+import { useState } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+
+import { AppText } from '@/components/ui';
+import type { PricePoint } from '@/domain/fuel';
+import { daysBetween } from '@/domain/schedule';
+import { usePalette } from '@/theme/use-palette';
+
+const HEIGHT = 180;
+const LABEL_WIDTH = 44;
+const AXIS_HEIGHT = 20;
+const DOT = 8;
+const DOT_SELECTED = 14;
+/** Spazio ai lati, perché i punti alle estremità non escano. */
+const INSET = DOT_SELECTED / 2 + 2;
+const MIN_RANGE_MILLI = 20;
+
+const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+
+/** "2026-03-15" → "mar 2026". */
+function monthLabel(date: string): string {
+  return `${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
+}
+
+/** 789 → "0,789" (senza "€/l": le etichette dell'asse stanno strette). */
+function shortPrice(milli: number): string {
+  return `${Math.trunc(milli / 1000)},${String(milli % 1000).padStart(3, '0')}`;
+}
+
+export function PriceChart({
+  points,
+  selectedId,
+  onSelect,
+  accessibilityLabel,
+}: {
+  points: readonly PricePoint[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  accessibilityLabel: string;
+}) {
+  const palette = usePalette();
+  const [width, setWidth] = useState(0);
+  const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
+
+  const plotWidth = Math.max(0, width - LABEL_WIDTH);
+  const plotHeight = HEIGHT - AXIS_HEIGHT;
+
+  // Scala del prezzo: dal più basso al più alto, con un po' d'aria sopra e sotto.
+  const prices = points.map((p) => p.milli);
+  let lo = Math.min(...prices);
+  let hi = Math.max(...prices);
+  if (hi - lo < MIN_RANGE_MILLI) {
+    const mid = (hi + lo) / 2;
+    lo = mid - MIN_RANGE_MILLI / 2;
+    hi = mid + MIN_RANGE_MILLI / 2;
+  }
+  const pad = (hi - lo) * 0.1;
+  lo -= pad;
+  hi += pad;
+  const ticks = [hi, (hi + lo) / 2, lo].map((v) => Math.round(v));
+
+  const first = points[0]?.date ?? '';
+  const span = points.length > 0 ? daysBetween(first, points[points.length - 1].date) : 0;
+  const xOf = (date: string) =>
+    span === 0 ? plotWidth / 2 : INSET + (daysBetween(first, date) / span) * (plotWidth - 2 * INSET);
+  const yOf = (milli: number) => INSET + ((hi - milli) / (hi - lo)) * (plotHeight - 2 * INSET);
+  const xy = points.map((p) => ({ id: p.id, x: xOf(p.date), y: yOf(p.milli) }));
+
+  const selectedIndex = points.findIndex((p) => p.id === selectedId);
+  // Il punto più vicino al dito (anche in verticale: due rifornimenti dello stesso giorno stanno uno sopra l'altro).
+  const nearest = (locationX: number, locationY: number) => {
+    const distance = (i: number) => Math.hypot(xy[i].x - locationX, xy[i].y - locationY);
+    let best = 0;
+    xy.forEach((_, i) => {
+      if (distance(i) < distance(best)) best = i;
+    });
+    return best;
+  };
+  const move = (step: number) => {
+    const from = selectedIndex < 0 ? points.length - 1 : selectedIndex;
+    const to = Math.min(points.length - 1, Math.max(0, from + step));
+    onSelect(points[to].id);
+  };
+
+  return (
+    <View onLayout={onLayout} style={{ height: HEIGHT }}>
+      {width > 0 && points.length > 0 ? (
+        <>
+          {/* Righe orizzontali con il prezzo, poco visibili. */}
+          {ticks.map((t) => (
+            <View key={t} style={[styles.tick, { top: yOf(t) - 8 }]}>
+              <AppText variant="caption" style={styles.tickLabel}>
+                {shortPrice(t)}
+              </AppText>
+              <View style={[styles.grid, { backgroundColor: palette.border }]} />
+            </View>
+          ))}
+          <View style={[styles.plot, { left: LABEL_WIDTH, width: plotWidth, height: plotHeight }]}>
+            {xy.slice(1).map((b, i) => {
+              const a = xy[i];
+              const length = Math.hypot(b.x - a.x, b.y - a.y);
+              const angle = Math.atan2(b.y - a.y, b.x - a.x);
+              return (
+                <View
+                  key={`l${b.id}`}
+                  style={[
+                    styles.line,
+                    {
+                      backgroundColor: palette.primary,
+                      width: length,
+                      left: (a.x + b.x) / 2 - length / 2,
+                      top: (a.y + b.y) / 2 - 1,
+                      transform: [{ rotate: `${angle}rad` }],
+                    },
+                  ]}
+                />
+              );
+            })}
+            {xy.map((p, i) => {
+              const size = i === selectedIndex ? DOT_SELECTED : DOT;
+              return (
+                <View
+                  key={p.id}
+                  style={[
+                    styles.dot,
+                    {
+                      width: size + 4,
+                      height: size + 4,
+                      borderRadius: (size + 4) / 2,
+                      left: p.x - (size + 4) / 2,
+                      top: p.y - (size + 4) / 2,
+                      backgroundColor: palette.primary,
+                      // Anello del colore dello sfondo: i punti vicini restano distinti.
+                      borderColor: palette.surface,
+                    },
+                  ]}
+                />
+              );
+            })}
+            <Pressable
+              accessibilityRole="adjustable"
+              accessibilityLabel={accessibilityLabel}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+              onPress={(e) => onSelect(points[nearest(e.nativeEvent.locationX, e.nativeEvent.locationY)].id)}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+          <View style={[styles.axis, { left: LABEL_WIDTH, top: plotHeight }]}>
+            <AppText variant="caption">{monthLabel(first)}</AppText>
+            {span > 0 ? <AppText variant="caption">{monthLabel(points[points.length - 1].date)}</AppText> : null}
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tick: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', height: 16 },
+  tickLabel: { width: LABEL_WIDTH, fontSize: 11 },
+  grid: { flex: 1, height: StyleSheet.hairlineWidth },
+  plot: { position: 'absolute', top: 0 },
+  line: { position: 'absolute', height: 2, borderRadius: 1 },
+  dot: { position: 'absolute', borderWidth: 2 },
+  axis: { position: 'absolute', right: 0, height: AXIS_HEIGHT, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+});

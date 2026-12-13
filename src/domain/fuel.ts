@@ -134,8 +134,7 @@ export function pricePerLiterMilli(totalCents: number, litersCl: number): number
 
 /** "1,789 €/l": tre decimali, come sui cartelli dei distributori. */
 export function formatPricePerLiter(totalCents: number, litersCl: number): string {
-  const milli = pricePerLiterMilli(totalCents, litersCl);
-  return `${Math.trunc(milli / 1000)},${String(milli % 1000).padStart(3, '0')} €/l`;
+  return formatMilliPerLiter(pricePerLiterMilli(totalCents, litersCl));
 }
 
 /** true se il prezzo al litro è insolito (probabile errore nei litri o nell'importo). */
@@ -417,4 +416,98 @@ export function groupFuelByYear<T extends { date: IsoDate; totalCents: number }>
   return [...byYear.entries()]
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .map(([year, data]) => ({ year, data, totalCents: data.reduce((sum, e) => sum + e.totalCents, 0) }));
+}
+
+/* ---------- Prezzo al litro: andamento e distributori (v1.1, SPEC.md P57) ---------- */
+
+/** "1,789 €/l" da millesimi di euro al litro. */
+export function formatMilliPerLiter(milli: number): string {
+  return `${Math.trunc(milli / 1000)},${String(milli % 1000).padStart(3, '0')} €/l`;
+}
+
+/** Periodo del grafico: ultimi 12 mesi (scelta di partenza) o tutti i rifornimenti. */
+export type PricePeriod = 'anno' | 'tutto';
+
+type PriceEntry = ConsumptionEntry & { totalCents: number; station: string | null };
+
+/** Un punto del grafico: un rifornimento. */
+export interface PricePoint {
+  id: string;
+  date: IsoDate;
+  milli: number;
+  station: string | null;
+}
+
+/** Rifornimenti di un carburante nel periodo, dal più vecchio, con il prezzo al litro. */
+export function pricePoints(entries: readonly PriceEntry[], fuel: FuelKind, period: PricePeriod, today: IsoDate): PricePoint[] {
+  return entries
+    .filter((e) => e.fuel === fuel && (period === 'tutto' || inLastTwelveMonths(e.date, today)))
+    .sort(compareFuelEntries)
+    .map((e) => ({ id: e.id, date: e.date, milli: pricePerLiterMilli(e.totalCents, e.litersCl), station: e.station }));
+}
+
+/** Prezzo medio pagato (importi diviso litri, non la media dei prezzi), il più basso e il più alto. */
+export interface PriceStats {
+  averageMilli: number;
+  lowest: PricePoint;
+  highest: PricePoint;
+}
+
+export function priceStats(entries: readonly PriceEntry[], points: readonly PricePoint[]): PriceStats | null {
+  if (points.length === 0) return null;
+  const ids = new Set(points.map((p) => p.id));
+  const used = entries.filter((e) => ids.has(e.id));
+  const cents = used.reduce((sum, e) => sum + e.totalCents, 0);
+  const cl = used.reduce((sum, e) => sum + e.litersCl, 0);
+  // A parità di prezzo vale il primo in ordine di data.
+  const lowest = points.reduce((best, p) => (p.milli < best.milli ? p : best));
+  const highest = points.reduce((best, p) => (p.milli > best.milli ? p : best));
+  return { averageMilli: pricePerLiterMilli(cents, cl), lowest, highest };
+}
+
+/**
+ * Chiave per riconoscere lo stesso distributore scritto in modi diversi: non contano maiuscole e
+ * spazi ("Eni", "ENI " ed "E ni" sono lo stesso). Stringa vuota se il nome è vuoto.
+ */
+export function stationKey(name: string): string {
+  return name.replace(/\s+/g, '').toLocaleLowerCase('it');
+}
+
+export interface StationPrice {
+  /** Il nome come l'hai scritto l'ultima volta. */
+  name: string;
+  averageMilli: number;
+  count: number;
+}
+
+/** Quanti rifornimenti servono perché un distributore entri nell'elenco. */
+export const STATION_MIN_ENTRIES = 2;
+
+/**
+ * Distributori di un carburante negli ultimi 12 mesi, con almeno STATION_MIN_ENTRIES rifornimenti:
+ * prezzo medio pagato, dal più conveniente (a parità, in ordine di nome).
+ */
+export function stationPrices(entries: readonly PriceEntry[], fuel: FuelKind, today: IsoDate): StationPrice[] {
+  const groups = new Map<string, PriceEntry[]>();
+  for (const e of entries) {
+    if (e.fuel !== fuel || e.station === null || !inLastTwelveMonths(e.date, today)) continue;
+    const key = stationKey(e.station);
+    if (key === '') continue;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return [...groups.values()]
+    .filter((list) => list.length >= STATION_MIN_ENTRIES)
+    .map((list) => {
+      const latest = [...list].sort(compareFuelEntries)[list.length - 1];
+      const cents = list.reduce((sum, e) => sum + e.totalCents, 0);
+      const cl = list.reduce((sum, e) => sum + e.litersCl, 0);
+      return { name: (latest.station ?? '').trim(), averageMilli: pricePerLiterMilli(cents, cl), count: list.length };
+    })
+    .sort((a, b) => a.averageMilli - b.averageMilli || a.name.localeCompare(b.name, 'it'));
+}
+
+/** Carburanti con almeno un rifornimento, prima quelli del veicolo (nel loro ordine). */
+export function priceFuels(entries: readonly { fuel: FuelKind }[], vehicleFuel: FuelType): FuelKind[] {
+  const kinds = fuelKindsFor(vehicleFuel);
+  return FUEL_KINDS.filter((f) => entries.some((e) => e.fuel === f)).sort((a, b) => order(kinds, a) - order(kinds, b));
 }

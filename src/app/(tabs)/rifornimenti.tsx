@@ -1,6 +1,7 @@
 /**
  * Scheda Rifornimenti (SPEC.md §6.2, S9; §7.6): in alto i consumi medi degli ultimi 12 mesi per
- * carburante e la spesa; sotto (v1.1) la casella "Cerca…" (distributore e note), i filtri per anno e
+ * carburante e la spesa; sotto (v1.1, P57) la riga «Prezzo al litro», che apre l'andamento del prezzo
+ * e i distributori più convenienti; poi la casella "Cerca…" (distributore e note), i filtri per anno e
  * per carburante (solo se ce n'è più d'uno) e, con ricerca o filtri, il totale dei risultati con
  * "Togli i filtri"; poi i rifornimenti raggruppati per anno. Ogni voce: data, km, carburante,
  * litri, importo, €/l, pieno o parziale, e il consumo del tratto che finisce lì.
@@ -35,7 +36,7 @@ import {
 import { formatDate, formatEuro, formatKm, groupThousands } from '@/domain/format';
 import { filterFuel, fuelFiltersActive, NO_FUEL_FILTERS, type FuelFilters } from '@/domain/search';
 import { useAppState } from '@/state/app-state';
-import { SPACING } from '@/theme/colors';
+import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 export default function FuelScreen() {
@@ -115,6 +116,7 @@ export default function FuelScreen() {
           ) : entries.length > 0 ? (
             <View style={styles.filters}>
               <SummaryCard summary={summary} />
+              <PriceLink />
               <SearchBox value={filters.query} onChange={(query) => set({ query })} placeholder="Cerca: distributore, note…" />
               <FilterChips
                 label="Anno"
@@ -212,6 +214,26 @@ function SummaryCard({ summary }: { summary: FuelSummary }) {
   );
 }
 
+/** La riga che apre la pagina «Prezzo al litro» (v1.1, P57). */
+function PriceLink() {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Prezzo al litro: andamento e distributori più convenienti"
+      onPress={() => router.push('/rifornimento/prezzo')}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={[styles.priceLink, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Icon name="show_chart" color={palette.primary} />
+      <View style={styles.rowText}>
+        <AppText variant="label">Prezzo al litro</AppText>
+        <AppText variant="caption">Andamento e distributori più convenienti</AppText>
+      </View>
+      <Icon name="chevron_right" color={palette.muted} />
+    </Pressable>
+  );
+}
+
 function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegment | null }) {
   const palette = usePalette();
   const title = `${FUEL_KIND_LABELS[item.fuel]} · ${formatLiters(item.litersCl)} · ${item.isFull ? 'pieno' : 'parziale'}`;
@@ -254,6 +276,18 @@ function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegme
 const styles = StyleSheet.create({
   list: { padding: SPACING.lg, paddingBottom: 96 },
   headerCard: { gap: SPACING.md, marginBottom: SPACING.sm },
+  priceLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 56,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: SPACING.sm,
+    overflow: 'hidden',
+  },
   filters: { gap: SPACING.sm, marginBottom: SPACING.sm },
   summaryFuel: { gap: SPACING.xs },
   summaryLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
