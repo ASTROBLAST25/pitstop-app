@@ -165,6 +165,15 @@ export function validateVehicleDraft(
 }
 
 /** "Fiat Grande Punto 1.4 8V GPL · 2011". */
+/**
+ * Se due nomi di veicolo sono uguali per l'avviso «nome già usato» (scelta dell'utente del 13/12/2026,
+ * SPEC P55): senza spazi in più e senza badare alle maiuscole ("grande  punto" = "Grande Punto").
+ */
+export function sameVehicleName(a: string, b: string): boolean {
+  const norm = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('it');
+  return norm(a) !== '' && norm(a) === norm(b);
+}
+
 export function vehicleDescription(vehicle: Pick<Vehicle, 'make' | 'model' | 'year'>): string {
   const base = `${vehicle.make} ${vehicle.model}`.trim();
   return vehicle.year ? `${base} · ${vehicle.year}` : base;

@@ -17,7 +17,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, updateVehicleAndInitialKm } from '@/db/vehicles';
+import { addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, listVehicles, updateVehicleAndInitialKm } from '@/db/vehicles';
 import { listPlans } from '@/db/plans';
 
 import { today } from '@/domain/clock';
@@ -26,6 +26,7 @@ import { basePlans, isBasePlan, missingStandardPlans, type TimingDrive } from '@
 import {
   FUEL_LABELS,
   FUEL_TYPES,
+  sameVehicleName,
   validateVehicleDraft,
   type FuelType,
   type Vehicle,
@@ -139,6 +140,20 @@ export function VehicleForm(props: Props) {
     setSaving(true);
     try {
       const excludeId = props.mode === 'edit' ? props.vehicle.id : null;
+      // Un nome già usato da un'altra auto: avvisa e lascia scegliere (P55). In modifica, solo se il nome cambia.
+      const nameChanged = props.mode === 'create' || !sameVehicleName(props.vehicle.name, result.value.name);
+      if (nameChanged) {
+        const same = (await listVehicles(db)).find((v) => v.id !== excludeId && sameVehicleName(v.name, result.value.name));
+        if (same) {
+          const proceed = await confirm(
+            'Nome già usato',
+            `Hai già un'auto che si chiama «${same.name}»${same.archived ? ' (archiviata)' : ''}. ` +
+              'Con un nome diverso le riconosci meglio quando cambi auto. Salvare lo stesso?',
+            { confirmLabel: 'Salva lo stesso', cancelLabel: 'Cambia nome', tone: 'warning' },
+          );
+          if (!proceed) return;
+        }
+      }
       if (result.value.plate) {
         const same = await findVehiclesWithPlate(db, result.value.plate, excludeId);
         if (same.length > 0) {
