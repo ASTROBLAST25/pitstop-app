@@ -8,7 +8,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Button } from '@/components/ui';
@@ -25,6 +25,8 @@ export default function TutorialScreen() {
   const { width } = useWindowDimensions();
   const list = useRef<FlatList<TutorialPage>>(null);
   const [index, setIndex] = useState(0);
+  // Posizione dello scorrimento: i pallini la seguono in modo continuo (niente salti).
+  const [scrollX] = useState(() => new Animated.Value(0));
   const last = index === TUTORIAL_PAGES.length - 1;
 
   useEffect(() => {
@@ -38,15 +40,20 @@ export default function TutorialScreen() {
       close();
       return;
     }
+    // Il numero della pagina lo aggiorna lo scorrimento: aggiornarlo anche qui lo faceva
+    // tornare indietro per un attimo mentre la pagina scorreva (pallini che sfarfallavano).
     list.current?.scrollToIndex({ index: index + 1, animated: true });
-    setIndex(index + 1);
   };
 
-  // Il numero della pagina segue lo scorrimento (anche quando si lascia il dito senza slancio).
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const page = Math.round(event.nativeEvent.contentOffset.x / width);
-    setIndex(Math.max(0, Math.min(TUTORIAL_PAGES.length - 1, page)));
-  };
+  // Il numero della pagina segue lo scorrimento (anche quando si lascia il dito senza slancio):
+  // cambia a metà strada tra una pagina e l'altra, una volta sola.
+  const onScroll = Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+    useNativeDriver: false,
+    listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const page = Math.round(event.nativeEvent.contentOffset.x / width);
+      setIndex(Math.max(0, Math.min(TUTORIAL_PAGES.length - 1, page)));
+    },
+  });
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: palette.background }]} edges={['top', 'bottom']}>
@@ -88,12 +95,26 @@ export default function TutorialScreen() {
       />
 
       <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {TUTORIAL_PAGES.map((page, i) => (
-          <View
-            key={page.key}
-            style={[styles.dot, { backgroundColor: i === index ? palette.primary : palette.border }, i === index && styles.dotActive]}
-          />
-        ))}
+        {TUTORIAL_PAGES.map((page, i) => {
+          // Il pallino si allunga e si colora man mano che la sua pagina entra.
+          const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+          return (
+            <Animated.View
+              key={page.key}
+              style={[
+                styles.dot,
+                {
+                  width: scrollX.interpolate({ inputRange, outputRange: [8, 24, 8], extrapolate: 'clamp' }),
+                  backgroundColor: scrollX.interpolate({
+                    inputRange,
+                    outputRange: [palette.border, palette.primary, palette.border],
+                    extrapolate: 'clamp',
+                  }),
+                },
+              ]}
+            />
+          );
+        })}
       </View>
       <View style={styles.footer}>
         <Button label={last ? 'Inizia' : 'Avanti'} icon={last ? 'check' : 'arrow_forward'} onPress={next} />
@@ -117,7 +138,6 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   text: { fontSize: 17, lineHeight: 25 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
-  dot: { width: 8, height: 8, borderRadius: RADIUS.pill },
-  dotActive: { width: 24 },
+  dot: { height: 8, borderRadius: RADIUS.pill },
   footer: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.lg },
 });
