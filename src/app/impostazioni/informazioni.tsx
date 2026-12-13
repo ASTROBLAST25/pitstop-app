@@ -2,18 +2,21 @@
  * Informazioni (SPEC.md §6.2, S17): versione dell'app e del database, quanti dati ci sono,
  * spazio occupato dalle foto, dove stanno i dati. Dalla v1.1 anche la voce "Novità" (S21) e come
  * aggiungere il widget sulla schermata Home (§9.7: prima lo spiegava solo la pagina Novità).
+ * Dalla v1.2 anche "Cerca aggiornamenti" (P59, solo nell'app vera): chiede a GitHub se c'è una versione più nuova.
  */
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { toast } from '@/components/confirm';
 import { AppText, Card, Icon, ListRow, Screen } from '@/components/ui';
 import { getSchemaVersion } from '@/db/database';
 import { useDb } from '@/db/provider';
 import { getDataStats } from '@/db/services';
 import { APP_NAME } from '@/domain/app-name';
 import { groupThousands } from '@/domain/format';
+import { checkForUpdateNow } from '@/state/update-check';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -36,6 +39,9 @@ export default function AboutScreen() {
   const db = useDb();
   const palette = usePalette();
   const [info, setInfo] = useState<Info | null>(null);
+  /** "Cerca aggiornamenti": la scritta sotto il titolo (null = quella di base). */
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -46,6 +52,25 @@ export default function AboutScreen() {
       active = false;
     };
   }, [db]);
+
+  const searchUpdate = async () => {
+    setChecking(true);
+    setUpdateStatus('Controllo su GitHub…');
+    try {
+      const result = await checkForUpdateNow(db);
+      if (result === 'nuova') {
+        setUpdateStatus(null);
+        router.push('/aggiornamento');
+      } else {
+        setUpdateStatus('Hai già l\'ultima versione.');
+        toast('Hai già l\'ultima versione');
+      }
+    } catch {
+      setUpdateStatus('Controllo non riuscito: serve internet. Riprova.');
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const version = Constants.expoConfig?.version ?? '—';
   const appName = Constants.expoConfig?.name ?? APP_NAME;
@@ -76,6 +101,16 @@ export default function AboutScreen() {
       </Card>
       <Card style={{ paddingVertical: 0 }}>
         <ListRow icon="campaign" title="Novità" subtitle="Cosa è cambiato in ogni versione" onPress={() => router.push('/novita')} />
+        {/* Solo nell'app vera: in "PitStop (dev)" c'è il pulsante di prova negli strumenti sviluppatore. */}
+        {__DEV__ ? null : (
+          <ListRow
+            icon="system_update"
+            title="Cerca aggiornamenti"
+            subtitle={updateStatus ?? 'Controlla se su GitHub c\'è una versione più nuova'}
+            onPress={searchUpdate}
+            disabled={checking}
+          />
+        )}
       </Card>
       <Card style={{ gap: SPACING.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>

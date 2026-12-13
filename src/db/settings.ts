@@ -51,6 +51,9 @@ export const SETTING_KEYS = {
   deadlinesTagliandoOpen: 'deadlines_tagliando_open',
   /** Controllo del mese acceso (v1.1, SPEC.md P58): il primo sabato del mese. Predefinito: spento. */
   monthlyCheck: 'monthly_check',
+  /** Avviso di nuova versione (v1.2, SPEC.md P59): giorno dell'ultimo controllo e rimando di "Non ora". */
+  updateLastCheck: 'update_last_check',
+  updateSnooze: 'update_snooze',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
@@ -60,7 +63,8 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
  * Così ripristinare da Drive non scollega Drive, e su un telefono nuovo la spiegazione
  * delle notifiche compare comunque. Anche il blocco resta di questo telefono: ripristinare un
  * backup su un altro telefono non deve attivarlo da solo. Anche il tema scelto (P33), le
- * cartelle scelte per i backup e per i report PDF, le novità già viste e la tendina del tagliando
+ * cartelle scelte per i backup e per i report PDF, le novità già viste, il controllo degli
+ * aggiornamenti (ultimo giorno e "Non ora") e la tendina del tagliando
  * aperta o chiusa sono di questo telefono.
  * Tutte le altre impostazioni viaggiano con i dati.
  */
@@ -80,6 +84,8 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.backupFolderUri,
   SETTING_KEYS.reportFolderUri,
   SETTING_KEYS.lockEnabled,
+  SETTING_KEYS.updateLastCheck,
+  SETTING_KEYS.updateSnooze,
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,
   SETTING_KEYS.whatsNewSeenVersion,

@@ -36,9 +36,12 @@ const config: ExpoConfig = {
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // Aggiornamento da GitHub (v1.2, SPEC.md P59): PitStop scarica la versione nuova e apre l'installazione
+    // di Android, che chiede sempre la conferma. Android installa solo un file firmato con la stessa chiave.
+    permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'],
     // App vera: si tolgono i permessi aggiunti dalle librerie ma non usati (SPEC.md §8).
     // Restano: internet, stato della rete (Drive, fase 5), fotocamera, notifiche, avvio con il telefono,
-    // vibrazione, wake lock. La variante di prova li tiene tutti (servono agli strumenti di sviluppo),
+    // vibrazione, wake lock e, dalla v1.2, "installa app sconosciute" (aggiornamento da GitHub). La variante di prova li tiene tutti (servono agli strumenti di sviluppo),
     // tranne il calendario.
     blockedPermissions: [
       // "Aggiungi al calendario" (v1.1, SPEC.md §9.6) apre il calendario del telefono: nessun permesso.

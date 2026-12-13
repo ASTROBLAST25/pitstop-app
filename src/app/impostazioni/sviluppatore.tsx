@@ -4,9 +4,11 @@
  * - Notifica di prova tra 2 o 5 minuti (prova M-05: arriva ad app chiusa e dopo il riavvio?).
  * - Backup: simula un ripristino interrotto (M-09), un backup vecchio di 31 giorni,
  *   un backup su Drive di 8 giorni fa (per far partire il backup automatico).
+ * - Aggiornamento da GitHub: apre la pagina dell'aggiornamento con l'ultima Release (P59).
  * - Ripeti primo avvio.
  * - Cancella tutti i dati.
  */
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { DevSettings, Linking, View } from 'react-native';
 
@@ -29,6 +31,7 @@ import {
   type ScheduledInfo,
 } from '@/notifications/system';
 import { useAppState } from '@/state/app-state';
+import { fetchLatestRelease, offerRelease } from '@/state/update-check';
 import { deleteAllPhotos } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 
@@ -161,6 +164,21 @@ export default function DeveloperScreen() {
     toast('Ultimo backup su Drive: 8 giorni fa. Esci dall\'app e rientra: deve partire il backup automatico.');
   };
 
+  /** Avviso di aggiornamento (P59): apre la pagina con l'ultima Release di GitHub, anche se non è più nuova. */
+  const tryUpdatePage = async () => {
+    try {
+      const latest = await fetchLatestRelease();
+      if (!latest) {
+        notify('Nessuna Release', 'Su GitHub non c\'è una Release con il file dell\'app.', 'warning');
+        return;
+      }
+      offerRelease(latest);
+      router.push('/aggiornamento');
+    } catch (error) {
+      notify('GitHub non risponde', error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const wipe = async () => {
     const ok = await confirm(
       'Cancellare tutti i dati?',
@@ -251,6 +269,15 @@ export default function DeveloperScreen() {
         <Button label="Simula interruzione del ripristino" icon="sync_problem" variant="secondary" onPress={interruptRestore} />
         <Button label="Ultimo backup 31 giorni fa" icon="history" variant="secondary" onPress={oldBackup} />
         <Button label="Ultimo backup su Drive 8 giorni fa" icon="cloud_sync" variant="secondary" onPress={oldDriveBackup} />
+      </Card>
+
+      <Card style={{ gap: SPACING.md }}>
+        <AppText variant="subtitle">Aggiornamento da GitHub</AppText>
+        <AppText variant="caption">
+          Nell&apos;app vera il controllo parte da solo una volta al giorno. Qui apre la pagina con l&apos;ultima Release, anche
+          se è più vecchia: il file è dell&apos;app vera, quindi non confermare l&apos;installazione.
+        </AppText>
+        <Button label="Prova la pagina di aggiornamento" icon="system_update" variant="secondary" onPress={tryUpdatePage} />
       </Card>
 
       <View style={{ gap: SPACING.sm }}>
