@@ -32,6 +32,23 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.3.0',
+    items: [
+      {
+        icon: 'school',
+        accent: 'blue',
+        title: 'Tutorial',
+        text: "5 pagine che spiegano in breve le schede dell'app. Lo rivedi quando vuoi da Impostazioni → Informazioni, «Rivedi il tutorial».",
+      },
+      {
+        icon: 'system_update',
+        accent: 'teal',
+        title: 'Aggiornamenti da GitHub',
+        text: "Quando esce una versione nuova, PitStop te lo dice e la scarica per te: tocchi «Aggiorna» e confermi. Puoi anche controllare da Impostazioni → Informazioni, «Cerca aggiornamenti».",
+      },
+    ],
+  },
+  {
     version: '1.2.0',
     items: [
       {
