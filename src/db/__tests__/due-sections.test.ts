@@ -64,7 +64,10 @@ describe('dueLayout', () => {
 describe('undatedText', () => {
   test('voci; testo per manutenzioni, scadenze o entrambe', () => {
     expect(undatedText({ plans: 0, deadlines: 0 })).toBeNull();
-    expect(undatedText({ plans: 1, deadlines: 0 })).toEqual({ title: '1 voce senza data', caption: "Dimmi quando le hai fatte l'ultima volta" });
+    // Con una voce sola il testo è al singolare (scelta dell'utente del 13/12/2026).
+    expect(undatedText({ plans: 1, deadlines: 0 })).toEqual({ title: '1 voce senza data', caption: "Dimmi quando l'hai fatta l'ultima volta" });
+    expect(undatedText({ plans: 2, deadlines: 0 })).toEqual({ title: '2 voci senza data', caption: "Dimmi quando le hai fatte l'ultima volta" });
+    expect(undatedText({ plans: 0, deadlines: 1 })).toEqual({ title: '1 voce senza data', caption: 'Dimmi quando scade' });
     expect(undatedText({ plans: 0, deadlines: 3 })).toEqual({ title: '3 voci senza data', caption: 'Dimmi quando scadono' });
     expect(undatedText({ plans: 2, deadlines: 1 })?.caption).toBe("Dimmi quando le hai fatte l'ultima volta e quando scadono");
   });

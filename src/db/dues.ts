@@ -204,14 +204,14 @@ export async function countUrgent(db: Db, vehicleId: string, today: IsoDate): Pr
   return (await loadVehicleDues(db, vehicleId, today)).urgentCount;
 }
 
-/* ---------- Scheda Scadenze: «Prossima» e «Poi» (v1.1, SPEC.md P49) ---------- */
+/* ---------- Scheda Scadenze: «Prossima» e «Dopo» (v1.1, SPEC.md P49) ---------- */
 
 export interface DueLayout {
   /** La voce più urgente (la scaduta, se ce n'è una, altrimenti la data più vicina): il riquadro «Prossima». */
   next: NextDue | null;
   /** Le altre scadute o probabilmente raggiunte, quando lo è anche la prossima: "e altre N scadute". */
   overdue: NextDue[];
-  /** Tutte le altre con una data, dalla più vicina alla più lontana, poi il tagliando senza data: «Poi». */
+  /** Tutte le altre con una data, dalla più vicina alla più lontana, poi il tagliando senza data: «Dopo». */
   later: NextDue[];
 }
 
@@ -254,11 +254,16 @@ export function undatedText(undated: { plans: number; deadlines: number }): { ti
   const total = undated.plans + undated.deadlines;
   if (total === 0) return null;
   const title = total === 1 ? '1 voce senza data' : `${total} voci senza data`;
+  // Con una voce sola, al singolare (scelta dell'utente del 13/12/2026).
   const caption =
     undated.deadlines === 0
-      ? "Dimmi quando le hai fatte l'ultima volta"
+      ? total === 1
+        ? "Dimmi quando l'hai fatta l'ultima volta"
+        : "Dimmi quando le hai fatte l'ultima volta"
       : undated.plans === 0
-        ? 'Dimmi quando scadono'
+        ? total === 1
+          ? 'Dimmi quando scade'
+          : 'Dimmi quando scadono'
         : "Dimmi quando le hai fatte l'ultima volta e quando scadono";
   return { title, caption };
 }

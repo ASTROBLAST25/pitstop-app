@@ -4,10 +4,10 @@
  * - in cima la striscia "Aggiorna i km per stimare meglio", solo se i km hanno più di 30 giorni;
  * - il riquadro «Prossima» (components/due-row.tsx, NextDueCard): la voce più urgente, con il pulsante
  *   giusto se è vicina; se ne sono scadute altre, sotto "e altre N scadute", che si apre;
- * - «Poi»: tutte le altre, manutenzioni e scadenze insieme, per data, righe compatte con il pallino;
+ * - «Dopo» (prima «Poi»): tutte le altre, manutenzioni e scadenze insieme, per data, righe compatte con il pallino;
  * - il tagliando è una riga sola che apre la sua pagina (app/tagliando/[vehicleId].tsx);
  * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa"); il tagliando
- *   senza data resta anche in fondo a «Poi», per aprire la sua pagina (P50).
+ *   senza data resta anche in fondo a «Dopo», per aprire la sua pagina (P50).
  * Dal widget e dalla Home arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
  * "?apri=tagliando-<id>": la pagina si apre sopra questa scheda, così "Indietro" torna all'elenco.
  */
@@ -134,7 +134,8 @@ export default function DeadlinesScreen() {
 
       {next ? (
         <View>
-          <SectionTitle>Prossima</SectionTitle>
+          {/* Il titolo più staccato dal riquadro sotto (scelta dell'utente del 13/12/2026). */}
+          <SectionTitle style={styles.nextTitle}>Prossima</SectionTitle>
           <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
             {overdue.length > 0 ? (
               <View>
@@ -166,7 +167,7 @@ export default function DeadlinesScreen() {
 
       {later.length > 0 ? (
         <View>
-          <SectionTitle>Poi</SectionTitle>
+          <SectionTitle>Dopo</SectionTitle>
           {later.map((due) => (
             <DueLine key={`${due.kind}-${due.id}`} due={due} today={dues.today} onPress={() => openDue(due, selectedVehicle.id)} />
           ))}
@@ -210,6 +211,7 @@ export default function DeadlinesScreen() {
 }
 
 const styles = StyleSheet.create({
+  nextTitle: { marginBottom: SPACING.sm },
   strip: {
     flexDirection: 'row',
     alignItems: 'center',

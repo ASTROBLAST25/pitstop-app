@@ -350,9 +350,9 @@ export function CheckRow({
 
 /* ---------- Titolo di sezione ---------- */
 
-export function SectionTitle({ children }: { children: ReactNode }) {
+export function SectionTitle({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   return (
-    <AppText variant="label" style={styles.sectionTitle}>
+    <AppText variant="label" style={[styles.sectionTitle, style]}>
       {children}
     </AppText>
   );
