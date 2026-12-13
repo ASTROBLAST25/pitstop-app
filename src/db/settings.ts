@@ -54,6 +54,8 @@ export const SETTING_KEYS = {
   /** Avviso di nuova versione (v1.2, SPEC.md P59): giorno dell'ultimo controllo e rimando di "Non ora". */
   updateLastCheck: 'update_last_check',
   updateSnooze: 'update_snooze',
+  /** Tutorial già visto (v1.2, SPEC.md P60). */
+  tutorialSeen: 'tutorial_seen',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
@@ -64,7 +66,7 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
  * delle notifiche compare comunque. Anche il blocco resta di questo telefono: ripristinare un
  * backup su un altro telefono non deve attivarlo da solo. Anche il tema scelto (P33), le
  * cartelle scelte per i backup e per i report PDF, le novità già viste, il controllo degli
- * aggiornamenti (ultimo giorno e "Non ora") e la tendina del tagliando
+ * aggiornamenti (ultimo giorno e "Non ora"), il tutorial già visto e la tendina del tagliando
  * aperta o chiusa sono di questo telefono.
  * Tutte le altre impostazioni viaggiano con i dati.
  */
@@ -86,6 +88,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.lockEnabled,
   SETTING_KEYS.updateLastCheck,
   SETTING_KEYS.updateSnooze,
+  SETTING_KEYS.tutorialSeen,
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,
   SETTING_KEYS.whatsNewSeenVersion,

@@ -76,8 +76,13 @@ export default function HomeScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [shown, current] = await Promise.all([getSetting<boolean>(db, SETTING_KEYS.notificationIntroShown), getPermission()]);
-        if (active && shown !== true && current === 'da_chiedere') router.push('/notifiche-intro');
+        const [shown, current, tutorialSeen] = await Promise.all([
+          getSetting<boolean>(db, SETTING_KEYS.notificationIntroShown),
+          getPermission(),
+          getSetting<boolean>(db, SETTING_KEYS.tutorialSeen),
+        ]);
+        // Prima il tutorial (P60): la spiegazione delle notifiche arriva quando si torna alla Home.
+        if (active && tutorialSeen === true && shown !== true && current === 'da_chiedere') router.push('/notifiche-intro');
       })().catch(() => undefined);
       return () => {
         active = false;

@@ -4,6 +4,7 @@
  * Si usa nelle schede (dopo il primo avvio, con la navigazione già pronta): una volta per
  * apertura decide se aprire /novita. Con il blocco attivo la pagina si apre sotto la schermata
  * di blocco e si vede dopo lo sblocco.
+ * Dalla v1.2 (P60) apre anche il tutorial, una volta: sotto le Novità, così si vede dopo averle chiuse.
  */
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
@@ -12,6 +13,7 @@ import { useEffect } from 'react';
 import type { Db } from '@/db/database';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
+import { startupPages } from '@/domain/tutorial';
 import { decideWhatsNew, VERSION_BEFORE_WHATS_NEW } from '@/domain/whats-new';
 
 import { useAppState } from './app-state';
@@ -38,6 +40,7 @@ export function useWhatsNewAtStartup(): void {
     checkedThisSession = true;
     (async () => {
       const seenVersion = await getSetting<string>(db, SETTING_KEYS.whatsNewSeenVersion);
+      const tutorialSeen = (await getSetting<boolean>(db, SETTING_KEYS.tutorialSeen)) === true;
       const decision = decideWhatsNew({
         onboardingDone,
         setupThisSession: wasSetupThisSession(),
@@ -46,9 +49,15 @@ export function useWhatsNewAtStartup(): void {
       });
       if (decision.kind === 'mark-seen') {
         await setSetting(db, SETTING_KEYS.whatsNewSeenVersion, decision.version);
-      } else if (decision.kind === 'show') {
-        // "da": la versione già vista (esclusa). La pagina segna le novità come viste.
-        router.push({ pathname: '/novita', params: { da: seenVersion ?? VERSION_BEFORE_WHATS_NEW } });
+      }
+      for (const page of startupPages({ showWhatsNew: decision.kind === 'show', tutorialSeen })) {
+        if (page === 'tutorial') {
+          // La pagina segna il tutorial come visto.
+          router.push('/tutorial');
+        } else {
+          // "da": la versione già vista (esclusa). La pagina segna le novità come viste.
+          router.push({ pathname: '/novita', params: { da: seenVersion ?? VERSION_BEFORE_WHATS_NEW } });
+        }
       }
     })().catch(() => undefined);
   }, [db, router, ready, onboardingDone]);
