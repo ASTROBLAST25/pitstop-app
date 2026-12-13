@@ -1,56 +1,41 @@
-# Welcome to your Expo app 👋
+# PitStop
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+La manutenzione dell'auto, senza dimenticare niente.
 
-## Get started
+PitStop è un'app Android gratuita, senza pubblicità, per tenere sotto controllo la manutenzione dei propri veicoli. È un progetto personale: non è sul Play Store e si installa da un file APK.
 
-1. Install dependencies
+- Sito: https://astroblast25.github.io/pitstop/
+- Norme sulla privacy: https://astroblast25.github.io/pitstop/privacy.html
 
-   ```bash
-   npm install
-   ```
+## Cosa fa
 
-2. Start the app
+- Interventi fatti (tagliandi, gomme, riparazioni), con foto e costi.
+- Piani di manutenzione a km o a tempo, con la prossima scadenza calcolata.
+- Scadenze come bollo, assicurazione e revisione, con promemoria sul telefono.
+- Rifornimenti e consumi, riepilogo dei costi per anno.
+- Backup su file o, se lo vuoi, sul tuo Google Drive. Esportazione in CSV e PDF.
 
-   ```bash
-   npx expo start
-   ```
+Tutti i dati restano sul telefono: niente server, niente account, niente statistiche o tracciamento. Il backup su Google Drive è facoltativo e usa solo l'accesso `drive.file` (l'app vede soltanto i file che crea lei).
 
-In the output, you'll find options to open the app in a
+## Per chi vuole compilarla
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Fatta con [Expo](https://expo.dev) (React Native + TypeScript). Serve Node.js e, per l'APK, Android Studio con l'SDK Android.
 
 ```bash
-npm run reset-project
+npm install
+npm test            # test automatici
+npm run typecheck   # controllo dei tipi
+npm run lint        # controllo dello stile
+npx expo prebuild --platform android
+npx expo run:android
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+- La cartella `android/` viene generata da `prebuild` e non è nel repository.
+- Con la variabile d'ambiente `APP_VARIANT=development` si costruisce la variante di prova "PitStop (dev)", che può stare sul telefono insieme a quella vera.
+- La chiave di firma e le sue password non sono nel repository. Per firmare la versione release, chi compila mette nel proprio `gradle.properties` le voci `APP_GARAGE_STORE_FILE`, `APP_GARAGE_STORE_PASSWORD`, `APP_GARAGE_KEY_ALIAS` e `APP_GARAGE_KEY_PASSWORD` della sua chiave. Senza, l'APK release resta senza firma.
 
-### Other setup steps
+Il ramo di lavoro è `sviluppo`.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Licenza
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+[MIT](LICENSE)
