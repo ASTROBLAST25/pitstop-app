@@ -114,6 +114,7 @@ function RootNavigator() {
             <Stack.Screen name="novita" options={{ title: 'Novità' }} />
             <Stack.Screen name="aggiornamento" options={{ title: 'Aggiornamento' }} />
             <Stack.Screen name="tutorial" options={{ headerShown: false }} />
+            <Stack.Screen name="suggerimento" options={{ title: 'Suggerimento o problema' }} />
             <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
             <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
             <Stack.Screen name="impostazioni/sicurezza" options={{ title: 'Sicurezza' }} />

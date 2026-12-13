@@ -2,6 +2,7 @@
  * Informazioni (SPEC.md §6.2, S17): versione dell'app e del database, quanti dati ci sono,
  * spazio occupato dalle foto, dove stanno i dati. Dalla v1.1 anche la voce "Novità" (S21) e come
  * aggiungere il widget sulla schermata Home (§9.7: prima lo spiegava solo la pagina Novità).
+ * Dalla v1.3 anche "Invia un suggerimento o un problema" (P61).
  * Dalla v1.2 anche "Rivedi il tutorial" (P60) e "Cerca aggiornamenti" (P59, solo nell'app vera): chiede a GitHub se c'è una versione più nuova.
  */
 import Constants from 'expo-constants';
@@ -101,6 +102,12 @@ export default function AboutScreen() {
       </Card>
       <Card style={{ paddingVertical: 0 }}>
         <ListRow icon="campaign" title="Novità" subtitle="Cosa è cambiato in ogni versione" onPress={() => router.push('/novita')} />
+        <ListRow
+          icon="mail"
+          title="Invia un suggerimento o un problema"
+          subtitle="Scrivi a chi fa PitStop"
+          onPress={() => router.push('/suggerimento')}
+        />
         <ListRow icon="school" title="Rivedi il tutorial" subtitle="Le schede dell'app spiegate in breve" onPress={() => router.push('/tutorial')} />
         {/* Solo nell'app vera: in "PitStop (dev)" c'è il pulsante di prova negli strumenti sviluppatore. */}
         {__DEV__ ? null : (
