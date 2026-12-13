@@ -7,6 +7,8 @@
  *   un'icona (serve dove il gruppo compare da solo: interventi e costi). Con `modulo` (dal "+ Nuovo"
  *   del modulo di un lavoro: il suo numero di richiesta) dopo il salvataggio quel modulo lo sceglie.
  * - Un tuo gruppo (`id` "c_…"): nome, colore e icona; "Elimina" (interventi e lavori → "Altro").
+ * - Nei tuoi gruppi (nuovi o no) l'icona sta accanto al nome: toccandola si apre «Scegli l'icona»
+ *   (piano/icona, come nei lavori; scelta dell'utente del 13/12/2026, P54).
  * - Un gruppo già pronto: solo il colore (il nome resta) e "Ripristina com'era".
  * - Di un gruppo che c'è già, l'elenco dei lavori dell'auto scelta, ciascuno con «Sposta».
  */
@@ -15,8 +17,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
-import { ColorPicker, IconPicker } from '@/components/icon-picker';
-import { AppText, Button, Card, Screen, TextField, type IconName } from '@/components/ui';
+import { ColorPicker } from '@/components/icon-picker';
+import { AppText, Button, Card, Icon, Screen, TextField, type IconName } from '@/components/ui';
 import { CategoryBubble, IconBubble } from '@/components/visuals';
 import {
   countCategoryUse,
@@ -42,6 +44,7 @@ import type { MaintenancePlan } from '@/domain/plan';
 import { builtInDefaults, isBuiltInCategory, type BuiltInCategory } from '@/domain/service';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { announceCategoryCreated } from '@/state/category-events';
+import { newIconRequest, onIconChosen } from '@/state/icon-events';
 import { accentColor } from '@/theme/accents';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -73,6 +76,17 @@ export default function GroupScreen() {
   // I lavori dell'auto scelta in questo gruppo (null = ancora da leggere).
   const [jobs, setJobs] = useState<MaintenancePlan[] | null>(null);
   const groupKey = builtInKey ?? (editing ? id : null);
+  // «Scegli l'icona»: tornando qui, l'icona scelta si vede subito; si salva con il pulsante in fondo.
+  const [iconRequest] = useState(newIconRequest);
+  useEffect(
+    () =>
+      onIconChosen(iconRequest, (icon) => {
+        if (!isCustomCategoryIcon(icon)) return;
+        setDraft((d) => ({ ...d, icon }));
+        setErrors((e) => ({ ...e, icon: undefined }));
+      }),
+    [iconRequest],
+  );
 
   useEffect(() => {
     if (!editing) return;
@@ -195,38 +209,67 @@ export default function GroupScreen() {
 
   const color = accentColor(draft.color, palette);
   const previewIcon: IconName = isCustomCategoryIcon(draft.icon) || draft.icon === defaults?.icon ? (draft.icon as IconName) : 'label';
-  const mine = !builtInKey;
+  const chooseIcon = () =>
+    router.push({
+      pathname: '/piano/icona',
+      params: { richiesta: iconRequest, icona: previewIcon, colore: color, per: 'gruppo' },
+    });
 
   return (
     <Screen>
       <Stack.Screen options={{ title }} />
       <Card style={{ gap: SPACING.md }}>
-        <View style={styles.preview}>
-          <IconBubble icon={previewIcon} color={color} size={48} />
-          <AppText variant="subtitle" style={styles.flex} numberOfLines={2}>
-            {draft.name.trim() || 'Nome del gruppo'}
-          </AppText>
-        </View>
         {builtInKey ? (
-          <AppText variant="caption">Il nome dei gruppi già pronti non si cambia: puoi scegliere il colore.</AppText>
+          <>
+            <View style={styles.preview}>
+              <IconBubble icon={previewIcon} color={color} size={48} />
+              <AppText variant="subtitle" style={styles.flex} numberOfLines={2}>
+                {draft.name}
+              </AppText>
+            </View>
+            <AppText variant="caption">Il nome dei gruppi già pronti non si cambia: puoi scegliere il colore.</AppText>
+          </>
         ) : (
-          <TextField
-            label="Nome"
-            required
-            value={draft.name}
-            onChangeText={(name) => {
-              setDraft((d) => ({ ...d, name }));
-              setErrors((e) => ({ ...e, name: undefined }));
-            }}
-            error={errors.name}
-            placeholder="Es. Pulizia"
-            maxLength={MAX_CATEGORY_NAME}
-            hint={
-              editing
-                ? 'Il nuovo nome vale subito per tutti gli interventi e i lavori di questo gruppo. Le descrizioni già scritte restano come sono.'
-                : undefined
-            }
-          />
+          <View style={{ gap: SPACING.xs }}>
+            <View style={styles.nameRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cambia l'icona del gruppo"
+                accessibilityHint="Apre la pagina con le icone"
+                onPress={chooseIcon}
+                hitSlop={8}
+                style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
+                <IconBubble icon={previewIcon} color={color} size={56} />
+                <View style={[styles.editBadge, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                  <Icon name="edit" size={14} color={palette.primary} />
+                </View>
+              </Pressable>
+              <View style={styles.flex}>
+                <TextField
+                  label="Nome"
+                  required
+                  value={draft.name}
+                  onChangeText={(name) => {
+                    setDraft((d) => ({ ...d, name }));
+                    setErrors((e) => ({ ...e, name: undefined }));
+                  }}
+                  error={errors.name}
+                  placeholder="Es. Pulizia"
+                  maxLength={MAX_CATEGORY_NAME}
+                  hint={
+                    editing
+                      ? 'Il nuovo nome vale subito per tutti gli interventi e i lavori di questo gruppo. Le descrizioni già scritte restano come sono.'
+                      : undefined
+                  }
+                />
+              </View>
+            </View>
+            {errors.icon ? (
+              <AppText variant="caption" color={palette.danger}>
+                {errors.icon}
+              </AppText>
+            ) : null}
+          </View>
         )}
 
         <View style={{ gap: SPACING.sm }}>
@@ -252,27 +295,6 @@ export default function GroupScreen() {
           ) : null}
         </View>
 
-        {mine ? (
-          <View style={{ gap: SPACING.sm }}>
-            <AppText variant="label">Icona del gruppo</AppText>
-            <AppText variant="caption">
-              Si vede negli interventi e nei costi. Ogni lavoro ha la sua icona: la cambi dal lavoro.
-            </AppText>
-            <IconPicker
-              value={draft.icon}
-              color={color}
-              onChange={(icon) => {
-                setDraft((d) => ({ ...d, icon }));
-                setErrors((e) => ({ ...e, icon: undefined }));
-              }}
-            />
-            {errors.icon ? (
-              <AppText variant="caption" color={palette.danger}>
-                {errors.icon}
-              </AppText>
-            ) : null}
-          </View>
-        ) : null}
       </Card>
 
       {groupKey && selectedVehicle && jobs !== null ? (
@@ -339,6 +361,20 @@ function JobLine({ plan }: { plan: MaintenancePlan }) {
 
 const styles = StyleSheet.create({
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  // L'icona accanto al nome, come nel modulo del lavoro: toccandola si apre «Scegli l'icona».
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
+  iconButton: { marginTop: 22 },
+  editBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   job: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
