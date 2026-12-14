@@ -219,6 +219,30 @@ export function toggleCategoryJob(
   return { ...selection, categories: [...categories], planIds: [...planIds] };
 }
 
+/**
+ * Le spunte di partenza per «Ho fatto questo lavoro» (pagina del lavoro e P67).
+ * - Il piano del tagliando: il Tagliando con i pezzi da fare questa volta.
+ * - Un pezzo del tagliando: solo quel pezzo (compare in «Altri lavori», che si apre da solo).
+ *   Prima si spuntava il Tagliando e poi si toglieva proprio quel pezzo (corretto il 14/12/2026).
+ * - Un pezzo di un'altra voce (es. le pastiglie sotto Freni): la voce aperta con quel pezzo.
+ * - Altrimenti: solo quel lavoro.
+ */
+export function selectionForPlan(
+  list: JobList,
+  plans: readonly JobPlan[],
+  planId: string,
+  isDueThisTime: (plan: JobPlan) => boolean,
+): JobSelection {
+  const group = list.common.find(
+    (j): j is CategoryJob => j.kind === 'category' && (j.headPlan?.id === planId || j.children.some((c) => c.id === planId)),
+  );
+  if (group && group.headPlan?.id === planId) return toggleCategoryJob(EMPTY_SELECTION, group, plans, isDueThisTime);
+  if (group && group.category !== 'tagliando') {
+    return togglePlanJob(toggleCategoryJob(EMPTY_SELECTION, group, plans, isDueThisTime), planId);
+  }
+  return togglePlanJob(EMPTY_SELECTION, planId);
+}
+
 export function togglePlanJob(selection: JobSelection, planId: string): JobSelection {
   const planIds = selection.planIds.includes(planId)
     ? selection.planIds.filter((id) => id !== planId)

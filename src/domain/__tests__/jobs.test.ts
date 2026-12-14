@@ -7,6 +7,7 @@ import {
   toggleAltro,
   toggleCategoryJob,
   togglePlanJob,
+  selectionForPlan,
   type CategoryJob,
   type JobCategory,
   type JobPlan,
@@ -248,5 +249,38 @@ describe('gomme montate (v1.1)', () => {
   it('senza scadenze delle gomme (4 stagioni) non chiede niente', () => {
     expect(tyreChoices([])).toEqual([]);
     expect(defaultTyreChoice([])).toBe(NO_TYRE_CHANGE);
+  });
+});
+
+describe('selectionForPlan («Ho fatto questo lavoro»)', () => {
+  const list = buildJobList(PLANS, CATS, false);
+
+  test('il tagliando: Tagliando con i pezzi di ogni volta', () => {
+    const s = selectionForPlan(list, PLANS, 't', notDue);
+    expect(s.categories).toEqual(['tagliando']);
+    expect([...s.planIds].sort()).toEqual(['aria', 'cfreni', 'olio', 't']);
+  });
+
+  test('un pezzo del tagliando: solo quel pezzo, spuntato, in «Altri lavori»', () => {
+    const s = selectionForPlan(list, PLANS, 'aria', notDue);
+    expect(s.categories).toEqual([]);
+    expect(s.planIds).toEqual(['aria']);
+    const job = list.more.find((j) => j.kind === 'plan' && j.plan.id === 'aria');
+    expect(job && isJobTicked(s, job)).toBe(true);
+    expect(summarizeJobs(list, s, PLANS)).toEqual({ category: 'olio_filtri', title: 'Filtro aria', planIds: ['aria'] });
+  });
+
+  test('il controllo freni del tagliando: solo lui', () => {
+    expect(selectionForPlan(list, PLANS, 'cfreni', notDue)).toEqual({ ...EMPTY_SELECTION, planIds: ['cfreni'] });
+  });
+
+  test('un pezzo dei Freni: Freni aperto con quel pezzo', () => {
+    const s = selectionForPlan(list, PLANS, 'pastiglie', notDue);
+    expect(s.categories).toEqual(['freni']);
+    expect(s.planIds).toEqual(['pastiglie']);
+  });
+
+  test('un lavoro a sé: solo lui', () => {
+    expect(selectionForPlan(list, PLANS, 'cinghia', notDue)).toEqual({ ...EMPTY_SELECTION, planIds: ['cinghia'] });
   });
 });

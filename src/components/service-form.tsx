@@ -27,6 +27,7 @@ import { today } from '@/domain/clock';
 import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
 import {
   buildJobList,
+  selectionForPlan,
   defaultTyreChoice,
   EMPTY_SELECTION,
   NO_TYRE_CHANGE,
@@ -222,14 +223,9 @@ export function ServiceForm(props: Props) {
       const full = shown.find((p) => p.id === plan.id);
       return full !== undefined && plan.serviceSlot === 'alterno' && dueThisTime(full, ctx);
     };
-    // "Ho fatto il tagliando" spunta il Tagliando con i suoi pezzi; un pezzo dei Freni apre i Freni.
-    const list = buildJobList(shown, jobCategories, false);
-    const group = list.common.find(
-      (j): j is CategoryJob => j.kind === 'category' && (j.headPlan?.id === start.id || j.children.some((c) => c.id === start.id)),
-    );
-    if (group && group.headPlan?.id === start.id) return toggleCategoryJob(EMPTY_SELECTION, group, shown, due);
-    if (group) return togglePlanJob(toggleCategoryJob(EMPTY_SELECTION, group, shown, due), start.id);
-    return togglePlanJob(EMPTY_SELECTION, start.id);
+    // "Ho fatto il tagliando" spunta il Tagliando con i suoi pezzi; un pezzo del tagliando solo sé
+    // stesso; un pezzo dei Freni apre i Freni.
+    return selectionForPlan(buildJobList(shown, jobCategories, false), shown, start.id, due);
   };
 
   useEffect(() => {
