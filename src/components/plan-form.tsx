@@ -28,10 +28,10 @@ import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { newIconRequest, onIconChosen } from '@/state/icon-events';
 import { accentColor, defaultPlanIcon, iconToStore, isPlanIcon, planIcon } from '@/theme/accents';
-import { SPACING } from '@/theme/colors';
+import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { notify } from './confirm';
+import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, Icon, TextField, type IconName } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -80,7 +80,7 @@ function initialDraft(props: Props): PlanDraft {
 export function PlanForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
-  const { categories, vehicles } = useAppState();
+  const { categories, vehicles, selectedVehicle } = useAppState();
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.plan.vehicleId;
   const vehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
   const fuel = vehicle?.fuelType ?? null;
@@ -226,6 +226,28 @@ export function PlanForm(props: Props) {
 
   const lastService = props.mode === 'edit' ? props.lastService : null;
 
+  // «Modifica»: chi cambia la data dell'ultima volta forse l'ha appena fatto. Meglio un intervento,
+  // che resta nello storico e nei costi (v1.4, SPEC.md P67). Solo per un lavoro attivo dell'auto
+  // selezionata, come «Ho fatto questo lavoro» nella pagina del lavoro.
+  const editedPlan = props.mode === 'edit' ? props.plan : null;
+  const suggestService =
+    editedPlan !== null &&
+    editedPlan.active &&
+    editedPlan.vehicleId === selectedVehicle?.id &&
+    draft.baselineDate !== editedPlan.baselineDate;
+  const registerService = async () => {
+    if (!editedPlan) return;
+    const ok = await confirm(
+      'Lasciare le modifiche?',
+      'Le modifiche a questo lavoro non si salvano. Si apre «Nuovo intervento» con il lavoro già scelto: la data la metti lì.',
+      { confirmLabel: 'Registra intervento', cancelLabel: 'Resta', tone: 'warning' },
+    );
+    if (!ok) return;
+    allowExit();
+    setDirty(false);
+    router.replace({ pathname: '/intervento/nuovo', params: { lavoro: editedPlan.id } });
+  };
+
   /** «Non lo so: conta da oggi»: oggi e i km attuali. */
   const countFromToday = async () => {
     const km = await getCurrentKm(db, vehicleId);
@@ -318,6 +340,17 @@ export function PlanForm(props: Props) {
           maximumDate={today()}
           error={errors.baselineDate}
         />
+        {suggestService ? (
+          <View style={[styles.notice, { backgroundColor: palette.surfaceAlt }]}>
+            <View style={styles.noticeRow}>
+              <Icon name="info" size={20} color={palette.primary} />
+              <AppText style={styles.flex}>
+                Se l&apos;hai appena fatto, registra un intervento: così resta nello storico e nei costi.
+              </AppText>
+            </View>
+            <Button label="Registra un intervento" icon="add" variant="secondary" onPress={registerService} />
+          </View>
+        ) : null}
         <TextField
           label="Km di quel giorno"
           value={draft.baselineKmText}
@@ -398,6 +431,9 @@ export function PlanForm(props: Props) {
 
 const styles = StyleSheet.create({
   moreHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  // Avviso «registra un intervento» in Modifica (P67).
+  notice: { gap: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.md },
+  noticeRow: { flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' },
   // L'icona accanto al nome (P52): toccandola si apre «Scegli l'icona».
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
   iconButton: { marginTop: 22 },
