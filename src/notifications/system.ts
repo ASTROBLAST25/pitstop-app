@@ -62,12 +62,23 @@ function hhmm(date: Date): string {
  * (data e ora precise, canale "Scadenze"). Serve a verificare che arrivi anche ad app chiusa
  * e dopo il riavvio del telefono. Restituisce l'orario previsto.
  */
-export async function scheduleTestNotification(minutes: number, dueForVehicle?: { id: string; name: string }): Promise<Date> {
+export async function scheduleTestNotification(
+  minutes: number,
+  dueForVehicle?: { id: string; name: string },
+  kind: 'scadenze' | 'km' = 'scadenze',
+): Promise<Date> {
   await ensureChannel();
   const at = new Date(Date.now() + minutes * 60_000);
   await Notifications.scheduleNotificationAsync({
     identifier: TEST_NOTIFICATION_ID,
-    content: dueForVehicle
+    content: dueForVehicle && kind === 'km'
+      ? {
+          // Come il promemoria dei km da solo (v1.4, P63): toccandolo si apre «Aggiorna km» del veicolo.
+          title: `${dueForVehicle.name} · Aggiorna i km (prova)`,
+          body: `Era programmata per le ${hhmm(at)}. Toccala: deve aprirsi «Aggiorna km» di ${dueForVehicle.name}.`,
+          data: { kind: 'km', vehicleId: dueForVehicle.id },
+        }
+      : dueForVehicle
       ? {
           // Come una notifica vera delle scadenze: toccandola si apre la scheda Scadenze del veicolo.
           title: `${dueForVehicle.name} · Scadenza di prova`,

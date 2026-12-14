@@ -51,6 +51,8 @@ export const SETTING_KEYS = {
   deadlinesTagliandoOpen: 'deadlines_tagliando_open',
   /** Controllo del mese acceso (v1.1, SPEC.md P58): il primo sabato del mese. Predefinito: spento. */
   monthlyCheck: 'monthly_check',
+  /** Promemoria «Aggiorna i km» (v1.4, SPEC.md P63). Predefinito: acceso (vuoto = acceso). */
+  kmReminder: 'km_reminder',
   /** Avviso di nuova versione (v1.2, SPEC.md P59): giorno dell'ultimo controllo e rimando di "Non ora". */
   updateLastCheck: 'update_last_check',
   updateSnooze: 'update_snooze',

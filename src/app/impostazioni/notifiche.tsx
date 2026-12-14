@@ -28,7 +28,7 @@ const RULES = [
   'Lavori a km: quando mancano circa 2.000 km e quando probabilmente li hai raggiunti, secondo la tua media.',
   'Tagliando: un avviso solo per tutto il tagliando. I lavori che si fanno al tagliando (olio, filtri, controllo freni…) non avvisano da soli, a meno che scadano prima del tagliando.',
   'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
-  'Km non aggiornati da 30 giorni: un promemoria, poi ogni 30 giorni.',
+  'Km non aggiornati da 30 giorni (se il promemoria è acceso qui sopra): un promemoria, poi ogni 30 giorni. Toccandolo si apre «Aggiorna km».',
   'Controllo del mese, se lo accendi qui sopra: il primo sabato di ogni mese.',
   'Al massimo una notifica al giorno: se gli avvisi sono più di uno, arrivano tutti insieme.',
 ];
@@ -40,6 +40,7 @@ export default function NotificationsScreen() {
   const db = useDb();
   const { dataVersion } = useAppState();
   const [monthlyCheck, setMonthlyCheck] = useState<boolean | null>(null);
+  const [kmReminder, setKmReminder] = useState<boolean | null>(null);
   const { permission, activate } = useNotificationPermission();
   const [upcoming, setUpcoming] = useState<{ count: number; next: string | null } | null>(null);
 
@@ -56,10 +57,25 @@ export default function NotificationsScreen() {
     useCallback(() => {
       loadUpcoming();
       getSetting<boolean>(db, SETTING_KEYS.monthlyCheck).then((on) => setMonthlyCheck(on === true));
+      // Promemoria dei km: acceso finché non lo si spegne (v1.4, P63).
+      getSetting<boolean>(db, SETTING_KEYS.kmReminder).then((on) => setKmReminder(on !== false));
       // dataVersion: dopo ogni modifica le notifiche vengono riprogrammate
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loadUpcoming, db, dataVersion]),
   );
+
+  const toggleKmReminder = async () => {
+    const on = !kmReminder;
+    setKmReminder(on);
+    try {
+      await setSetting(db, SETTING_KEYS.kmReminder, on);
+      await requestReschedule(db);
+      await loadUpcoming();
+    } catch (e) {
+      setKmReminder(!on);
+      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const toggleMonthlyCheck = async () => {
     const on = !monthlyCheck;
@@ -127,6 +143,18 @@ export default function NotificationsScreen() {
         {permission === 'da_chiedere' ? <Button label="Consenti le notifiche" icon="notifications" onPress={enable} /> : null}
         {permission === 'negato' ? (
           <Button label="Apri impostazioni di sistema" icon="settings" onPress={() => Linking.openSettings()} />
+        ) : null}
+      </Card>
+
+      <Card style={{ gap: SPACING.sm }}>
+        <AppText variant="subtitle">Promemoria dei km</AppText>
+        {kmReminder !== null ? (
+          <CheckRow
+            label="Ricordami di aggiornare i km"
+            subtitle="Se non inserisci i km di un'auto da 30 giorni, un avviso; toccandolo si apre «Aggiorna km». Solo per le auto con lavori a km."
+            checked={kmReminder}
+            onToggle={toggleKmReminder}
+          />
         ) : null}
       </Card>
 

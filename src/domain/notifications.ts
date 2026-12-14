@@ -15,6 +15,7 @@
  * - per un piano solo gli eventi con data ≤ D_eff, più i promemoria dopo D_eff;
  * - scadenze superate o probabilmente raggiunte: ogni 7 giorni (i prossimi 8);
  * - km non aggiornati (veicoli con piani a km attivi e completi): ultima lettura + 30 giorni, poi ogni 30 (i prossimi 3);
+ *   si spegne in Impostazioni → Notifiche (v1.4, P63); da solo, toccandolo si apre «Aggiorna km» di quell'auto;
  * - niente eventi nel passato; un evento di oggi solo se sono le 9:00 non sono ancora passate;
  * - entro 400 giorni, al massimo 60 notifiche (le più vicine);
  * - piani e scadenze "da completare", piani disattivati e veicoli archiviati: nessuna notifica;
@@ -102,9 +103,10 @@ export interface PlannedNotification {
   vehicleId: string;
   /**
    * Cosa apre toccandola, secondo il primo avviso: 'scadenze' le Scadenze del veicolo, 'backup'
-   * Backup e ripristino, 'controlli' (il controllo del mese) la Home.
+   * Backup e ripristino, 'controlli' (il controllo del mese) la Home, 'km' (solo se è l'unico
+   * avviso, v1.4) «Aggiorna km» del veicolo.
    */
-  kind: 'scadenze' | 'backup' | 'controlli';
+  kind: 'scadenze' | 'backup' | 'controlli' | 'km';
 }
 
 /** Dati per il promemoria di backup (SPEC.md §7.5). */
@@ -122,8 +124,8 @@ interface NotificationEvent {
   order: number;
   text: string;
   vehicleId: string;
-  /** Solo per il controllo del mese e il backup, che non sono di un veicolo. */
-  kind?: 'backup' | 'controlli';
+  /** Controllo del mese e backup (non sono di un veicolo) e promemoria dei km. */
+  kind?: 'backup' | 'controlli' | 'km';
 }
 
 /** I controlli del mese, scelti dall'utente il 13/12/2026. */
@@ -235,7 +237,13 @@ function dateWarnings(
   }));
 }
 
-function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today: IsoDate, from: IsoDate): NotificationEvent[] {
+function vehicleEvents(
+  vehicle: NotificationVehicle,
+  vehicleIndex: number,
+  today: IsoDate,
+  from: IsoDate,
+  kmReminders: boolean,
+): NotificationEvent[] {
   const events: NotificationEvent[] = [];
   let order = 0;
   const push = (date: IsoDate, text: string, itemOrder: number) =>
@@ -330,11 +338,13 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
     }
   }
 
-  // Km non aggiornati: solo se il veicolo ha piani a km attivi e completi.
-  if (hasKmPlans && km.last) {
+  // Km non aggiornati: solo se il veicolo ha piani a km attivi e completi (e il promemoria è acceso).
+  if (kmReminders && hasKmPlans && km.last) {
     const itemOrder = order++;
     const text = `${vehicle.name} · Aggiorna i km: ultimo dato del ${formatDate(km.last.date)}`;
-    for (const date of periodic(km.last.date, KM_REMINDER_EVERY_DAYS, KM_REMINDERS, from)) push(date, text, itemOrder);
+    for (const date of periodic(km.last.date, KM_REMINDER_EVERY_DAYS, KM_REMINDERS, from)) {
+      events.push({ date, vehicleIndex, order: itemOrder, text, vehicleId: vehicle.id, kind: 'km' });
+    }
   }
 
   return events;
@@ -344,19 +354,21 @@ function vehicleEvents(vehicle: NotificationVehicle, vehicleIndex: number, today
  * Le notifiche da programmare, una per giorno, ordinate per data.
  * @param now istante attuale secondo l'orologio VERO del telefono
  * @param monthlyCheck true se il controllo del mese è acceso (Impostazioni → Notifiche)
+ * @param kmReminders false se il promemoria dei km è spento (Impostazioni → Notifiche, v1.4)
  */
 export function planNotifications(
   vehicles: readonly NotificationVehicle[],
   now: Date,
   backup: BackupReminderInput | null = null,
   monthlyCheck = false,
+  kmReminders = true,
 ): PlannedNotification[] {
   const today = toIsoDate(now);
   const from = firstSchedulableDate(now);
   const until = plusDays(today, HORIZON_DAYS);
 
   const events = vehicles
-    .flatMap((v, i) => (v.archived ? [] : vehicleEvents(v, i, today, from)))
+    .flatMap((v, i) => (v.archived ? [] : vehicleEvents(v, i, today, from, kmReminders)))
     .concat(monthlyCheck ? monthlyCheckEvents(vehicles.filter((v) => !v.archived).map((v) => v.name), from, until) : [])
     .concat(backup ? backupEvents(backup, from) : [])
     .filter((e) => e.date >= from && e.date <= until)
@@ -378,11 +390,17 @@ export function planNotifications(
   return [...byDay.entries()].slice(0, MAX_NOTIFICATIONS).map(([date, list]) => {
     const lines = list.map((e) => e.text);
     const single = lines.length === 1;
-    const kind = list[0].kind ?? 'scadenze';
+    // Il promemoria dei km apre «Aggiorna km» solo da solo: insieme ad altri avvisi, le Scadenze.
+    const first = list[0].kind ?? 'scadenze';
+    const kind = first === 'km' && !single ? 'scadenze' : first;
     // Il controllo del mese da solo: titolo corto, le auto e i controlli sotto.
     const monthlyAlone = single && kind === 'controlli';
     const singleBody =
-      kind === 'backup' ? 'Tocca per salvare i tuoi dati.' : 'Tocca per vedere le scadenze.';
+      kind === 'backup'
+        ? 'Tocca per salvare i tuoi dati.'
+        : kind === 'km'
+          ? 'Tocca per aggiornarli.'
+          : 'Tocca per vedere le scadenze.';
     return {
       id: `ag-${date}`,
       date,

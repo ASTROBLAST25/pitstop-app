@@ -23,7 +23,7 @@ import { CHANNEL_ID, ensureChannel, getPermission, TEST_NOTIFICATION_ID } from '
 /** Dati allegati a ogni notifica: servono quando la si tocca. */
 export interface DueNotificationData {
   /** 'scadenze': apre le Scadenze del veicolo; 'backup': apre Backup e ripristino; 'controlli': apre la Home. */
-  kind: 'scadenze' | 'backup' | 'controlli';
+  kind: 'scadenze' | 'backup' | 'controlli' | 'km';
   vehicleId: string;
 }
 
@@ -59,7 +59,8 @@ async function rescheduleNow(db: Db): Promise<RescheduleResult> {
     firstLaunchDoneAt: await getSetting<string>(db, SETTING_KEYS.firstLaunchDoneAt),
   };
   const monthlyCheck = (await getSetting<boolean>(db, SETTING_KEYS.monthlyCheck)) === true;
-  const planned = planNotifications(await loadNotificationVehicles(db), instant, backup, monthlyCheck);
+  const kmReminders = (await getSetting<boolean>(db, SETTING_KEYS.kmReminder)) !== false;
+  const planned = planNotifications(await loadNotificationVehicles(db), instant, backup, monthlyCheck, kmReminders);
   let scheduled = 0;
   for (const n of planned) {
     const date = triggerDate(n);

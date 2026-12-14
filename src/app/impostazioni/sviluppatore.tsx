@@ -96,7 +96,11 @@ export default function DeveloperScreen() {
   // Per la prova del tocco si usa, se c'è, un veicolo diverso da quello selezionato.
   const tapTestVehicle = activeVehicles.find((v) => v.id !== selectedVehicle?.id) ?? selectedVehicle;
 
-  const testNotification = async (minutes: number, dueForVehicle?: { id: string; name: string }) => {
+  const testNotification = async (
+    minutes: number,
+    dueForVehicle?: { id: string; name: string },
+    kind: 'scadenze' | 'km' = 'scadenze',
+  ) => {
     try {
       let p = await getPermission();
       if (p !== 'concesso') {
@@ -108,7 +112,7 @@ export default function DeveloperScreen() {
         notify('Notifiche non consentite', "Consenti le notifiche a PitStop (dev), poi riprova.", 'warning');
         return;
       }
-      setTestAt(await scheduleTestNotification(minutes, dueForVehicle));
+      setTestAt(await scheduleTestNotification(minutes, dueForVehicle, kind));
       setScheduled(await listScheduled());
     } catch (error) {
       notify('Non riuscito', error instanceof Error ? error.message : String(error));
@@ -241,6 +245,14 @@ export default function DeveloperScreen() {
             icon="touch_app"
             variant="secondary"
             onPress={() => testNotification(1, { id: tapTestVehicle.id, name: tapTestVehicle.name })}
+          />
+        ) : null}
+        {tapTestVehicle ? (
+          <Button
+            label={`Promemoria km tra 1 minuto (${tapTestVehicle.name})`}
+            icon="speed"
+            variant="secondary"
+            onPress={() => testNotification(1, { id: tapTestVehicle.id, name: tapTestVehicle.name }, 'km')}
           />
         ) : null}
       </Card>

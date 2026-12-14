@@ -41,7 +41,7 @@ export function useNotificationSync(): void {
 
 function isDueData(data: unknown): data is DueNotificationData {
   const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : null;
-  return kind === 'scadenze' || kind === 'backup' || kind === 'controlli';
+  return kind === 'scadenze' || kind === 'backup' || kind === 'controlli' || kind === 'km';
 }
 
 export function useNotificationTap(): void {
@@ -74,6 +74,11 @@ export function useNotificationTap(): void {
         await selectVehicle(data.vehicleId);
       } catch {
         // veicolo non più presente: resta quello selezionato
+      }
+      // Promemoria dei km da solo (v1.4, P63): si apre «Aggiorna km» di quell'auto.
+      if (data.kind === 'km') {
+        router.navigate('/km');
+        return;
       }
       router.navigate('/scadenze');
     })();

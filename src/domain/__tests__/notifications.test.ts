@@ -425,3 +425,24 @@ describe('tagliando: un avviso solo (v1.1, scelta dell\'utente del 09/12/2026)',
     expect(lineOn(inactive, '2027-01-30', 'Olio')).toBe('Punto · Olio motore e filtro olio tra 30 giorni (01/03/2027)');
   });
 });
+
+describe('promemoria dei km (v1.4, P63)', () => {
+  it('da solo apre «Aggiorna km» del veicolo', () => {
+    const list = planNotifications([vehicle({ readings: READINGS_A, plans: [PLAN_A] })], NOW);
+    const day = list.find((n) => n.date === '2026-12-31');
+    expect(day?.kind).toBe('km');
+    expect(day?.body).toBe('Tocca per aggiornarli.');
+  });
+
+  it('insieme ad altri avvisi apre le Scadenze', () => {
+    const list = planNotifications([vehicle({ readings: READINGS_A, plans: [PLAN_A], deadlines: [REVISION_C] })], NOW);
+    expect(list.find((n) => n.date === '2027-03-01')?.kind).toBe('scadenze');
+  });
+
+  it('spento: nessun promemoria dei km, gli altri avvisi restano', () => {
+    const on = planNotifications([vehicle({ readings: READINGS_A, plans: [PLAN_A], deadlines: [REVISION_C] })], NOW);
+    const off = planNotifications([vehicle({ readings: READINGS_A, plans: [PLAN_A], deadlines: [REVISION_C] })], NOW, null, false, false);
+    expect(datesWith(off, 'Aggiorna i km')).toEqual([]);
+    expect(off.flatMap((n) => n.lines)).toEqual(on.flatMap((n) => n.lines).filter((l) => !l.includes('Aggiorna i km')));
+  });
+});
