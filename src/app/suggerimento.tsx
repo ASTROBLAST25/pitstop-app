@@ -8,16 +8,19 @@
  * il file errori-pitstop.txt.
  * Se si esce dopo aver scritto o scelto qualcosa, e prima di aver aperto la posta, chiede
  * "Uscire senza inviare?" (Resta / Esci).
+ * Tornati dalla posta, la pagina si chiude da sola (14/12/2026): Android non dice se il messaggio è
+ * partito o è stato annullato, ma chi ha premuto «Invia» ha finito qui.
  */
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Image } from 'expo-image';
 import * as MailComposer from 'expo-mail-composer';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { notify, toast } from '@/components/confirm';
-import { useUnsavedGuard } from '@/components/unsaved';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { AppText, Button, Card, CheckRow, ChoiceField, Screen, TextField } from '@/components/ui';
 import {
   FEEDBACK_EMAIL,
@@ -92,7 +95,10 @@ export default function FeedbackScreen() {
         attachments,
       });
       setHandedOff(snapshot);
-      toast('Controlla il messaggio e invialo dalla posta');
+      toast('Grazie per il feedback');
+      allowExit();
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
     } catch {
       notify('Posta non aperta', `Non sono riuscito ad aprire la posta. Puoi scrivere a ${FEEDBACK_EMAIL}.`);
     } finally {
