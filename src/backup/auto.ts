@@ -58,3 +58,27 @@ export function isBackupOld(lastBackupAt: string | null, firstLaunchDoneAt: stri
   const time = Date.parse(anchor);
   return !Number.isNaN(time) && now.getTime() - time >= 30 * DAY_MS;
 }
+
+/** Backup prima dell'aggiornamento (v1.4, SPEC.md P64): non si propone se l'ultimo è recente. */
+export const RECENT_BACKUP_HOURS = 24;
+
+/** true se l'ultimo backup (di qualsiasi tipo) è di meno di 24 ore fa. Un orario nel futuro non conta. */
+export function isBackupRecent(lastBackupAt: string | null, now: Date): boolean {
+  if (!lastBackupAt) return false;
+  const time = Date.parse(lastBackupAt);
+  if (Number.isNaN(time)) return false;
+  const age = now.getTime() - time;
+  return age >= 0 && age < RECENT_BACKUP_HOURS * 60 * 60 * 1000;
+}
+
+/** "oggi alle 10:30", "ieri alle 22:10", altrimenti "07/12/2026 alle 18:30" (ora del telefono). */
+export function describeBackupMoment(iso: string, now: Date): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const time = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  const dayKey = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (dayKey(d) === dayKey(now)) return `oggi alle ${time}`;
+  if (dayKey(d) === dayKey(yesterday)) return `ieri alle ${time}`;
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} alle ${time}`;
+}

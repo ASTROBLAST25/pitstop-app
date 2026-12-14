@@ -236,6 +236,35 @@ export async function backupToDriveNow(db: Db): Promise<void> {
   await exclusive('drive', () => runDriveBackup(db));
 }
 
+// ---------------------------------------------------------------- backup prima dell'aggiornamento
+
+/** Dove va il backup prima dell'aggiornamento (v1.4, SPEC.md P64): Drive se è collegato, se no il telefono. */
+export async function updateBackupTarget(db: Db): Promise<'drive' | 'telefono'> {
+  const email = isDriveConfigured() ? await getSetting<string>(db, SETTING_KEYS.driveAccountEmail) : null;
+  return email ? 'drive' : 'telefono';
+}
+
+/** Ultimo backup riuscito di qualsiasi tipo (ISO 8601), o null. */
+export async function lastBackupAt(db: Db): Promise<string | null> {
+  return getSetting<string>(db, SETTING_KEYS.lastBackupAt);
+}
+
+export type UpdateBackupResult = { where: 'drive' } | { where: 'telefono'; folder: string };
+
+/**
+ * «Fai un backup e aggiorna»: su Drive se è collegato, se no nella cartella dei backup del telefono
+ * (la prima volta si sceglie).
+ * @returns null se l'utente ha chiuso la scelta della cartella: il backup non è stato fatto
+ */
+export async function backupBeforeUpdate(db: Db): Promise<UpdateBackupResult | null> {
+  if ((await updateBackupTarget(db)) === 'drive') {
+    await backupToDriveNow(db);
+    return { where: 'drive' };
+  }
+  const saved = await saveBackupToPhone(db, false);
+  return saved ? { where: 'telefono', folder: saved.folder } : null;
+}
+
 async function onWifi(): Promise<boolean> {
   try {
     const state = await Network.getNetworkStateAsync();
