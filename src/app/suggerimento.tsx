@@ -4,6 +4,8 @@
  * dalla galleria. "Invia" apre l'app di posta con tutto pronto: indirizzo di PitStop, oggetto, testo con
  * versione dell'app, modello del telefono e versione di Android, screenshot in allegato. L'invio vero
  * si fa dalla posta. Nessun dato delle auto.
+ * v1.4 (P65): se ci sono errori registrati, la spunta «Allega gli errori registrati (N)» aggiunge
+ * il file errori-pitstop.txt.
  * Se si esce dopo aver scritto o scelto qualcosa, e prima di aver aperto la posta, chiede
  * "Uscire senza inviare?" (Resta / Esci).
  */
@@ -16,7 +18,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { notify, toast } from '@/components/confirm';
 import { useUnsavedGuard } from '@/components/unsaved';
-import { AppText, Button, Card, ChoiceField, Screen, TextField } from '@/components/ui';
+import { AppText, Button, Card, CheckRow, ChoiceField, Screen, TextField } from '@/components/ui';
 import {
   FEEDBACK_EMAIL,
   FEEDBACK_KINDS,
@@ -29,6 +31,7 @@ import {
   type FeedbackErrors,
   type FeedbackKind,
 } from '@/domain/feedback';
+import { readErrors, writeErrorReport } from '@/storage/error-log';
 import { pickFromGallery } from '@/storage/pick-photos';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -48,6 +51,9 @@ export default function FeedbackScreen() {
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [errors, setErrors] = useState<FeedbackErrors>({});
   const [busy, setBusy] = useState(false);
+  // Errori registrati sul telefono (letti una volta all'apertura) e spunta per allegarli.
+  const [errorCount] = useState(() => readErrors().length);
+  const [attachErrors, setAttachErrors] = useState(false);
   /** Il messaggio così com'era quando si è aperta la posta: uscire dopo non chiede niente. */
   const [handedOff, setHandedOff] = useState<string | null>(null);
   const device = deviceInfo();
@@ -77,11 +83,13 @@ export default function FeedbackScreen() {
         notify('Nessuna app di posta', `Sul telefono non c'è un'app di posta. Puoi scrivere a ${FEEDBACK_EMAIL} da un altro dispositivo.`);
         return;
       }
+      const withErrors = attachErrors && errorCount > 0;
+      const attachments = [...(screenshot ? [screenshot] : []), ...(withErrors ? [writeErrorReport()] : [])];
       await MailComposer.composeAsync({
         recipients: [FEEDBACK_EMAIL],
         subject: feedbackSubject(kind, device.appVersion),
-        body: feedbackBody(text, device, screenshot !== null),
-        attachments: screenshot ? [screenshot] : [],
+        body: feedbackBody(text, device, screenshot !== null, withErrors ? errorCount : 0),
+        attachments,
       });
       setHandedOff(snapshot);
       toast('Controlla il messaggio e invialo dalla posta');
@@ -145,6 +153,15 @@ export default function FeedbackScreen() {
           <Button label="Aggiungi uno screenshot" icon="add_photo_alternate" variant="secondary" onPress={addScreenshot} />
         )}
       </View>
+
+      {errorCount > 0 ? (
+        <CheckRow
+          label={`Allega gli errori registrati (${errorCount})`}
+          subtitle="Aiutano a capire cosa è andato storto. Li vedi prima in Impostazioni → Informazioni → Errori registrati."
+          checked={attachErrors}
+          onToggle={() => setAttachErrors((on) => !on)}
+        />
+      ) : null}
 
       <Card style={styles.info}>
         <AppText variant="label">Insieme al messaggio</AppText>

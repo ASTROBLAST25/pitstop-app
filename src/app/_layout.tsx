@@ -8,7 +8,7 @@
  * "configura" è fuori dai due gruppi: serve sia al primo avvio sia dalla scheda Scadenze.
  * Anche Backup e Ripristina da Drive sono fuori: dal benvenuto si può ripristinare un backup.
  */
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, ThemeProvider, usePathname } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -25,10 +25,13 @@ import { useNotificationSync, useNotificationTap } from '@/notifications/hooks';
 import { LockProvider, useLock } from '@/security/lock';
 import { AppStateProvider, useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
+import { installErrorLogger, setCurrentScreen } from '@/storage/error-log';
 import { ThemePreferenceProvider, useThemePreference } from '@/theme/preference';
 import { usePalette } from '@/theme/use-palette';
 
 SplashScreen.preventAutoHideAsync();
+// Registro degli errori (v1.4, P65): attivo prima di tutto il resto.
+installErrorLogger();
 
 export default function RootLayout() {
   const scheme = useColorScheme();
@@ -76,6 +79,9 @@ function RootNavigator() {
   // La schermata iniziale resta finché non si sa se l'app è bloccata (niente dati intravisti)
   // e quale tema usare (niente lampo del tema sbagliato).
   const started = ready && lock.loaded && theme.loaded;
+  // Schermata aperta: va nel registro degli errori se qualcosa si rompe.
+  const pathname = usePathname();
+  useEffect(() => setCurrentScreen(pathname), [pathname]);
   // Notifiche delle scadenze: riprogrammazione e apertura della scheda Scadenze al tocco.
   useNotificationSync();
   useNotificationTap();
@@ -115,6 +121,7 @@ function RootNavigator() {
             <Stack.Screen name="aggiornamento" options={{ title: 'Aggiornamento' }} />
             <Stack.Screen name="tutorial" options={{ headerShown: false }} />
             <Stack.Screen name="suggerimento" options={{ title: 'Feedback' }} />
+            <Stack.Screen name="errori" options={{ title: 'Errori registrati' }} />
             <Stack.Screen name="foto-auto" options={{ title: "Foto dell'auto" }} />
             <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
             <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />

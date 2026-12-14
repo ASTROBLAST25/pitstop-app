@@ -5,6 +5,7 @@
  * - Backup: simula un ripristino interrotto (M-09), un backup vecchio di 31 giorni,
  *   un backup su Drive di 8 giorni fa (per far partire il backup automatico).
  * - Aggiornamento da GitHub: apre la pagina dell'aggiornamento con l'ultima Release (P59).
+ * - Errore di prova: un errore non gestito, per il registro degli errori (P65).
  * - Ripeti primo avvio.
  * - Cancella tutti i dati.
  */
@@ -290,6 +291,17 @@ export default function DeveloperScreen() {
           se è più vecchia: il file è dell&apos;app vera, quindi non confermare l&apos;installazione.
         </AppText>
         <Button label="Prova la pagina di aggiornamento" icon="system_update" variant="secondary" onPress={tryUpdatePage} />
+        <Button
+          label="Simula un errore"
+          icon="bug_report"
+          variant="secondary"
+          onPress={() =>
+            // Fuori dal tocco, come un errore vero non gestito: finisce nel registro (P65).
+            setTimeout(() => {
+              throw new Error('Errore di prova dagli strumenti sviluppatore');
+            }, 0)
+          }
+        />
       </Card>
 
       <View style={{ gap: SPACING.sm }}>

@@ -52,7 +52,7 @@ export function feedbackSubject(kind: FeedbackKind, appVersion: string): string 
 }
 
 /** Il testo dell'email: il messaggio e, sotto, i dati del telefono. */
-export function feedbackBody(text: string, device: FeedbackDevice, hasScreenshot: boolean): string {
+export function feedbackBody(text: string, device: FeedbackDevice, hasScreenshot: boolean, errorCount = 0): string {
   return [
     text.trim(),
     '',
@@ -61,6 +61,7 @@ export function feedbackBody(text: string, device: FeedbackDevice, hasScreenshot
     `Telefono: ${device.phoneModel ?? 'non indicato'}`,
     `Android: ${device.androidVersion ?? 'non indicato'}`,
     ...(hasScreenshot ? ['Screenshot: in allegato'] : []),
+    ...(errorCount > 0 ? [`Errori registrati: ${errorCount}, in allegato (errori-pitstop.txt)`] : []),
   ].join('\n');
 }
 

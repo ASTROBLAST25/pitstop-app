@@ -6,8 +6,8 @@
  * Dalla v1.2 anche "Rivedi il tutorial" (P60) e "Cerca aggiornamenti" (P59, solo nell'app vera): chiede a GitHub se c'è una versione più nuova.
  */
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { toast } from '@/components/confirm';
@@ -18,6 +18,7 @@ import { getDataStats } from '@/db/services';
 import { APP_NAME } from '@/domain/app-name';
 import { groupThousands } from '@/domain/format';
 import { checkForUpdateNow } from '@/state/update-check';
+import { readErrors } from '@/storage/error-log';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -43,6 +44,9 @@ export default function AboutScreen() {
   /** "Cerca aggiornamenti": la scritta sotto il titolo (null = quella di base). */
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  // Errori registrati (v1.4, P65): si rileggono tornando qui, dopo "Cancella".
+  const [errorCount, setErrorCount] = useState(0);
+  useFocusEffect(useCallback(() => setErrorCount(readErrors().length), []));
 
   useEffect(() => {
     let active = true;
@@ -109,6 +113,12 @@ export default function AboutScreen() {
           onPress={() => router.push('/suggerimento')}
         />
         <ListRow icon="school" title="Rivedi il tutorial" subtitle="Le schede dell'app spiegate in breve" onPress={() => router.push('/tutorial')} />
+        <ListRow
+          icon="bug_report"
+          title={`Errori registrati · ${errorCount === 0 ? 'nessuno' : errorCount}`}
+          subtitle="Cosa è successo quando l'app è andata in errore"
+          onPress={() => router.push('/errori')}
+        />
         {/* Solo nell'app vera: in "PitStop (dev)" c'è il pulsante di prova negli strumenti sviluppatore. */}
         {__DEV__ ? null : (
           <ListRow

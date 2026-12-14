@@ -35,3 +35,9 @@ test('modello del telefono senza ripetere la marca', () => {
   expect(phoneModelText('Xiaomi', null)).toBe('Xiaomi');
   expect(phoneModelText(null, '  ')).toBeNull();
 });
+
+it('con gli errori registrati allegati (P65)', () => {
+  const body = feedbackBody('Si chiude', { appVersion: '1.4.0', phoneModel: null, androidVersion: null }, false, 2);
+  expect(body.endsWith('Errori registrati: 2, in allegato (errori-pitstop.txt)')).toBe(true);
+  expect(feedbackBody('Si chiude', { appVersion: '1.4.0', phoneModel: null, androidVersion: null }, false)).not.toContain('Errori');
+});
