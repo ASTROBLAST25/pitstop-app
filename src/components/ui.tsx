@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type ColorValue,
   type KeyboardTypeOptions,
@@ -29,7 +30,19 @@ export type IconName = NonNullable<Extract<ComponentProps<typeof SymbolView>['na
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: ColorValue }) {
   const palette = usePalette();
-  return <SymbolView name={{ android: name }} size={size} tintColor={color ?? palette.text} />;
+  // Su Android il simbolo è un carattere: cresce con la dimensione del testo scelta nel telefono
+  // (es. 110%), mentre il riquadro di SymbolView resta di `size`. Il carattere sbordava a destra e
+  // in basso e l'icona non era centrata (nei cerchi si vedeva). Il riquadro cresce allo stesso modo.
+  const { fontScale } = useWindowDimensions();
+  const box = size * fontScale;
+  return (
+    <SymbolView
+      name={{ android: name }}
+      size={size}
+      tintColor={color ?? palette.text}
+      style={{ width: box, height: box }}
+    />
+  );
 }
 
 /* ---------- Testo ---------- */
