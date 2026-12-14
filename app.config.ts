@@ -127,6 +127,8 @@ const config: ExpoConfig = {
     ],
     // Il tocco sul widget apre Scadenze anche se Android ha chiuso l'app (vedi il file del plugin).
     './plugins/with-new-intent',
+    // Scorciatoie dall'icona dell'app (v1.4, SPEC.md P66): + Rifornimento, + Intervento, Aggiorna km, Scadenze.
+    './plugins/with-shortcuts',
     // App vera firmata con la chiave personale; le password restano fuori dal progetto (SPEC.md §14.5).
     './plugins/with-release-signing',
   ],

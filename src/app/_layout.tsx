@@ -122,6 +122,7 @@ function RootNavigator() {
             <Stack.Screen name="tutorial" options={{ headerShown: false }} />
             <Stack.Screen name="suggerimento" options={{ title: 'Feedback' }} />
             <Stack.Screen name="errori" options={{ title: 'Errori registrati' }} />
+            <Stack.Screen name="scorciatoia/[azione]" options={{ headerShown: false, animation: 'none' }} />
             <Stack.Screen name="foto-auto" options={{ title: "Foto dell'auto" }} />
             <Stack.Screen name="impostazioni/sviluppatore" options={{ title: 'Strumenti sviluppatore' }} />
             <Stack.Screen name="impostazioni/notifiche" options={{ title: 'Notifiche' }} />
