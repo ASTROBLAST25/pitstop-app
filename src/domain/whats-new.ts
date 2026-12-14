@@ -32,6 +32,47 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.4.0',
+    items: [
+      {
+        icon: 'photo_camera',
+        accent: 'blue',
+        title: "Foto dell'auto",
+        text: "Dai una foto alla tua auto: la vedi in Home, nel widget e nel report PDF. Tocca il cerchio accanto al nome in Home, oppure Modifica veicolo → «Foto dell'auto».",
+      },
+      {
+        icon: 'mail',
+        accent: 'pink',
+        title: 'Feedback',
+        text: "Hai trovato un problema o hai un'idea? Impostazioni → Informazioni, «Invia un feedback»: scrivi il messaggio, aggiungi se vuoi uno screenshot e si apre la posta già pronta.",
+      },
+      {
+        icon: 'touch_app',
+        accent: 'teal',
+        title: "Scorciatoie dall'icona",
+        text: "Tieni premuta l'icona di PitStop per aprire subito «+ Rifornimento», «+ Intervento», «Aggiorna km» o «Scadenze».",
+      },
+      {
+        icon: 'backup',
+        accent: 'indigo',
+        title: 'Backup prima di aggiornare',
+        text: "Quando arriva una versione nuova, se l'ultimo backup è di più di un giorno fa PitStop ti propone «Fai un backup e aggiorna».",
+      },
+      {
+        icon: 'warning',
+        accent: 'brown',
+        title: 'I backup della 1.4 vanno aperti con la 1.4',
+        text: "Da questa versione il backup contiene anche la foto dell'auto: per ripristinarlo su un altro telefono, installa lì PitStop 1.4 o più nuova.",
+      },
+      {
+        icon: 'tune',
+        accent: 'slate',
+        title: 'Piccoli miglioramenti',
+        text: "Il promemoria «Aggiorna i km» si spegne in Impostazioni → Notifiche e, toccandolo, di solito apre subito «Aggiorna km». Cambiando la data di un lavoro, PitStop ti invita a registrare l'intervento. Gli errori dell'app restano in Impostazioni → Informazioni e puoi allegarli al feedback.",
+      },
+    ],
+  },
+  {
     version: '1.3.0',
     items: [
       {
