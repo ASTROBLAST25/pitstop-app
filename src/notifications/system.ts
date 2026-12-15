@@ -96,6 +96,31 @@ export async function scheduleTestNotification(
 }
 
 /** "Invia notifica di prova" (schermata Notifiche): arriva subito, sul canale "Scadenze". */
+/** Identificativo della notifica di nuova versione (v1.5, P75): non comincia con "ag-". */
+export const UPDATE_NOTIFICATION_ID = 'pitstop-aggiornamento';
+
+/**
+ * Notifica «È disponibile PitStop 1.x» (v1.5, SPEC.md P75), mandata dal lavoro ad app chiusa.
+ * Nei dati la versione, per aprire la pagina dell'aggiornamento quando la si tocca.
+ */
+export async function presentUpdateNotification(release: {
+  version: string;
+  apkUrl: string;
+  apkBytes: number;
+  notes: readonly string[];
+}): Promise<void> {
+  await ensureChannel();
+  await Notifications.scheduleNotificationAsync({
+    identifier: UPDATE_NOTIFICATION_ID,
+    content: {
+      title: `È disponibile ${APP_NAME} ${release.version.replace(/\.0$/, '')}`,
+      body: 'Tocca per vedere le novità e aggiornare.',
+      data: { kind: 'aggiornamento', release: { ...release, notes: [...release.notes] } },
+    },
+    trigger: { channelId: CHANNEL_ID },
+  });
+}
+
 export async function sendTestNotificationNow(): Promise<void> {
   await ensureChannel();
   await Notifications.scheduleNotificationAsync({

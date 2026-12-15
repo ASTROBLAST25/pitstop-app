@@ -5,6 +5,7 @@
  * - Backup: simula un ripristino interrotto (M-09), un backup vecchio di 31 giorni,
  *   un backup su Drive di 8 giorni fa (per far partire il backup automatico).
  * - Aggiornamento da GitHub: apre la pagina dell'aggiornamento con l'ultima Release (P59).
+ * - Lavoro ad app chiusa (v1.5, P75): lo fa partire subito; manda la notifica di una versione finta.
  * - Errore di prova: un errore non gestito, per il registro degli errori (P65).
  * - Ripeti primo avvio.
  * - Cancella tutti i dati.
@@ -31,6 +32,8 @@ import {
   type PermissionState,
   type ScheduledInfo,
 } from '@/notifications/system';
+import { runBackgroundWorkNow } from '@/background/task';
+import { presentUpdateNotification } from '@/notifications/system';
 import { useAppState } from '@/state/app-state';
 import { fetchLatestRelease, offerRelease } from '@/state/update-check';
 import { deleteAllPhotos } from '@/storage/photos';
@@ -184,6 +187,31 @@ export default function DeveloperScreen() {
     }
   };
 
+  /** Lavoro ad app chiusa (P75): lo stesso lavoro, subito (backup su Drive se le regole lo chiedono). */
+  const runBackgroundNow = async () => {
+    const outcome = await runBackgroundWorkNow();
+    if (!outcome.ran) {
+      notify('Lavoro non fatto', `Motivo: ${outcome.reason.replace('_', ' ')}.`, 'warning');
+      return;
+    }
+    toast(outcome.backup ? 'Fatto: backup su Drive salvato.' : 'Fatto: il backup su Drive non serviva (o non è riuscito: guarda Backup).');
+  };
+
+  /** Notifica di nuova versione (P75) con una versione finta: toccandola si apre la pagina dell'aggiornamento. */
+  const fakeUpdateNotification = async () => {
+    try {
+      await presentUpdateNotification({
+        version: '1.9.0',
+        apkUrl: 'https://github.com/ASTROBLAST25/pitstop-app/releases/download/v1.9/PitStop-v1.9.apk',
+        apkBytes: 0,
+        notes: ['Versione finta per provare la notifica: non aggiornare.'],
+      });
+      toast('Notifica mandata: toccala dalla tendina delle notifiche.');
+    } catch (error) {
+      notify('Notifica non mandata', error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const wipe = async () => {
     const ok = await confirm(
       'Cancellare tutti i dati?',
@@ -282,6 +310,16 @@ export default function DeveloperScreen() {
         <Button label="Simula interruzione del ripristino" icon="sync_problem" variant="secondary" onPress={interruptRestore} />
         <Button label="Ultimo backup 31 giorni fa" icon="history" variant="secondary" onPress={oldBackup} />
         <Button label="Ultimo backup su Drive 8 giorni fa" icon="cloud_sync" variant="secondary" onPress={oldDriveBackup} />
+      </Card>
+
+      <Card style={{ gap: SPACING.md }}>
+        <AppText variant="subtitle">Lavoro ad app chiusa</AppText>
+        <AppText variant="caption">
+          Android lo fa partire da solo circa ogni 12 ore, solo ad app chiusa. Qui lo stesso lavoro parte subito, con
+          l&apos;app aperta. Nell&apos;app di prova non controlla GitHub: la notifica si prova con una versione finta.
+        </AppText>
+        <Button label="Fai partire il lavoro adesso" icon="sync" variant="secondary" onPress={runBackgroundNow} />
+        <Button label="Notifica di una versione finta" icon="notifications" variant="secondary" onPress={fakeUpdateNotification} />
       </Card>
 
       <Card style={{ gap: SPACING.md }}>

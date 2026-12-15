@@ -16,6 +16,7 @@ import { useEffect } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useBackgroundWork } from '@/background/hooks';
 import { useAutoDriveBackup, useStartupNotice } from '@/backup/hooks';
 import { DialogHost } from '@/components/dialog-host';
 import { LockScreen } from '@/components/lock-screen';
@@ -86,6 +87,7 @@ function RootNavigator() {
   useNotificationSync();
   useNotificationTap();
   useAutoDriveBackup();
+  useBackgroundWork();
   useStartupNotice();
 
   useEffect(() => {

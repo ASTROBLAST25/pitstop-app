@@ -115,6 +115,21 @@ export function shouldOffer(
   return !(snooze.version === latest.version && today < snooze.until);
 }
 
+/**
+ * Notifica di nuova versione ad app chiusa (v1.5, SPEC.md P75): una volta sola per ogni versione più
+ * nuova, e non per la versione che l'utente ha già visto e rimandato con «Non ora».
+ */
+export function shouldNotifyUpdate(
+  latest: LatestRelease | null,
+  currentVersion: string,
+  snooze: UpdateSnooze | null,
+  notifiedVersion: string | null,
+): boolean {
+  if (!latest || compareVersions(latest.version, currentVersion) <= 0) return false;
+  if (notifiedVersion === latest.version) return false;
+  return snooze?.version !== latest.version;
+}
+
 /** "38,9 MB". */
 export function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;

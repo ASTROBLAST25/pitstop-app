@@ -102,6 +102,8 @@ const config: ExpoConfig = {
     ],
     // Windows: CMake recente per i percorsi più lunghi di 260 caratteri (vedi il file del plugin).
     './plugins/with-cmake-version',
+    // Lavoro ad app chiusa (v1.5, SPEC.md P75): notifica di nuova versione e backup automatico su Drive.
+    'expo-background-task',
     // Widget "Prossime scadenze" dell'auto selezionata (v1.1, SPEC.md §9.7, P37). Solo sulla schermata
     // Home del telefono, non su quella di blocco. Si aggiorna ogni 3 ore e a ogni modifica fatta nell'app.
     [

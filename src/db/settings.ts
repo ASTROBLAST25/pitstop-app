@@ -58,6 +58,13 @@ export const SETTING_KEYS = {
   updateSnooze: 'update_snooze',
   /** Aggiornamento avviato con «Aggiorna» e non ancora installato (P71). */
   updatePending: 'update_pending',
+  /**
+   * Lavoro ad app chiusa (v1.5, P75): giorno dell'ultimo controllo di GitHub fatto in sottofondo
+   * (a parte da updateLastCheck, così all'apertura la pagina dell'aggiornamento si propone ancora) e
+   * ultima versione già annunciata con la notifica (una sola notifica per versione).
+   */
+  updateBackgroundCheck: 'update_background_check',
+  updateNotified: 'update_notified',
   /** Tutorial già visto (v1.2, SPEC.md P60). */
   tutorialSeen: 'tutorial_seen',
 } as const;
@@ -93,6 +100,8 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.updateLastCheck,
   SETTING_KEYS.updateSnooze,
   SETTING_KEYS.updatePending,
+  SETTING_KEYS.updateBackgroundCheck,
+  SETTING_KEYS.updateNotified,
   SETTING_KEYS.tutorialSeen,
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,

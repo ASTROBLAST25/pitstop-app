@@ -19,15 +19,14 @@ import { getContentUriAsync } from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { useEffect } from 'react';
 
+import { fetchLatestRelease } from '@/background/release';
 import type { Db } from '@/db/database';
 import { useDb } from '@/db/provider';
 import { deleteSetting, getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { today } from '@/domain/clock';
 import {
   canReuseDownload,
-  parseLatestRelease,
   parsePendingUpdate,
-  RELEASES_URL,
   shouldCheckToday,
   shouldOffer,
   snoozeFor,
@@ -40,7 +39,6 @@ import { compareVersions } from '@/domain/whats-new';
 
 import { currentAppVersion } from './whats-new';
 
-const TIMEOUT_MS = 15_000;
 const APK_FILE_NAME = 'PitStop-aggiornamento.apk';
 /** FLAG_GRANT_READ_URI_PERMISSION: l'installazione di Android può leggere il file scaricato. */
 const GRANT_READ = 1;
@@ -63,22 +61,8 @@ export function getOfferedRelease(): LatestRelease | null {
   return offered;
 }
 
-/** Chiede a GitHub l'ultima Release. Errore se non c'è connessione o GitHub non risponde. */
-export async function fetchLatestRelease(): Promise<LatestRelease | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const response = await fetch(RELEASES_URL, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'PitStop' },
-      signal: controller.signal,
-    });
-    if (response.status === 404) return null; // nessuna Release pubblicata
-    if (!response.ok) throw new Error(`GitHub ha risposto ${response.status}`);
-    return parseLatestRelease(await response.json());
-  } finally {
-    clearTimeout(timer);
-  }
-}
+// La richiesta a GitHub sta in background/release.ts: la usa anche il lavoro ad app chiusa (v1.5, P75).
+export { fetchLatestRelease };
 
 /** Prepara la pagina /aggiornamento con questa versione. */
 export function offerRelease(release: LatestRelease): void {

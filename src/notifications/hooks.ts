@@ -13,7 +13,11 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { useDb } from '@/db/provider';
+import { parsePendingUpdate } from '@/domain/update';
+import { compareVersions } from '@/domain/whats-new';
 import { useAppState } from '@/state/app-state';
+import { offerRelease } from '@/state/update-check';
+import { currentAppVersion } from '@/state/whats-new';
 
 import { requestReschedule, type DueNotificationData } from './scheduler';
 
@@ -59,6 +63,15 @@ export function useNotificationTap(): void {
     Notifications.clearLastNotificationResponse();
 
     const data = response.notification.request.content.data;
+    // Notifica di nuova versione (v1.5, P75): la pagina dell'aggiornamento, se è ancora più nuova.
+    if (typeof data === 'object' && data !== null && (data as { kind?: unknown }).kind === 'aggiornamento') {
+      const release = parsePendingUpdate((data as { release?: unknown }).release);
+      if (release && compareVersions(release.version, currentAppVersion()) > 0) {
+        offerRelease(release);
+        router.navigate('/aggiornamento');
+      }
+      return;
+    }
     if (!isDueData(data)) return; // la notifica di prova apre solo l'app
     if (data.kind === 'backup') {
       router.navigate('/impostazioni/backup');

@@ -254,6 +254,15 @@ function markerFile(): File {
   return new File(Paths.document, MARKER_NAME);
 }
 
+/** true se un ripristino è a metà (il lavoro ad app chiusa, v1.5 P75, allora non fa niente). */
+export function restoreMarkerExists(): boolean {
+  try {
+    return markerFile().exists;
+  } catch {
+    return false;
+  }
+}
+
 /** Esito di un ripristino non riuscito: i dati di prima sono stati rimessi? */
 export class RestoreFailedError extends Error {
   constructor(
