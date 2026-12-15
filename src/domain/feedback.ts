@@ -73,3 +73,14 @@ export function phoneModelText(brand: string | null, model: string | null): stri
   if (!b || m.toLowerCase().startsWith(b.toLowerCase())) return m;
   return `${b.charAt(0).toUpperCase()}${b.slice(1)} ${m}`;
 }
+
+/**
+ * Ritorno dalla posta (P69, corretto il 15/12/2026). Android non dice se il messaggio è partito,
+ * né se la scelta dell'app di posta è stata chiusa senza aprirne una: un ritorno così rapido vuol
+ * dire che la posta quasi certamente non è stata usata, e la pagina resta aperta con il testo.
+ */
+export const QUICK_RETURN_MS = 4000;
+
+export function closeAfterMail(elapsedMs: number): boolean {
+  return elapsedMs >= QUICK_RETURN_MS;
+}

@@ -9,7 +9,8 @@
  * Se si esce dopo aver scritto o scelto qualcosa, e prima di aver aperto la posta, chiede
  * "Uscire senza inviare?" (Resta / Esci).
  * Tornati dalla posta, la pagina si chiude da sola (14/12/2026): Android non dice se il messaggio è
- * partito o è stato annullato, ma chi ha premuto «Invia» ha finito qui.
+ * partito o è stato annullato, ma chi ha premuto «Invia» ha finito qui. Se si torna subito (scelta
+ * dell'app di posta chiusa senza aprirla) resta aperta con il testo (15/12/2026).
  */
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -26,6 +27,7 @@ import {
   FEEDBACK_EMAIL,
   FEEDBACK_KINDS,
   FEEDBACK_MAX_LENGTH,
+  closeAfterMail,
   feedbackBody,
   feedbackSubject,
   phoneModelText,
@@ -88,14 +90,19 @@ export default function FeedbackScreen() {
       }
       const withErrors = attachErrors && errorCount > 0;
       const attachments = [...(screenshot ? [screenshot] : []), ...(withErrors ? [writeErrorReport()] : [])];
+      const openedAt = Date.now();
       await MailComposer.composeAsync({
         recipients: [FEEDBACK_EMAIL],
         subject: feedbackSubject(kind, device.appVersion),
         body: feedbackBody(text, device, screenshot !== null, withErrors ? errorCount : 0),
         attachments,
       });
+      if (!closeAfterMail(Date.now() - openedAt)) {
+        toast('Il testo è ancora qui: tocca di nuovo «Invia»');
+        return;
+      }
       setHandedOff(snapshot);
-      toast('Grazie per il feedback');
+      toast("Fatto: se l'hai inviato, ci arriverà");
       allowExit();
       if (router.canGoBack()) router.back();
       else router.replace('/');

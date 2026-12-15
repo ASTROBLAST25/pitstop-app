@@ -1,5 +1,5 @@
 /** Feedback (v1.3, SPEC.md P61): controlli del modulo, oggetto e testo dell'email. */
-import { feedbackBody, feedbackSubject, phoneModelText, validateFeedback } from '../feedback';
+import { closeAfterMail, feedbackBody, feedbackSubject, phoneModelText, QUICK_RETURN_MS, validateFeedback } from '../feedback';
 
 describe('controlli', () => {
   test('tipo e testo obbligatori', () => {
@@ -40,4 +40,12 @@ it('con gli errori registrati allegati (P65)', () => {
   const body = feedbackBody('Si chiude', { appVersion: '1.4.0', phoneModel: null, androidVersion: null }, false, 2);
   expect(body.endsWith('Errori registrati: 2, in allegato (errori-pitstop.txt)')).toBe(true);
   expect(feedbackBody('Si chiude', { appVersion: '1.4.0', phoneModel: null, androidVersion: null }, false)).not.toContain('Errori');
+});
+
+test('ritorno dalla posta: la pagina si chiude solo se la posta è stata usata (P69)', () => {
+  expect(closeAfterMail(800)).toBe(false); // scelta dell'app di posta chiusa con Indietro
+  expect(closeAfterMail(QUICK_RETURN_MS - 1)).toBe(false);
+  expect(closeAfterMail(QUICK_RETURN_MS)).toBe(true);
+  expect(closeAfterMail(45_000)).toBe(true);
+  expect(closeAfterMail(-5)).toBe(false); // orologio cambiato nel frattempo: meglio restare
 });
