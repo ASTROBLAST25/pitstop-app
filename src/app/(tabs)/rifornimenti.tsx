@@ -7,6 +7,9 @@
  * litri, importo, €/l, pieno o parziale, e il consumo del tratto che finisce lì.
  * Toccando una voce si apre il modulo di modifica (con "Elimina").
  * Veicoli "altro" (metano, elettrico): registro disattivato, restano visibili eventuali vecchie voci.
+ * v1.5 (P72): ogni anno è una tendina. Aprendo la scheda è aperto solo l'anno in corso; gli altri
+ * mostrano solo il riepilogo e si aprono toccandoli. Non si ricorda: ogni volta si riparte così.
+ * Con una ricerca o un filtro attivi gli anni dei risultati sono tutti aperti.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -45,11 +48,14 @@ export default function FuelScreen() {
   const { selectedVehicle, dataVersion } = useAppState();
   const [entries, setEntries] = useState<FuelEntry[] | null>(null);
   const [filters, setFilters] = useState<FuelFilters>(NO_FUEL_FILTERS);
+  // Anni aperti: a ogni ritorno sulla scheda (o cambio di veicolo) solo l'anno in corso.
+  const [openYears, setOpenYears] = useState<ReadonlySet<string>>(() => new Set([today().slice(0, 4)]));
 
   const vehicleId = selectedVehicle?.id ?? null;
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      setOpenYears(new Set([today().slice(0, 4)]));
       if (vehicleId) {
         listFuelEntries(db, vehicleId).then((list) => {
           if (active) setEntries(list);
@@ -90,7 +96,17 @@ export default function FuelScreen() {
   const filtered = filterFuel(entries, active);
   const filtering = fuelFiltersActive(active);
   // Le medie degli anni restano calcolate su tutti i rifornimenti: filtrare non cambia i consumi.
-  const sections = groupFuelByYear(filtered);
+  const sections = groupFuelByYear(filtered).map((section) => {
+    const open = filtering || openYears.has(section.year);
+    return { ...section, open, all: section.data, data: open ? section.data : [] };
+  });
+  const toggleYear = (year: string) =>
+    setOpenYears((prev) => {
+      const next = new Set(prev);
+      if (next.has(year)) next.delete(year);
+      else next.add(year);
+      return next;
+    });
   const set = (change: Partial<FuelFilters>) => setFilters((f) => ({ ...f, ...change }));
   const resultsText = () => {
     const spent = filtered.reduce((sum, e) => sum + e.totalCents, 0);
@@ -136,21 +152,36 @@ export default function FuelScreen() {
             </View>
           ) : undefined
         }
-        renderSectionHeader={({ section }) => (
-          <View style={[styles.sectionHeader, { borderBottomColor: palette.border }]}>
-            <View style={styles.sectionTop}>
-              <AppText variant="subtitle">{section.year}</AppText>
-              <AppText variant="caption">
-                {`${section.data.length} ${section.data.length === 1 ? 'rifornimento' : 'rifornimenti'} · ${formatEuro(section.totalCents)}`}
-              </AppText>
-            </View>
-            {yearConsumption(segments, section.year).map(({ fuel, consumption }) => (
-              <AppText key={fuel} variant="caption">
-                {`Media ${FUEL_KIND_LABELS[fuel]}: ${formatConsumption(consumption)}`}
-              </AppText>
-            ))}
-          </View>
-        )}
+        renderSectionHeader={({ section }) => {
+          const count = `${section.all.length} ${section.all.length === 1 ? 'rifornimento' : 'rifornimenti'}`;
+          const averages = yearConsumption(segments, section.year);
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: section.open, disabled: filtering }}
+              accessibilityLabel={`${section.year}, ${count}, ${formatEuro(section.totalCents)}`}
+              accessibilityHint={filtering ? undefined : section.open ? 'Tocca per chiudere' : 'Tocca per aprire'}
+              disabled={filtering}
+              onPress={() => toggleYear(section.year)}
+              android_ripple={{ color: palette.surfaceAlt }}
+              style={[styles.sectionHeader, { borderBottomColor: palette.border }]}>
+              <View style={styles.sectionTop}>
+                <View style={styles.sectionYear}>
+                  {filtering ? null : (
+                    <Icon name={section.open ? 'expand_less' : 'expand_more'} color={palette.textSecondary} />
+                  )}
+                  <AppText variant="subtitle">{section.year}</AppText>
+                </View>
+                <AppText variant="caption">{`${count} · ${formatEuro(section.totalCents)}`}</AppText>
+              </View>
+              {averages.map(({ fuel, consumption }) => (
+                <AppText key={fuel} variant="caption">
+                  {`Media ${FUEL_KIND_LABELS[fuel]}: ${formatConsumption(consumption)}`}
+                </AppText>
+              ))}
+            </Pressable>
+          );
+        }}
         renderItem={({ item }) => <FuelRow item={item} segment={segmentByEnd.get(item.id) ?? null} />}
         ListEmptyComponent={
           entries.length > 0 ? (
@@ -293,11 +324,13 @@ const styles = StyleSheet.create({
   summaryLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   sectionHeader: {
     gap: 2,
+    minHeight: 48,
     paddingTop: SPACING.lg,
-    paddingBottom: SPACING.xs,
+    paddingBottom: SPACING.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  sectionTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  sectionTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: SPACING.sm },
+  sectionYear: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
