@@ -4,6 +4,7 @@
 import {
   adminCostCategory,
   categoryEntries,
+  chartLastYear,
   clampYear,
   costCategoryLabel,
   COST_CATEGORIES,
@@ -106,6 +107,23 @@ describe('riepilogo dei costi', () => {
     expect(clampYear(2018, { first: 2020, last: 2026 })).toBe(2020);
     expect(clampYear(2030, { first: 2020, last: 2026 })).toBe(2026);
     expect(clampYear(2023, { first: 2020, last: 2026 })).toBe(2023);
+  });
+
+  it('il grafico dei 5 anni finisce con l\'ultimo anno consultabile', () => {
+    const range = { first: 2018, last: 2026 };
+    // Anni tra gli ultimi 5: le colonne restano 2022–2026.
+    expect(chartLastYear(2026, range)).toBe(2026);
+    expect(chartLastYear(2025, range)).toBe(2026);
+    expect(chartLastYear(2022, range)).toBe(2026);
+    // Anno più vecchio, scelto con le frecce: il grafico finisce con quello.
+    expect(chartLastYear(2021, range)).toBe(2021);
+    expect(chartLastYear(2018, range)).toBe(2018);
+    // Spese con data futura: il grafico arriva fino a quell'anno.
+    expect(chartLastYear(2026, { first: 2025, last: 2027 })).toBe(2027);
+    // Un solo anno con spese.
+    expect(chartLastYear(2026, { first: 2026, last: 2026 })).toBe(2026);
+    expect(chartLastYear(2026, range, 2)).toBe(2026);
+    expect(chartLastYear(2024, range, 2)).toBe(2024);
   });
 
   it('voci di una categoria, dalla più recente', () => {

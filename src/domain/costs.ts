@@ -171,6 +171,15 @@ export function costYearRange(entries: readonly CostEntry[], currentYear: number
   return { first, last };
 }
 
+/**
+ * Ultimo anno del grafico degli ultimi `count` anni (v1.5): l'ultimo anno consultabile, così
+ * le colonne restano ferme quando se ne tocca una. Se l'anno scelto è più vecchio (con le
+ * frecce), il grafico finisce con quello, perché sia sempre visibile.
+ */
+export function chartLastYear(selected: number, range: { first: number; last: number }, count = 5): number {
+  return selected > range.last - count ? range.last : selected;
+}
+
 export function clampYear(year: number, range: { first: number; last: number }): number {
   return Math.min(Math.max(year, range.first), range.last);
 }

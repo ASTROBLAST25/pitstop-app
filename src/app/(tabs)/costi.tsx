@@ -5,8 +5,9 @@
  * - Grafico per categoria: barre orizzontali di un solo colore, dalla categoria più cara;
  *   ogni riga ha anche importo e percentuale, ed è anche l'elenco delle categorie.
  *   Toccando una riga si vedono le voci (schermata spese/[categoria]).
- * - Ultimi 5 anni: colonne che finiscono con l'anno scelto; quello scelto è in blu.
- *   Toccando una colonna si passa a quell'anno.
+ * - Ultimi 5 anni: colonne che finiscono con l'anno in corso (v1.5; prima con l'anno scelto),
+ *   così restano ferme; quello scelto è in blu. Toccando una colonna si passa a quell'anno.
+ *   Un anno più vecchio, scelto con le frecce, fa finire il grafico con quell'anno.
  * - Barre e colonne sono semplici View, senza librerie grafiche (SPEC.md §3.2).
  */
 import { router, useFocusEffect } from 'expo-router';
@@ -19,6 +20,7 @@ import { listCostEntries } from '@/db/costs';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import {
+  chartLastYear,
   clampYear,
   costCategoryLabel,
   costYearRange,
@@ -78,7 +80,7 @@ export default function CostsScreen() {
   const range = costYearRange(entries, currentYear);
   const year = clampYear(chosenYear ?? currentYear, range);
   const summary = yearCosts(entries, year);
-  const totals = yearTotals(entries, year);
+  const totals = yearTotals(entries, chartLastYear(year, range));
   const scopeLabel = showAll ? 'tutti i veicoli' : selectedVehicle.name;
   const maxCategory = summary.categories[0]?.cents ?? 0;
 
