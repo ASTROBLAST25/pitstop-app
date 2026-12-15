@@ -90,10 +90,12 @@ export function buildManifest(
 /** Nomi dei file delle foto elencati nel backup: foto degli interventi e, dalla v1.4, delle auto (P62). */
 export function photoFileNames(data: BackupData): string[] {
   const attachments = (data.tables.attachments ?? []).map((r) => String(r.file_name));
+  // File allegati agli interventi (v1.5, P74): nella stessa cartella, nel backup come le foto.
+  const documents = (data.tables.service_documents ?? []).map((r) => String(r.file_name));
   const vehicles = (data.tables.vehicles ?? [])
     .map((r) => r.photo_file)
     .filter((name): name is string => typeof name === 'string' && name !== '');
-  return [...attachments, ...vehicles];
+  return [...attachments, ...documents, ...vehicles];
 }
 
 /** Un nome di foto accettabile: niente cartelle né caratteri strani (es. "../"). */
@@ -172,7 +174,10 @@ export function describeBackup(manifest: BackupManifest): string {
   const parts = [plural(n('vehicles'), 'veicolo', 'veicoli'), plural(n('service_records'), 'intervento', 'interventi')];
   // I backup fatti prima della fase 6 non hanno rifornimenti: non si scrive "0 rifornimenti".
   if (n('fuel_entries') > 0) parts.push(plural(n('fuel_entries'), 'rifornimento', 'rifornimenti'));
-  parts.push(plural(manifest.photoCount, 'foto', 'foto'));
+  // photoCount conta tutti i file di allegati/: dalla v1.5 (P74) anche i file allegati, detti a parte.
+  const documents = Math.min(n('service_documents'), manifest.photoCount);
+  parts.push(plural(manifest.photoCount - documents, 'foto', 'foto'));
+  if (documents > 0) parts.push(plural(documents, 'file', 'file'));
   const day = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}`;
   return `Backup del ${formatDate(day)} ${hh}:${mm}: ${parts.join(', ')}.`;
 }

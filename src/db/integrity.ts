@@ -32,11 +32,16 @@ interface ForeignKey {
   on_delete: string;
 }
 
-/** Foto il cui intervento, o il cui veicolo, non esiste più. */
+/** Foto e file allegati (v1.5, P74) il cui intervento, o il cui veicolo, non esiste più. */
 async function orphanPhotoFiles(db: Db): Promise<string[]> {
   const rows = await db.getAllAsync<{ file_name: string }>(
     `SELECT a.file_name FROM attachments a
        LEFT JOIN service_records s ON s.id = a.service_record_id
+       LEFT JOIN vehicles v ON v.id = s.vehicle_id
+     WHERE v.id IS NULL
+     UNION ALL
+     SELECT d.file_name FROM service_documents d
+       LEFT JOIN service_records s ON s.id = d.service_record_id
        LEFT JOIN vehicles v ON v.id = s.vehicle_id
      WHERE v.id IS NULL`,
   );
@@ -80,9 +85,11 @@ export async function repairOrphans(db: Db): Promise<OrphanRepair> {
     violations = await db.getAllAsync<Violation>('PRAGMA foreign_key_check');
   }
 
-  // Per prudenza si cancellano solo i file che nessuna foto rimasta usa più.
+  // Per prudenza si cancellano solo i file che nessuna foto e nessun file allegato rimasti usano più.
   const used = new Set(
-    (await db.getAllAsync<{ file_name: string }>('SELECT file_name FROM attachments')).map((r) => r.file_name),
+    (
+      await db.getAllAsync<{ file_name: string }>('SELECT file_name FROM attachments UNION SELECT file_name FROM service_documents')
+    ).map((r) => r.file_name),
   );
   return { fixed, photoFiles: photoFiles.filter((name) => !used.has(name)) };
 }

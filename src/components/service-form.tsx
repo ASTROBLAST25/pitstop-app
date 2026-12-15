@@ -10,6 +10,8 @@
  * - "Cosa hai fatto?" (v1.1, P43): i lavori da spuntare, al posto di categoria, descrizione e
  *   "piani eseguiti" (components/job-picker.tsx, domain/jobs.ts). Categoria e titolo li scrive l'app.
  *   Un nuovo intervento può partire con un lavoro già spuntato ("Ho fatto questo lavoro").
+ * - v1.5 (P74): fino a 10 file allegati (PDF e immagini, fino a 10 MB) scelti dalla finestra dei
+ *   file di Android; come le foto restano temporanei finché non si salva.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -22,8 +24,10 @@ import {
   listWorkshops,
   saveServiceRecord,
   type Attachment,
+  type ServiceDocument,
 } from '@/db/services';
 import { today } from '@/domain/clock';
+import { DOCUMENT_MIME, MAX_DOCUMENTS, storedDocumentKind } from '@/domain/documents';
 import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
 import {
   buildJobList,
@@ -65,12 +69,21 @@ import {
 } from '@/storage/photos';
 import { findTagliandoPlan } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
+import {
+  commitDocuments,
+  discardPendingDocuments,
+  documentExists,
+  openDocument,
+  pickDocument,
+  type PendingDocument,
+} from '@/storage/documents';
 import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
+import { DocumentRow } from './document-row';
 import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
 import { dueThisTime, type TagliandoContext } from './tagliando-plans';
@@ -89,6 +102,7 @@ type Props =
       mode: 'edit';
       record: ServiceRecord;
       attachments: Attachment[];
+      documents: ServiceDocument[];
       linkedPlanIds: string[];
       onSaved: (id: string) => void;
     };
@@ -142,6 +156,11 @@ export function ServiceForm(props: Props) {
   const [kept, setKept] = useState<Attachment[]>(() => (props.mode === 'edit' ? props.attachments : []));
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [pending, setPending] = useState<PendingPhoto[]>([]);
+  // File allegati (v1.5, P74): quelli già salvati, quelli tolti e quelli nuovi (temporanei).
+  const [keptDocs, setKeptDocs] = useState<ServiceDocument[]>(() => (props.mode === 'edit' ? props.documents : []));
+  const [removedDocIds, setRemovedDocIds] = useState<string[]>([]);
+  const [pendingDocs, setPendingDocs] = useState<PendingDocument[]>([]);
+  const [picking, setPicking] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [workshops, setWorkshops] = useState<string[]>([]);
@@ -170,6 +189,11 @@ export function ServiceForm(props: Props) {
     pendingRef.current = pending;
   }, [pending]);
   useEffect(() => () => discardPendingPhotos(pendingRef.current), []);
+  const pendingDocsRef = useRef<PendingDocument[]>([]);
+  useEffect(() => {
+    pendingDocsRef.current = pendingDocs;
+  }, [pendingDocs]);
+  useEffect(() => () => discardPendingDocuments(pendingDocsRef.current), []);
 
   useEffect(() => {
     listWorkshops(db).then(setWorkshops, () => setWorkshops([]));
@@ -306,8 +330,47 @@ export function ServiceForm(props: Props) {
     discardPendingPhotos([photo]);
   };
 
+  const docCount = keptDocs.length + pendingDocs.length;
+
+  const addDocument = async () => {
+    if (picking || docCount >= MAX_DOCUMENTS) return;
+    setPicking(true);
+    try {
+      const result = await pickDocument();
+      if (result.status === 'rejected') {
+        notify(result.title, result.message, 'warning');
+      } else if (result.status === 'picked') {
+        setDirty(true);
+        setPendingDocs((prev) => [...prev, result.document]);
+      }
+    } catch (error) {
+      notify('File non aggiunto', `Non sono riuscito a leggere il file. Se la memoria del telefono è piena, libera spazio e riprova.\n\n(${errorMessage(error)})`);
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const removeKeptDoc = (doc: ServiceDocument) => {
+    setDirty(true);
+    setKeptDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    setRemovedDocIds((prev) => [...prev, doc.id]);
+  };
+
+  const removePendingDoc = (doc: PendingDocument) => {
+    setPendingDocs((prev) => prev.filter((d) => d.key !== doc.key));
+    discardPendingDocuments([doc]);
+  };
+
+  const open = async (source: Parameters<typeof openDocument>[0]) => {
+    try {
+      await openDocument(source);
+    } catch (error) {
+      notify('File non aperto', `Non c'è un'app per aprire questo file, oppure il file non è più sul telefono.\n\n(${errorMessage(error)})`);
+    }
+  };
+
   const save = async () => {
-    if (saving || processing || selection === null) return;
+    if (saving || processing || picking || selection === null) return;
     const summary = summarizeJobs(jobList, selection, visiblePlans);
     const result = validateServiceDraft(
       { ...draft, category: summary.category as ServiceCategory | null, title: summary.title },
@@ -342,26 +405,33 @@ export function ServiceForm(props: Props) {
       }
 
       const added = await commitPhotos(pending);
+      let addedDocs: Awaited<ReturnType<typeof commitDocuments>> = [];
       let saved: { id: string; removedFileNames: string[] };
       try {
+        addedDocs = await commitDocuments(pendingDocs);
         saved = await saveServiceRecord(db, {
           id: recordId,
           vehicleId,
           input,
           addPhotos: added,
           removeAttachmentIds: removedIds,
+          addDocuments: addedDocs,
+          removeDocumentIds: removedDocIds,
           planIds: summary.planIds,
           tyreDeadlineId:
             isCreate && selection.categories.includes('gomme') && tyreValue !== NO_TYRE_CHANGE ? tyreValue : null,
         });
       } catch (error) {
-        deletePhotoFiles(added.map((a) => a.fileName));
+        deletePhotoFiles([...added, ...addedDocs].map((a) => a.fileName));
         throw error;
       }
-      // Le foto ora sono in allegati/: i file temporanei non servono più.
+      // Le foto e i file ora sono in allegati/: i file temporanei non servono più.
       discardPendingPhotos(pending);
       pendingRef.current = [];
       setPending([]);
+      discardPendingDocuments(pendingDocs);
+      pendingDocsRef.current = [];
+      setPendingDocs([]);
       deletePhotoFiles(saved.removedFileNames);
       allowExit();
       setDirty(false);
@@ -534,11 +604,47 @@ export function ServiceForm(props: Props) {
         )}
       </Card>
 
+      <Card style={{ gap: SPACING.md }}>
+        <AppText variant="subtitle">{`File allegati (${docCount}/${MAX_DOCUMENTS})`}</AppText>
+        {docCount > 0 ? (
+          <View style={styles.documents}>
+            {keptDocs.map((d) => (
+              <DocumentRow
+                key={d.id}
+                name={d.displayName}
+                kind={storedDocumentKind(d.mimeType)}
+                sizeBytes={d.sizeBytes}
+                missing={!documentExists(d.fileName)}
+                onPress={() => open({ fileName: d.fileName, mimeType: d.mimeType })}
+                onRemove={() => removeKeptDoc(d)}
+              />
+            ))}
+            {pendingDocs.map((d) => (
+              <DocumentRow
+                key={d.key}
+                name={d.displayName}
+                kind={d.kind}
+                sizeBytes={d.sizeBytes}
+                onPress={() => open({ uri: d.uri, mimeType: DOCUMENT_MIME[d.kind] })}
+                onRemove={() => removePendingDoc(d)}
+              />
+            ))}
+          </View>
+        ) : (
+          <AppText variant="caption">Facoltativi: fattura o preventivo in PDF o come immagine, fino a 10 MB.</AppText>
+        )}
+        {docCount < MAX_DOCUMENTS ? (
+          <Button label="Allega un file" icon="attach_file" variant="secondary" onPress={addDocument} disabled={picking} />
+        ) : (
+          <AppText variant="caption">Hai raggiunto il massimo di {MAX_DOCUMENTS} file.</AppText>
+        )}
+      </Card>
+
       <Button
         label={saving ? 'Salvataggio…' : processing ? 'Attendi la foto…' : 'Salva'}
         icon="check"
         onPress={save}
-        disabled={saving || processing}
+        disabled={saving || processing || picking}
       />
     </View>
   );
@@ -554,5 +660,6 @@ const styles = StyleSheet.create({
   },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, paddingTop: SPACING.sm },
   photoButtons: { flexDirection: 'row', gap: SPACING.sm },
+  documents: { gap: SPACING.sm },
   flex: { flex: 1 },
 });

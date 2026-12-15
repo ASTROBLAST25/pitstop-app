@@ -236,6 +236,18 @@ export async function deleteVehicle(db: Db, id: string): Promise<string[]> {
       [id],
     );
     fileNames = rows.map((r) => r.file_name);
+    // Anche i file allegati agli interventi (v1.5, P74), se il database ha già la loro tabella.
+    const hasDocuments = await tx.getFirstAsync<{ ok: number }>(
+      "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'service_documents'",
+    );
+    if (hasDocuments) {
+      const docs = await tx.getAllAsync<{ file_name: string }>(
+        `SELECT d.file_name FROM service_documents d JOIN service_records s ON s.id = d.service_record_id
+         WHERE s.vehicle_id = ?`,
+        [id],
+      );
+      fileNames.push(...docs.map((r) => r.file_name));
+    }
     // Anche la foto dell'auto (v1.4, P62).
     // SELECT *: funziona anche su un database di prima della v12 (senza la colonna).
     const vehicle = await tx.getFirstAsync<{ photo_file?: string | null }>('SELECT * FROM vehicles WHERE id = ?', [id]);

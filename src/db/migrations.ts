@@ -360,4 +360,26 @@ export const MIGRATIONS: readonly Migration[] = [
                 OR (p.template_item_key = 'liquido-refrigerante' AND service_records.category = 'altro'))));
     `,
   },
+  {
+    version: 14,
+    name: 'File allegati agli interventi',
+    // v1.5, SPEC.md P74: PDF e immagini (JPEG, PNG) fino a 10 MB, al massimo 10 per intervento.
+    // Una tabella a parte e non "attachments", che è fatta per le foto (larghezza, altezza, miniature).
+    // Il file sta in allegati/ come le foto, con un nome scelto dall'app (così va nel backup);
+    // display_name è il nome originale, solo da mostrare.
+    sql: `
+      CREATE TABLE service_documents (
+        id TEXT PRIMARY KEY NOT NULL,
+        service_record_id TEXT NOT NULL REFERENCES service_records(id) ON DELETE CASCADE,
+        file_name TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL CHECK (size_bytes >= 0),
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_service_documents_service_record ON service_documents (service_record_id);
+    `,
+  },
 ];

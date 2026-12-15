@@ -1,21 +1,32 @@
 /**
  * Dettaglio di un intervento (SPEC.md §6.2, S4): tutti i dati e le foto.
  * Toccando una foto si apre a schermo intero, con lo zoom.
+ * v1.5 (P74): i file allegati (PDF e immagini); toccandone uno si apre con l'app adatta.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
+import { DocumentRow } from '@/components/document-row';
 import { PhotoThumb } from '@/components/photo-thumb';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { listServicePlans } from '@/db/plans';
 import { useDb } from '@/db/provider';
-import { deleteServiceRecord, getServiceRecord, listAttachments, type Attachment } from '@/db/services';
+import {
+  deleteServiceRecord,
+  getServiceRecord,
+  listAttachments,
+  listDocuments,
+  type Attachment,
+  type ServiceDocument,
+} from '@/db/services';
+import { storedDocumentKind } from '@/domain/documents';
 import { formatDate, formatEuro, formatKm } from '@/domain/format';
 import type { ServiceRecord } from '@/domain/service';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
+import { documentExists, openDocument } from '@/storage/documents';
 import { deletePhotoFiles, photoExists, photoUri } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 
@@ -26,6 +37,7 @@ export default function ServiceDetailScreen() {
   const categoryOf = useCategoryInfo();
   const [record, setRecord] = useState<ServiceRecord | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [documents, setDocuments] = useState<ServiceDocument[]>([]);
   const [planNames, setPlanNames] = useState<string[]>([]);
   const [missing, setMissing] = useState(false);
 
@@ -40,10 +52,12 @@ export default function ServiceDetailScreen() {
           return;
         }
         const photos = await listAttachments(db, id);
+        const docs = await listDocuments(db, id);
         const plans = await listServicePlans(db, id);
         if (!active) return;
         setRecord(found);
         setAttachments(photos);
+        setDocuments(docs);
         setPlanNames(plans.map((p) => p.name));
       })();
       return () => {
@@ -64,7 +78,11 @@ export default function ServiceDetailScreen() {
   if (!record) return <Screen>{null}</Screen>;
 
   const remove = async () => {
-    const photosText = attachments.length > 0 ? ` e ${attachments.length} foto` : '';
+    const extras = [
+      attachments.length > 0 ? `${attachments.length} foto` : null,
+      documents.length > 0 ? `${documents.length} ${documents.length === 1 ? 'file allegato' : 'file allegati'}` : null,
+    ].filter(Boolean);
+    const photosText = extras.length > 0 ? ` e ${extras.join(' e ')}` : '';
     const ok = await confirm(
       "Eliminare l'intervento?",
       `Verranno cancellati "${record.title}"${photosText}. I km registrati con questo intervento verranno tolti. L'operazione non si può annullare.`,
@@ -78,6 +96,17 @@ export default function ServiceDetailScreen() {
       router.back();
     } catch (error) {
       notify('Eliminazione non riuscita', error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const open = async (doc: ServiceDocument) => {
+    try {
+      await openDocument({ fileName: doc.fileName, mimeType: doc.mimeType });
+    } catch (error) {
+      notify(
+        'File non aperto',
+        `Non c'è un'app per aprire questo file, oppure il file non è più sul telefono.\n\n(${error instanceof Error ? error.message : String(error)})`,
+      );
     }
   };
 
@@ -139,6 +168,24 @@ export default function ServiceDetailScreen() {
         )}
       </Card>
 
+      {documents.length > 0 ? (
+        <Card style={{ gap: SPACING.md }}>
+          <AppText variant="subtitle">{`File allegati (${documents.length})`}</AppText>
+          <View style={styles.documents}>
+            {documents.map((d) => (
+              <DocumentRow
+                key={d.id}
+                name={d.displayName}
+                kind={storedDocumentKind(d.mimeType)}
+                sizeBytes={d.sizeBytes}
+                missing={!documentExists(d.fileName)}
+                onPress={() => open(d)}
+              />
+            ))}
+          </View>
+        </Card>
+      ) : null}
+
       <View style={{ gap: SPACING.sm }}>
         <Button
           label="Modifica"
@@ -159,4 +206,5 @@ const styles = StyleSheet.create({
   value: { flex: 1, textAlign: 'right' },
   notes: { gap: SPACING.xs, marginTop: SPACING.sm },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  documents: { gap: SPACING.sm },
 });

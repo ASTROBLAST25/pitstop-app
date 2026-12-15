@@ -6,9 +6,12 @@
  * - Qui si salvano solo i NOMI dei file delle foto. Copiare e cancellare i file è compito di
  *   src/storage/photos.ts: le funzioni che tolgono foto restituiscono i nomi dei file da
  *   cancellare DOPO che la transazione è andata a buon fine.
+ * - v1.5 (P74): i file allegati (PDF e immagini, tabella service_documents) seguono le stesse regole;
+ *   i loro file stanno nella stessa cartella delle foto (storage/documents.ts).
  */
 import type { IsoDate } from '@/domain/clock';
 import { checkReading, type ReadingCheck } from '@/domain/odometer';
+import { MAX_DOCUMENTS } from '@/domain/documents';
 import { MAX_PHOTOS, type ServiceCategory, type ServiceInput, type ServiceRecord } from '@/domain/service';
 import { nowTimestamp } from '@/domain/clock';
 
@@ -62,6 +65,26 @@ export interface Attachment {
   height: number;
   sizeBytes: number;
   position: number;
+}
+
+/** File allegato a un intervento (v1.5, P74). */
+export interface ServiceDocument {
+  id: string;
+  serviceRecordId: string;
+  fileName: string;
+  /** Il nome originale, solo da mostrare. */
+  displayName: string;
+  mimeType: string;
+  sizeBytes: number;
+  position: number;
+}
+
+/** File già copiato in allegati/, da registrare nel database. */
+export interface NewDocument {
+  fileName: string;
+  displayName: string;
+  mimeType: string;
+  sizeBytes: number;
 }
 
 /** Foto già copiata in allegati/, da registrare nel database. */
@@ -125,6 +148,27 @@ export async function listAttachments(db: Db, serviceRecordId: string): Promise<
   }));
 }
 
+export async function listDocuments(db: Db, serviceRecordId: string): Promise<ServiceDocument[]> {
+  const rows = await db.getAllAsync<{
+    id: string;
+    service_record_id: string;
+    file_name: string;
+    display_name: string;
+    mime_type: string;
+    size_bytes: number;
+    position: number;
+  }>('SELECT * FROM service_documents WHERE service_record_id = ? ORDER BY position, created_at', [serviceRecordId]);
+  return rows.map((r) => ({
+    id: r.id,
+    serviceRecordId: r.service_record_id,
+    fileName: r.file_name,
+    displayName: r.display_name,
+    mimeType: r.mime_type,
+    sizeBytes: r.size_bytes,
+    position: r.position,
+  }));
+}
+
 /** Officine già usate (tutti i veicoli), dalla più recente: per i suggerimenti del modulo. */
 export async function listWorkshops(db: Db): Promise<string[]> {
   const rows = await db.getAllAsync<{ workshop: string }>(
@@ -160,6 +204,9 @@ export interface SaveServiceParams {
   input: ServiceInput;
   addPhotos: readonly NewAttachment[];
   removeAttachmentIds: readonly string[];
+  /** File allegati da aggiungere e da togliere (v1.5, P74). */
+  addDocuments?: readonly NewDocument[];
+  removeDocumentIds?: readonly string[];
   /** Piani eseguiti con questo intervento (sostituiscono quelli collegati prima). */
   planIds: readonly string[];
   /** Gomme montate: la scadenza delle gomme da chiudere con questo intervento (v1.1). */
@@ -241,6 +288,36 @@ export async function saveServiceRecord(
       throw new Error(`Al massimo ${MAX_PHOTOS} foto per intervento.`);
     }
 
+    for (const documentId of params.removeDocumentIds ?? []) {
+      const row = await tx.getFirstAsync<{ file_name: string }>(
+        'SELECT file_name FROM service_documents WHERE id = ? AND service_record_id = ?',
+        [documentId, id],
+      );
+      if (row) {
+        removedFileNames.push(row.file_name);
+        await tx.runAsync('DELETE FROM service_documents WHERE id = ?', [documentId]);
+      }
+    }
+    const docPosition = await tx.getFirstAsync<{ next: number }>(
+      'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM service_documents WHERE service_record_id = ?',
+      [id],
+    );
+    let nextDoc = docPosition?.next ?? 0;
+    for (const doc of params.addDocuments ?? []) {
+      await tx.runAsync(
+        `INSERT INTO service_documents (id, service_record_id, file_name, display_name, mime_type, size_bytes, position, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId(), id, doc.fileName, doc.displayName, doc.mimeType, doc.sizeBytes, nextDoc++, stamp, stamp],
+      );
+    }
+    const docCount = await tx.getFirstAsync<{ n: number }>(
+      'SELECT COUNT(*) AS n FROM service_documents WHERE service_record_id = ?',
+      [id],
+    );
+    if ((docCount?.n ?? 0) > MAX_DOCUMENTS) {
+      throw new Error(`Al massimo ${MAX_DOCUMENTS} file per intervento.`);
+    }
+
     await replaceServicePlans(tx, id, params.vehicleId, params.planIds);
     if (params.tyreDeadlineId) await closeTyreDeadline(tx, params.tyreDeadlineId, input.date);
   });
@@ -249,8 +326,8 @@ export async function saveServiceRecord(
 }
 
 /**
- * Elimina l'intervento, le sue foto (righe) e la lettura dei km collegata.
- * Restituisce i nomi dei file delle foto, da cancellare dal disco.
+ * Elimina l'intervento, le sue foto e i suoi file (righe) e la lettura dei km collegata.
+ * Restituisce i nomi dei file, da cancellare dal disco.
  */
 export async function deleteServiceRecord(db: Db, id: string): Promise<string[]> {
   let fileNames: string[] = [];
@@ -259,7 +336,11 @@ export async function deleteServiceRecord(db: Db, id: string): Promise<string[]>
       'SELECT file_name FROM attachments WHERE service_record_id = ?',
       [id],
     );
-    fileNames = rows.map((r) => r.file_name);
+    const docs = await tx.getAllAsync<{ file_name: string }>(
+      'SELECT file_name FROM service_documents WHERE service_record_id = ?',
+      [id],
+    );
+    fileNames = [...rows, ...docs].map((r) => r.file_name);
     await tx.runAsync("DELETE FROM odometer_readings WHERE source = 'intervento' AND source_id = ?", [id]);
     await tx.runAsync('DELETE FROM service_records WHERE id = ?', [id]);
   });
