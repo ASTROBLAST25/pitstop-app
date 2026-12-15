@@ -10,6 +10,7 @@
  * - toast(): avviso piccolo in basso che sparisce da solo, per "fatto" senza nient'altro da dire.
  *
  * Le richieste vanno in coda: se ne arrivano due insieme si vedono una dopo l'altra.
+ * Quando l'app si blocca (impronta), le domande aperte si chiudono come «Annulla»: cancelConfirmations().
  * Questo file non importa React Native: si usa anche fuori dai componenti.
  */
 import type { IconName } from './ui';
@@ -68,6 +69,18 @@ export function answerDialog(id: number, confirmed: boolean): void {
   if (!current) return;
   setState({ ...state, dialogs: state.dialogs.filter((d) => d.id !== id) });
   current.resolve(confirmed);
+}
+
+/**
+ * Chiude come «Annulla» tutte le domande aperte o in coda (non i messaggi con il solo "OK").
+ * Quando l'app si blocca: dopo lo sblocco nessuna conferma (per esempio «Elimina») resta pronta
+ * da toccare senza impronta (test di sicurezza del 15/12/2026).
+ */
+export function cancelConfirmations(): void {
+  const open = state.dialogs.filter((d) => d.confirmLabel !== null);
+  if (open.length === 0) return;
+  setState({ ...state, dialogs: state.dialogs.filter((d) => d.confirmLabel === null) });
+  for (const dialog of open) dialog.resolve(false);
 }
 
 export function dismissToast(id: number): void {

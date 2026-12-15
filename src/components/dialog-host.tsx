@@ -8,16 +8,21 @@
  *
  * Avviso piccolo: una striscia in basso con la spunta verde, sopra la barra delle schede; sparisce
  * da sola dopo 3,5 secondi o toccandola.
+ *
+ * App bloccata (impronta): niente finestre né avvisi sopra la schermata di blocco; le domande aperte
+ * si chiudono come «Annulla», i messaggi con il solo "OK" aspettano lo sblocco.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLock } from '@/security/lock';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 import {
   answerDialog,
+  cancelConfirmations,
   dismissToast,
   getDialogState,
   subscribeDialogs,
@@ -31,7 +36,11 @@ const TOAST_MS = 3500;
 
 export function DialogHost() {
   const state = useSyncExternalStore(subscribeDialogs, getDialogState, getDialogState);
-  const current = state.dialogs[0] ?? null;
+  const { locked } = useLock();
+  const current = locked ? null : (state.dialogs[0] ?? null);
+  useEffect(() => {
+    if (locked) cancelConfirmations();
+  }, [locked]);
   return (
     <>
       <Modal
@@ -39,10 +48,12 @@ export function DialogHost() {
         transparent
         animationType="fade"
         statusBarTranslucent
-        onRequestClose={() => current && answerDialog(current.id, false)}>
+        onRequestClose={() => {
+          if (current) answerDialog(current.id, false);
+        }}>
         {current ? <Dialog key={current.id} request={current} /> : null}
       </Modal>
-      {state.toast ? <Toast key={state.toast.id} toast={state.toast} /> : null}
+      {state.toast && !locked ? <Toast key={state.toast.id} toast={state.toast} /> : null}
     </>
   );
 }

@@ -162,7 +162,13 @@ export function parseData(text: string): BackupData {
       }
     }
   }
-  return { tables: tables as Record<string, BackupRow[]> };
+  const data = { tables: tables as Record<string, BackupRow[]> };
+  // Anche i nomi dei file scritti nei dati (foto, file allegati, foto dell'auto) devono essere nomi
+  // dell'app, senza cartelle (test di sicurezza del 15/12/2026): l'app li crea sempre così.
+  if (!photoFileNames(data).every(isSafePhotoName)) {
+    throw new BackupError('Il backup è danneggiato: contiene nomi di file non validi.');
+  }
+  return data;
 }
 
 /** Riepilogo per la conferma: "Backup del 01/12/2026 18:30: 2 veicoli, 45 interventi, 120 rifornimenti, 30 foto". */

@@ -1,7 +1,7 @@
 /**
  * Test: coda delle finestre di PitStop (v1.1, SPEC.md §6.3).
  */
-import { answerDialog, confirm, dismissToast, getDialogState, notify, toast } from '../confirm';
+import { answerDialog, cancelConfirmations, confirm, dismissToast, getDialogState, notify, toast } from '../confirm';
 
 const top = () => getDialogState().dialogs[0];
 
@@ -43,5 +43,20 @@ describe('finestre di PitStop', () => {
     expect(getDialogState().toast).toEqual(second);
     dismissToast(second.id);
     expect(getDialogState().toast).toBeNull();
+  });
+});
+
+describe('app bloccata (test di sicurezza del 15/12/2026)', () => {
+  it('le domande aperte si chiudono come Annulla; i messaggi con il solo OK restano', async () => {
+    const del = confirm('Eliminare l’auto?', 'Testo', { confirmLabel: 'Elimina', destructive: true });
+    notify('Backup salvato', 'z', 'success');
+    const restore = confirm('Ripristinare?', 'Testo', { confirmLabel: 'Ripristina' });
+    cancelConfirmations();
+    await expect(del).resolves.toBe(false);
+    await expect(restore).resolves.toBe(false);
+    expect(getDialogState().dialogs.map((d) => d.title)).toEqual(['Backup salvato']);
+    answerDialog(top().id, true);
+    cancelConfirmations(); // niente da chiudere: non succede niente
+    expect(getDialogState().dialogs).toEqual([]);
   });
 });

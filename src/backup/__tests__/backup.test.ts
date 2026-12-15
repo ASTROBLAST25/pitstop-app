@@ -27,6 +27,7 @@ import {
   describeBackup,
   exportData,
   LATEST_SCHEMA_VERSION,
+  parseData,
   photoFileNames,
   replaceAllData,
   type BackupData,
@@ -492,5 +493,28 @@ describe('impronta dei dati (backup automatico)', () => {
 
     await db.runAsync('DELETE FROM attachments WHERE file_name = ?', ['foto-b.jpg']);
     expect(await dataFingerprint(db)).not.toBe(second);
+  });
+});
+
+describe('nomi dei file nei dati del backup (test di sicurezza del 15/12/2026)', () => {
+  const withName = (table: string, column: string, name: string) =>
+    JSON.stringify({ tables: { [table]: [{ id: 'a', [column]: name }] } });
+
+  it('i nomi creati dall’app passano', () => {
+    expect(() => parseData(withName('attachments', 'file_name', '6f1c2a40-1b2c-4d5e-8f90-0123456789ab.jpg'))).not.toThrow();
+    expect(() => parseData(withName('service_documents', 'file_name', '6f1c2a40-1b2c-4d5e-8f90-0123456789ab.pdf'))).not.toThrow();
+    expect(() => parseData(JSON.stringify({ tables: { vehicles: [{ id: 'v', photo_file: null }] } }))).not.toThrow();
+  });
+
+  it('un nome con cartelle o caratteri strani rende il backup danneggiato', () => {
+    for (const [table, column, name] of [
+      ['attachments', 'file_name', '../garage.db'],
+      ['service_documents', 'file_name', 'SQLite/garage.db'],
+      ['vehicles', 'photo_file', '..'],
+      ['vehicles', 'photo_file', 'foto auto.jpg'],
+    ]) {
+      expect(() => parseData(withName(table, column, name))).toThrow(BackupError);
+      expect(() => parseData(withName(table, column, name))).toThrow('contiene nomi di file non validi');
+    }
   });
 });
