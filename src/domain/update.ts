@@ -119,3 +119,33 @@ export function shouldOffer(
 export function formatMegabytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
+
+/**
+ * Aggiornamento avviato con «Aggiorna» e non ancora installato (v1.5, SPEC.md P71). Android può
+ * riavviare PitStop mentre l'utente concede «Installa app sconosciute»: alla riapertura la pagina
+ * dell'aggiornamento si ripropone subito e il file già scaricato non si cancella.
+ * Legge il valore salvato nelle impostazioni; null se manca o non è valido.
+ */
+export function parsePendingUpdate(value: unknown): LatestRelease | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Partial<LatestRelease>;
+  if (typeof v.version !== 'string' || versionFromTag(v.version) === null) return null;
+  if (typeof v.apkUrl !== 'string' || !v.apkUrl.startsWith('https://github.com/')) return null;
+  const notes = Array.isArray(v.notes) ? v.notes.filter((n): n is string => typeof n === 'string').slice(0, 6) : [];
+  const apkBytes = typeof v.apkBytes === 'number' && v.apkBytes > 0 ? v.apkBytes : 0;
+  return { version: v.version, apkUrl: v.apkUrl, apkBytes, notes };
+}
+
+/** Il file già scaricato si può riusare: è della stessa versione ed è completo. */
+export function canReuseDownload(
+  pending: LatestRelease | null,
+  release: LatestRelease,
+  fileBytes: number | null,
+): boolean {
+  return (
+    pending !== null &&
+    pending.version === release.version &&
+    release.apkBytes > 0 &&
+    fileBytes === release.apkBytes
+  );
+}

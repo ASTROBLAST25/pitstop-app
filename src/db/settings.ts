@@ -56,6 +56,8 @@ export const SETTING_KEYS = {
   /** Avviso di nuova versione (v1.2, SPEC.md P59): giorno dell'ultimo controllo e rimando di "Non ora". */
   updateLastCheck: 'update_last_check',
   updateSnooze: 'update_snooze',
+  /** Aggiornamento avviato con «Aggiorna» e non ancora installato (P71). */
+  updatePending: 'update_pending',
   /** Tutorial già visto (v1.2, SPEC.md P60). */
   tutorialSeen: 'tutorial_seen',
 } as const;
@@ -90,6 +92,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.lockEnabled,
   SETTING_KEYS.updateLastCheck,
   SETTING_KEYS.updateSnooze,
+  SETTING_KEYS.updatePending,
   SETTING_KEYS.tutorialSeen,
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,

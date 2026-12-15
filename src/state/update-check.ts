@@ -9,6 +9,9 @@
  * - Verso GitHub parte solo la richiesta dell'ultima Release: nessun dato delle auto.
  * - L'installazione la conferma sempre l'utente; Android accetta il file solo se è firmato con la
  *   stessa chiave dell'app installata, quindi i dati restano.
+ * - v1.5 (P71): «Aggiorna» ricorda la versione scelta. Se PitStop si riapre prima che sia installata
+ *   (es. Android l'ha riavviata mentre si concedeva «Installa app sconosciute»), la pagina si
+ *   ripropone subito e il file già scaricato si riusa. «Non ora» e l'aggiornamento fatto lo dimenticano.
  */
 import { useRouter } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
@@ -18,10 +21,12 @@ import { useEffect } from 'react';
 
 import type { Db } from '@/db/database';
 import { useDb } from '@/db/provider';
-import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
+import { deleteSetting, getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { today } from '@/domain/clock';
 import {
+  canReuseDownload,
   parseLatestRelease,
+  parsePendingUpdate,
   RELEASES_URL,
   shouldCheckToday,
   shouldOffer,
@@ -31,6 +36,8 @@ import {
 } from '@/domain/update';
 
 import { useAppState } from './app-state';
+import { compareVersions } from '@/domain/whats-new';
+
 import { currentAppVersion } from './whats-new';
 
 const TIMEOUT_MS = 15_000;
@@ -41,9 +48,8 @@ const GRANT_READ = 1;
 /** La versione da proporre nella pagina /aggiornamento. */
 let offered: LatestRelease | null = null;
 let checkedThisSession = false;
-let cleanedThisSession = false;
 
-/** All'apertura si cancella il file scaricato l'ultima volta (dopo l'aggiornamento non serve più). */
+/** Il file scaricato l'ultima volta: si cancella quando non serve più (aggiornamento fatto o rimandato). */
 function removeDownloadedUpdate(): void {
   try {
     const file = new File(Paths.cache, APK_FILE_NAME);
@@ -79,9 +85,15 @@ export function offerRelease(release: LatestRelease): void {
   offered = release;
 }
 
-/** "Non ora": la stessa versione si ripropone dopo 7 giorni. */
+/** "Non ora": la stessa versione si ripropone dopo 7 giorni; l'aggiornamento avviato si dimentica. */
 export async function snoozeUpdate(db: Db, release: LatestRelease): Promise<void> {
   await setSetting(db, SETTING_KEYS.updateSnooze, snoozeFor(release.version, today()));
+  await deleteSetting(db, SETTING_KEYS.updatePending);
+  removeDownloadedUpdate();
+}
+
+async function pendingUpdate(db: Db): Promise<LatestRelease | null> {
+  return parsePendingUpdate(await getSetting<unknown>(db, SETTING_KEYS.updatePending));
 }
 
 /**
@@ -105,13 +117,19 @@ export function useUpdateCheckAtStartup(): void {
   const { ready, onboardingDone } = useAppState();
 
   useEffect(() => {
-    if (!cleanedThisSession) {
-      cleanedThisSession = true;
-      removeDownloadedUpdate();
-    }
-    if (__DEV__ || !ready || !onboardingDone || checkedThisSession) return;
+    if (!ready || !onboardingDone || checkedThisSession) return;
     checkedThisSession = true;
     (async () => {
+      // Aggiornamento avviato e non ancora installato: si ripropone subito, con il file già scaricato.
+      const pending = await pendingUpdate(db);
+      if (pending && compareVersions(pending.version, currentAppVersion()) > 0) {
+        offerRelease(pending);
+        router.push('/aggiornamento');
+        return;
+      }
+      await deleteSetting(db, SETTING_KEYS.updatePending);
+      removeDownloadedUpdate();
+      if (__DEV__) return;
       const day = today();
       if (!shouldCheckToday(await getSetting<string>(db, SETTING_KEYS.updateLastCheck), day)) return;
       const latest = await fetchLatestRelease();
@@ -129,9 +147,20 @@ export function useUpdateCheckAtStartup(): void {
  * Scarica il file dell'app (sostituendo uno scaricato prima) e apre l'installazione di Android.
  * `onProgress` riceve un numero da 0 a 1 (null se GitHub non dice il peso).
  */
-export async function downloadAndInstall(release: LatestRelease, onProgress: (share: number | null) => void): Promise<void> {
+export async function downloadAndInstall(
+  db: Db,
+  release: LatestRelease,
+  onProgress: (share: number | null) => void,
+): Promise<void> {
   const file = new File(Paths.cache, APK_FILE_NAME);
+  // Già scaricato e completo (es. PitStop riaperta durante l'installazione): non si riscarica.
+  if (file.exists && canReuseDownload(await pendingUpdate(db), release, file.size ?? null)) {
+    onProgress(1);
+    await openInstaller();
+    return;
+  }
   if (file.exists) file.delete();
+  await setSetting(db, SETTING_KEYS.updatePending, release);
   try {
     await File.downloadFileAsync(release.apkUrl, file, {
       idempotent: true,

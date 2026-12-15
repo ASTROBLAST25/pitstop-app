@@ -3,9 +3,11 @@
  * "una volta al giorno" e "Non ora" per 7 giorni.
  */
 import {
+  canReuseDownload,
   formatMegabytes,
   notesFromBody,
   parseLatestRelease,
+  parsePendingUpdate,
   shortVersion,
   shouldCheckToday,
   shouldOffer,
@@ -105,5 +107,27 @@ describe('quando proporre l\'aggiornamento', () => {
 
   test('peso del file', () => {
     expect(formatMegabytes(40_000_000)).toBe('38,1 MB');
+  });
+});
+
+describe('aggiornamento avviato e non ancora installato (P71)', () => {
+  const pending: LatestRelease = { version: '1.4.0', apkUrl: APK, apkBytes: 39_112_095, notes: ['Foto dell\'auto'] };
+
+  test('si rilegge dalle impostazioni solo se è valido', () => {
+    expect(parsePendingUpdate(pending)).toEqual(pending);
+    expect(parsePendingUpdate(null)).toBeNull();
+    expect(parsePendingUpdate('1.4.0')).toBeNull();
+    expect(parsePendingUpdate({ ...pending, version: 'nuova' })).toBeNull();
+    expect(parsePendingUpdate({ ...pending, apkUrl: 'https://esempio.it/PitStop.apk' })).toBeNull();
+    expect(parsePendingUpdate({ ...pending, apkBytes: 'tanti', notes: [3, 'ok'] })).toEqual({ ...pending, apkBytes: 0, notes: ['ok'] });
+  });
+
+  test('il file già scaricato si riusa solo se è della stessa versione e completo', () => {
+    expect(canReuseDownload(pending, pending, 39_112_095)).toBe(true);
+    expect(canReuseDownload(pending, pending, 20_000_000)).toBe(false); // scaricamento interrotto
+    expect(canReuseDownload(pending, { ...pending, version: '1.5.0' }, 39_112_095)).toBe(false);
+    expect(canReuseDownload(null, pending, 39_112_095)).toBe(false);
+    expect(canReuseDownload(pending, { ...pending, apkBytes: 0 }, 0)).toBe(false); // peso sconosciuto
+    expect(canReuseDownload(pending, pending, null)).toBe(false);
   });
 });

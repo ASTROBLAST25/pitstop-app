@@ -54,7 +54,8 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
   const before = sortReadings(others.filter((r) => r.date <= candidate.date));
   const after = sortReadings(others.filter((r) => r.date > candidate.date));
 
-  const highestBefore = before.reduce<Reading | null>((best, r) => (best === null || r.km > best.km ? r : best), null);
+  // A parità di km vince la lettura più recente: è quella che il modulo mostra come «Ultimo dato» (P70).
+  const highestBefore = before.reduce<Reading | null>((best, r) => (best === null || r.km >= best.km ? r : best), null);
   if (highestBefore && candidate.km < highestBefore.km) {
     return {
       ok: false,

@@ -59,7 +59,7 @@ export default function UpdateScreen() {
   const update = async () => {
     setPhase({ kind: 'scarico', share: 0 });
     try {
-      await downloadAndInstall(release, (share) => setPhase({ kind: 'scarico', share }));
+      await downloadAndInstall(db, release, (share) => setPhase({ kind: 'scarico', share }));
       setPhase({ kind: 'installa' });
     } catch (e) {
       setPhase({ kind: 'errore', message: e instanceof Error ? e.message : String(e) });

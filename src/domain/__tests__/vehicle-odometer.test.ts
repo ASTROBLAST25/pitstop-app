@@ -108,6 +108,19 @@ describe('letture km', () => {
     }
   });
 
+  it('a parità di km il messaggio cita la lettura più recente, come «Ultimo dato» (P70)', () => {
+    const same: Reading[] = [
+      { id: 'r', date: '2026-12-08', km: 248382 },
+      { id: 'i', date: '2026-12-14', km: 248382 },
+    ];
+    expect(currentKm(same)).toEqual({ km: 248382, date: '2026-12-14' });
+    const result = checkReading(same, { id: '', date: '2026-12-14', km: 248000 }, '2026-12-14');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toBe('Il 14/12/2026 risultano 248.382 km: una lettura successiva non può avere 248.000 km.');
+    }
+  });
+
   it('rifiuta una lettura passata più alta di una successiva', () => {
     const result = checkReading(readings, { id: 'new', date: '2026-11-20', km: 195000 }, TODAY);
     expect(result.ok).toBe(false);
