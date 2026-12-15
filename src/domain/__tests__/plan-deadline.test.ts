@@ -49,7 +49,7 @@ describe('modulo del piano', () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        name: 'Olio e filtri',
+        name: 'Motore',
         category: 'olio_filtri',
         intervalKm: 30_000,
         intervalMonths: 24,

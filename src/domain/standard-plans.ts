@@ -92,7 +92,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'filtro-abitacolo',
     name: 'Filtro abitacolo',
-    category: 'olio_filtri',
+    category: 'clima_abitacolo',
     intervalKm: 15_000,
     intervalMonths: 12,
     slot: 'ogni',
@@ -182,7 +182,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'valvole',
     name: 'Controllo gioco valvole',
-    category: 'tagliando',
+    category: 'olio_filtri',
     intervalKm: 30_000,
     intervalMonths: 24,
     slot: 'alterno',
@@ -244,7 +244,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'liquido-refrigerante',
     name: 'Liquido refrigerante',
-    category: 'altro',
+    category: 'olio_filtri',
     intervalKm: 120_000,
     intervalMonths: 60,
     slot: 'parte',

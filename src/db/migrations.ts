@@ -328,4 +328,36 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE vehicles ADD COLUMN photo_file TEXT;
     `,
   },
+  {
+    version: 13,
+    name: 'Gruppi «Motore» e «Clima e abitacolo»',
+    // v1.5, SPEC.md P73 (scelte dell'utente del 15/12/2026): «Olio e filtri» si chiama «Motore» (solo
+    // nel codice: la chiave olio_filtri resta). Tre lavori già pronti cambiano gruppo, solo se sono
+    // ancora nel gruppo di partenza (quelli spostati dall'utente con «Sposta» restano dove sono):
+    // filtro abitacolo → «Clima e abitacolo»; controllo valvole (anche «punterie» dei vecchi modelli)
+    // e liquido refrigerante → «Motore». Li seguono gli interventi collegati solo a quei lavori e
+    // ancora nel gruppo di partenza. Vale anche per i backup vecchi, che passano dalle migrazioni.
+    sql: `
+      UPDATE maintenance_plans SET category = 'clima_abitacolo'
+        WHERE template_item_key = 'filtro-abitacolo' AND category = 'olio_filtri';
+      UPDATE maintenance_plans SET category = 'olio_filtri'
+        WHERE template_item_key IN ('valvole', 'punterie') AND category = 'tagliando';
+      UPDATE maintenance_plans SET category = 'olio_filtri'
+        WHERE template_item_key = 'liquido-refrigerante' AND category = 'altro';
+      UPDATE service_records SET category = 'clima_abitacolo'
+        WHERE category = 'olio_filtri'
+          AND EXISTS (SELECT 1 FROM service_record_plans l WHERE l.service_record_id = service_records.id)
+          AND NOT EXISTS (SELECT 1 FROM service_record_plans l JOIN maintenance_plans p ON p.id = l.plan_id
+            WHERE l.service_record_id = service_records.id
+              AND NOT (p.template_item_key = 'filtro-abitacolo' AND p.category = 'clima_abitacolo'));
+      UPDATE service_records SET category = 'olio_filtri'
+        WHERE category IN ('tagliando', 'altro')
+          AND EXISTS (SELECT 1 FROM service_record_plans l WHERE l.service_record_id = service_records.id)
+          AND NOT EXISTS (SELECT 1 FROM service_record_plans l JOIN maintenance_plans p ON p.id = l.plan_id
+            WHERE l.service_record_id = service_records.id
+              AND NOT (p.category = 'olio_filtri' AND (
+                (p.template_item_key IN ('valvole', 'punterie') AND service_records.category = 'tagliando')
+                OR (p.template_item_key = 'liquido-refrigerante' AND service_records.category = 'altro'))));
+    `,
+  },
 ];

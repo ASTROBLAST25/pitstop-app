@@ -170,7 +170,7 @@ test('veicolo: dati, targa se c\'è, km attuali', () => {
 
 test('interventi: dal più recente, costo mancante come trattino, totale', () => {
   const text = visible(buildReportHtml(data(), { includeFuelList: false }));
-  expect(text).toContain('20/06/2026 180.000 Olio e filtri Tagliando');
+  expect(text).toContain('20/06/2026 180.000 Motore Tagliando');
   expect(text).toContain('Officina Rossi 123,45 €');
   expect(text).toContain('01/03/2024 150.000 Gomme Gomme &lt;script&gt; — —');
   expect(text).toContain('Totale (2 interventi) 123,45 €');
@@ -241,7 +241,7 @@ test('costi: anni dal più recente, categorie con la quota', () => {
   expect(text).toContain('2026 2 533,45 €');
   expect(text).toContain('2024 1 300,00 €');
   expect(text).toContain('Totale 3 833,45 €');
-  expect(text).toContain('2026 per gruppo Gruppo Importo Quota Assicurazione 410,00 € 76,9 % Olio e filtri 123,45 € 23,1 %');
+  expect(text).toContain('2026 per gruppo Gruppo Importo Quota Assicurazione 410,00 € 76,9 % Motore 123,45 € 23,1 %');
 });
 
 test('veicolo senza dati: ogni sezione lo dice', () => {

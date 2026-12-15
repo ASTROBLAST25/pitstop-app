@@ -110,14 +110,14 @@ describe('esportazione CSV', () => {
     // Interventi: testo con ; e virgolette tra virgolette, costo senza punto delle migliaia.
     expect(byName['interventi.csv']).toEqual([
       'Veicolo;Data;Km;Categoria;Descrizione;Officina;Costo (€);Scadenze aggiornate;Foto;Note',
-      'Punto;20/06/2026;193500;Olio e filtri;"Olio; filtro ""originale""";Officina Rossi;1234,50;Olio motore;0;',
+      'Punto;20/06/2026;193500;Motore;"Olio; filtro ""originale""";Officina Rossi;1234,50;Olio motore;0;',
     ]);
 
     // Piani: ultima esecuzione dall'intervento collegato, scadenza calcolata a oggi.
     expect(byName['manutenzioni.csv'][0]).toBe(
       'Veicolo;Manutenzione;Categoria;Ogni km;Ogni mesi;Ultima esecuzione;Km ultima esecuzione;Scade il;Scade a km;Data stimata dei km;Stato al 08/12/2026;Note',
     );
-    expect(byName['manutenzioni.csv'][1]).toMatch(/^Punto;Olio motore;Olio e filtri;15000;12;20\/06\/2026;193500;20\/06\/2027;208500;[^;]*;OK;$/);
+    expect(byName['manutenzioni.csv'][1]).toMatch(/^Punto;Olio motore;Motore;15000;12;20\/06\/2026;193500;20\/06\/2027;208500;[^;]*;OK;$/);
 
     // Scadenze: quella pagata e la successiva aperta.
     expect(byName['scadenze.csv']).toEqual([

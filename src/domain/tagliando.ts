@@ -2,7 +2,7 @@
  * Il tagliando come gruppo (v1.1, SPEC.md §5.7 e §6.2 S5; idea dell'utente del 09/12/2026).
  *
  * - Nelle Scadenze, in cima alla Manutenzione, una voce "Tagliando" a tendina con dentro il
- *   tagliando e i piani "a ogni tagliando" e "quando tocca", divisi per parte (Olio e filtri,
+ *   tagliando e i piani "a ogni tagliando" e "quando tocca", divisi per parte (Motore,
  *   Impianto GPL, Freni…). Sotto, "Altra manutenzione" con i piani "a parte".
  * - La voce chiusa ha il colore del piano messo peggio (il "piano guida"); nella Home e nel
  *   widget il tagliando è una voce sola.

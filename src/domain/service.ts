@@ -29,6 +29,7 @@ export type BuiltInCategory =
   | 'impianto_gpl'
   | 'impianto_diesel'
   | 'carrozzeria'
+  | 'clima_abitacolo'
   | 'altro';
 
 /** Chiave di una categoria dell'utente: l'id della sua riga. */
@@ -59,7 +60,8 @@ export interface CategoryInfo {
 /** Le categorie già pronte, con icona e colore di partenza (l'utente li può cambiare, v1.1). */
 export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string; icon: IconName; accent: AccentName | null }[] = [
   { key: 'tagliando', label: 'Tagliando', icon: 'build', accent: 'blue' },
-  { key: 'olio_filtri', label: 'Olio e filtri', icon: 'oil_barrel', accent: 'brown' },
+  // v1.5 (P73): «Olio e filtri» si chiama «Motore» (stessa chiave, i dati non cambiano).
+  { key: 'olio_filtri', label: 'Motore', icon: 'oil_barrel', accent: 'brown' },
   { key: 'candele', label: 'Candele', icon: 'bolt', accent: 'purple' },
   { key: 'gomme', label: 'Gomme', icon: 'tire_repair', accent: 'slate' },
   { key: 'freni', label: 'Freni', icon: 'stop_circle', accent: 'pink' },
@@ -68,6 +70,8 @@ export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string;
   { key: 'impianto_gpl', label: 'Impianto GPL', icon: 'propane_tank', accent: 'sky' },
   { key: 'impianto_diesel', label: 'Impianto diesel', icon: 'local_gas_station', accent: 'slate' },
   { key: 'carrozzeria', label: 'Carrozzeria e vetri', icon: 'car_repair', accent: 'teal' },
+  // v1.5 (P73): il filtro abitacolo (e in futuro la ricarica del clima).
+  { key: 'clima_abitacolo', label: 'Clima e abitacolo', icon: 'ac_unit', accent: 'sky' },
   { key: 'altro', label: 'Altro', icon: 'more_horiz', accent: null },
 ];
 
