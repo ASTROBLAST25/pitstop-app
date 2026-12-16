@@ -32,6 +32,47 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.5.0',
+    items: [
+      {
+        icon: 'attach_file',
+        accent: 'blue',
+        title: 'File allegati',
+        text: "Allega a un intervento la fattura o il preventivo, in PDF o come immagine (fino a 10 MB): nel modulo dell'intervento, «Allega un file». Toccandolo si apre. Vanno anche nel backup.",
+      },
+      {
+        icon: 'notifications',
+        accent: 'pink',
+        title: 'Avviso di nuova versione',
+        text: "Quando esce una versione nuova di PitStop arriva una notifica, anche se non apri l'app. Toccala per vedere le novità e aggiornare.",
+      },
+      {
+        icon: 'cloud_sync',
+        accent: 'indigo',
+        title: 'Backup su Drive anche ad app chiusa',
+        text: 'Se hai collegato Google Drive, il backup automatico si fa anche con PitStop chiusa, con le regole di sempre: una volta alla settimana, se i dati sono cambiati.',
+      },
+      {
+        icon: 'local_gas_station',
+        accent: 'teal',
+        title: 'Più ordine',
+        text: "Nei Rifornimenti ogni anno si apre e si chiude toccandolo. «Olio e filtri» ora si chiama «Motore»; il filtro abitacolo sta nel nuovo gruppo «Clima e abitacolo». I lavori che avevi spostato restano dove sono.",
+      },
+      {
+        icon: 'warning',
+        accent: 'brown',
+        title: 'I backup della 1.5 vanno aperti con la 1.5',
+        text: 'Da questa versione il backup contiene anche i file allegati: per ripristinarlo su un altro telefono, installa lì PitStop 1.5 o più nuova.',
+      },
+      {
+        icon: 'verified_user',
+        accent: 'slate',
+        title: 'Più sicura e precisa',
+        text: "Con il blocco attivo nessuna domanda resta aperta sopra la schermata di blocco. Il grafico dei Costi finisce sempre con l'anno in corso; il Feedback non perde il testo scritto.",
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     items: [
       {
