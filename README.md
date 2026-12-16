@@ -3,12 +3,12 @@
 La manutenzione dell'auto, senza dimenticare niente.
 
 [![Scarica l'app (APK)](https://img.shields.io/badge/Scarica_l'app-APK_per_Android-1F5FAF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ASTROBLAST25/pitstop-app/releases/latest)
-[![Sito di PitStop](https://img.shields.io/badge/Sito_di-PitStop-555555?style=for-the-badge)](https://astroblast25.github.io/pitstop/)
+[![Sito di PitStop](https://img.shields.io/badge/Sito_di-PitStop-555555?style=for-the-badge)](https://astroblast25.github.io/)
 
 PitStop è un'app Android gratuita, senza pubblicità, per tenere sotto controllo la manutenzione dei propri veicoli. È un progetto personale: non è sul Play Store e si installa da un file APK.
 
-- Sito: https://astroblast25.github.io/pitstop/
-- Norme sulla privacy: https://astroblast25.github.io/pitstop/privacy.html
+- Sito: https://astroblast25.github.io/
+- Norme sulla privacy: https://astroblast25.github.io/privacy.html
 
 ## Cosa fa
 
