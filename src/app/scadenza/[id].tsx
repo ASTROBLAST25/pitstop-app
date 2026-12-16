@@ -4,10 +4,12 @@
  * "Segna come pagata/fatta", "Aggiungi al calendario" (v1.1, §9.6), in fondo Modifica ed Elimina.
  * Dal 09/12/2026 (scelta dell'utente) il modulo si apre a parte con «Modifica» (scadenza/modifica/[id]).
  * Da qui "Segna come pagata" passa `da=scadenza`: dopo il salvataggio si apre la scadenza nuova.
+ * Pagamenti (v1.6, scelta dell'utente del 16/12/2026): ogni riga dello Storico si tocca e apre il suo
+ * pagamento; un pagamento (scadenza già fatta) ha «Modifica» (data e importo) ed «Elimina».
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { StatusBadge } from '@/components/due-row';
@@ -60,7 +62,8 @@ export default function DeadlineScreen() {
           setMissing(true);
           return;
         }
-        const history = await listDeadlineHistory(db, deadline);
+        // Su un pagamento lo Storico mostra gli altri, non se stesso (toccandolo si riaprirebbe questa pagina).
+        const history = (await listDeadlineHistory(db, deadline)).filter((h) => h.id !== deadline.id);
         const day = today();
         if (active) setLoaded({ deadline, history, today: day, schedule: computeAdminSchedule(deadline.dueDate, day, deadline.recurrenceMonths) });
       })();
@@ -95,12 +98,21 @@ export default function DeadlineScreen() {
     }
   };
 
+  const paymentText = [d.doneDate ? `${verb.past.toLowerCase()} il ${formatDate(d.doneDate)}` : null, d.amountCents !== null ? `(${formatEuro(d.amountCents)})` : null]
+    .filter(Boolean)
+    .join(' ');
   const remove = async () => {
-    const ok = await confirm(
-      'Eliminare la scadenza?',
-      `"${deadlineTitle(d)}" verrà eliminata. Lo storico dei pagamenti già fatti resta. L'operazione non si può annullare.`,
-      { confirmLabel: 'Elimina', destructive: true },
-    );
+    const ok = isOpen
+      ? await confirm(
+          'Eliminare la scadenza?',
+          `"${deadlineTitle(d)}" verrà eliminata. Lo storico dei pagamenti già fatti resta. L'operazione non si può annullare.`,
+          { confirmLabel: 'Elimina', destructive: true },
+        )
+      : await confirm(
+          'Eliminare dallo storico?',
+          `Si toglie dallo storico e dai costi: ${deadlineTitle(d)}, ${paymentText}. L'operazione non si può annullare.`,
+          { confirmLabel: 'Elimina', destructive: true },
+        );
     if (!ok) return;
     try {
       await deleteDeadline(db, d.id);
@@ -193,16 +205,25 @@ export default function DeadlineScreen() {
       {history.length > 0 ? (
         <Card style={{ gap: SPACING.xs }}>
           <AppText variant="subtitle">Storico</AppText>
-          {history.map((h) => (
-            <AppText key={h.id} variant="caption" color={palette.text}>
-              {[
-                `${verb.past} il ${h.doneDate ? formatDate(h.doneDate) : '—'}`,
-                h.amountCents !== null ? formatEuro(h.amountCents) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </AppText>
-          ))}
+          {history.map((h) => {
+            const text = [`${verb.past} il ${h.doneDate ? formatDate(h.doneDate) : '—'}`, h.amountCents !== null ? formatEuro(h.amountCents) : null]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <Pressable
+                key={h.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${text}. Apri`}
+                onPress={() => router.push({ pathname: '/scadenza/[id]', params: { id: h.id } })}
+                android_ripple={{ color: palette.surfaceAlt }}
+                style={styles.historyRow}>
+                <AppText color={palette.text} style={styles.flex}>
+                  {text}
+                </AppText>
+                <Icon name="chevron_right" color={palette.muted} />
+              </Pressable>
+            );
+          })}
         </Card>
       ) : null}
 
@@ -213,8 +234,15 @@ export default function DeadlineScreen() {
           variant="secondary"
           onPress={() => router.push({ pathname: '/scadenza/modifica/[id]', params: { id: d.id } })}
         />
-      ) : null}
-      <Button label="Elimina la scadenza" icon="delete" variant="danger" onPress={remove} />
+      ) : (
+        <Button
+          label="Modifica"
+          icon="edit"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/scadenza/pagamento/[id]', params: { id: d.id } })}
+        />
+      )}
+      <Button label={isOpen ? 'Elimina la scadenza' : 'Elimina'} icon="delete" variant="danger" onPress={remove} />
     </Screen>
   );
 }
@@ -224,5 +252,6 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', marginTop: SPACING.xs },
   dataRow: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: 2 },
   value: { flexShrink: 1, textAlign: 'right' },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 48 },
   flex: { flex: 1 },
 });

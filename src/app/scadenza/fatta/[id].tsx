@@ -19,22 +19,19 @@ import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { getDeadline, markDeadlineDone } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
-import { deadlineTitle, doneVerb, validateDoneDraft, type AdminDeadline, type DoneDraft } from '@/domain/deadline';
+import {
+  deadlineTitle,
+  DONE_DATE_LABELS,
+  doneVerb,
+  validateDoneDraft,
+  type AdminDeadline,
+  type DoneDraft,
+} from '@/domain/deadline';
 import { formatDate } from '@/domain/format';
-import { isTyreType, monthsText, proposeNextDue, type AdminType } from '@/domain/schedule';
+import { isTyreType, monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
-
-const DATE_LABELS: Record<AdminType, string> = {
-  assicurazione: 'Data del pagamento',
-  bollo: 'Data del pagamento',
-  revisione: 'Data in cui è stata fatta',
-  serbatoio_gpl: 'Data del nuovo collaudo o della sostituzione',
-  gomme_invernali: 'Data in cui le hai montate',
-  gomme_estive: 'Data in cui le hai montate',
-  altro: 'Data',
-};
 
 export default function MarkDoneScreen() {
   const { id, da } = useLocalSearchParams<{ id: string; da?: string }>();
@@ -136,7 +133,7 @@ export default function MarkDoneScreen() {
       <AppText variant="subtitle">{`${deadlineTitle(deadline)}: ${verb.action.toLowerCase()}`}</AppText>
       <Card style={{ gap: SPACING.lg }}>
         <DateField
-          label={DATE_LABELS[deadline.type]}
+          label={DONE_DATE_LABELS[deadline.type]}
           required
           clearable={false}
           value={draft.doneDate}

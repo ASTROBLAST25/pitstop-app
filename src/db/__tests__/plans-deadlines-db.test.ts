@@ -12,10 +12,12 @@ import {
   createDeadline,
   deleteDeadline,
   getDeadline,
+  getNextOpenDeadline,
   listDeadlineHistory,
   listOpenDeadlines,
   markDeadlineDone,
   recordPastDone,
+  updatePayment,
 } from '../deadlines';
 import { MIGRATIONS } from '../migrations';
 import { addManualReading, deleteManualReading, listReadings } from '../odometer';
@@ -306,6 +308,33 @@ describe('scadenze amministrative (§7.4)', () => {
     const nextId = await markDeadlineDone(db, bollo.id, { doneDate: '2026-12-01', amountCents: 20_000, nextDueDate: '2027-12-31' });
     await deleteDeadline(db, bollo.id);
     expect(await getDeadline(db, nextId!)).toMatchObject({ previousId: null, status: 'aperta' });
+  });
+
+  it('«Modifica» dello Storico corregge data e importo; la prossima si sposta solo se richiesto', async () => {
+    const db = await freshDb();
+    const vehicleId = await withTemplate(db);
+    const revision = (await listOpenDeadlines(db, vehicleId)).find((d) => d.type === 'revisione')!;
+    const nextId = await markDeadlineDone(db, revision.id, { doneDate: '2026-12-01', amountCents: 7_900, nextDueDate: '2028-12-31' });
+    expect((await getNextOpenDeadline(db, revision.id))?.id).toBe(nextId);
+
+    await updatePayment(db, revision.id, { doneDate: '2026-11-20', amountCents: 8_500 });
+    expect(await getDeadline(db, revision.id)).toMatchObject({ status: 'fatta', doneDate: '2026-11-20', amountCents: 8_500 });
+    expect(await getDeadline(db, nextId!)).toMatchObject({ status: 'aperta', dueDate: '2028-12-31' });
+
+    // Importo svuotato e prossima spostata («Sì, spostala»).
+    await updatePayment(db, revision.id, { doneDate: '2026-10-05', amountCents: null }, { id: nextId!, dueDate: '2028-10-31' });
+    expect(await getDeadline(db, revision.id)).toMatchObject({ doneDate: '2026-10-05', amountCents: null });
+    expect(await getDeadline(db, nextId!)).toMatchObject({ status: 'aperta', dueDate: '2028-10-31', isEstimated: false });
+  });
+
+  it('«Modifica» dello Storico rifiuta una scadenza ancora aperta o eliminata', async () => {
+    const db = await freshDb();
+    const vehicleId = await withTemplate(db);
+    const bollo = (await listOpenDeadlines(db, vehicleId)).find((d) => d.type === 'bollo')!;
+    await expect(updatePayment(db, bollo.id, { doneDate: '2026-12-01', amountCents: 100 })).rejects.toThrow('non esiste più');
+    expect(await getDeadline(db, bollo.id)).toMatchObject({ status: 'aperta', doneDate: null, amountCents: null });
+    await expect(updatePayment(db, 'nessuno', { doneDate: '2026-12-01', amountCents: 100 })).rejects.toThrow('non esiste più');
+    expect(await getNextOpenDeadline(db, bollo.id)).toBeNull();
   });
 
   it('eliminare il veicolo elimina piani e scadenze', async () => {

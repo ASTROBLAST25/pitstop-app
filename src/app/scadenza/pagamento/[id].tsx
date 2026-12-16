@@ -1,0 +1,164 @@
+/**
+ * «Modifica» di una voce dello Storico (v1.6, scelta dell'utente del 16/12/2026): corregge data e importo di una
+ * scadenza già pagata o fatta (bollo, assicurazione, revisione…). Si apre dalla pagina del pagamento
+ * (Storico della scadenza o Costi).
+ * - Gomme: niente importo, perché il costo sta nell'intervento "Gomme" che le ha chiuse.
+ * - Se la nuova data sposterebbe la prossima scadenza (revisione, serbatoio GPL), salvando PitStop
+ *   chiede «Spostare anche la prossima scadenza?»; con «No» la prossima resta com'è.
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+
+import { confirm, notify, toast } from '@/components/confirm';
+import { DateField } from '@/components/date-field';
+import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
+import { getDeadline, getNextOpenDeadline, updatePayment } from '@/db/deadlines';
+import { useDb } from '@/db/provider';
+import { today, type IsoDate } from '@/domain/clock';
+import {
+  deadlineTitle,
+  DONE_DATE_LABELS,
+  doneVerb,
+  validatePaymentDraft,
+  type AdminDeadline,
+  type PaymentDraft,
+} from '@/domain/deadline';
+import { formatDate } from '@/domain/format';
+import { isTyreType, proposeNextDue } from '@/domain/schedule';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+
+interface Loaded {
+  payment: AdminDeadline;
+  next: AdminDeadline | null;
+}
+
+export default function EditPaymentScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useDb();
+  const { refresh } = useAppState();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [draft, setDraft] = useState<PaymentDraft>({ doneDate: null, amountText: '' });
+  const [errors, setErrors] = useState<Partial<Record<keyof PaymentDraft, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const payment = await getDeadline(db, id);
+      if (!active) return;
+      if (!payment || payment.status !== 'fatta') {
+        setMissing(true);
+        return;
+      }
+      const next = await getNextOpenDeadline(db, payment.id);
+      if (!active) return;
+      setLoaded({ payment, next });
+      setDraft({
+        doneDate: payment.doneDate,
+        amountText: payment.amountCents === null ? '' : (payment.amountCents / 100).toFixed(2).replace('.', ','),
+      });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [db, id]);
+
+  if (missing) {
+    return (
+      <Screen>
+        <AppText>Questa voce dello storico non esiste più.</AppText>
+      </Screen>
+    );
+  }
+  if (!loaded) return <Screen>{null}</Screen>;
+  const { payment, next } = loaded;
+  const tyres = isTyreType(payment.type);
+
+  /** La nuova data della prossima scadenza, se la data corretta la sposterebbe; altrimenti null. */
+  const movedNextDue = (newDate: IsoDate): IsoDate | null => {
+    if (!next || !payment.doneDate || newDate === payment.doneDate) return null;
+    const before = proposeNextDue(payment.type, payment.dueDate, payment.doneDate, payment.recurrenceMonths);
+    const after = proposeNextDue(payment.type, payment.dueDate, newDate, payment.recurrenceMonths);
+    if (after === null || after === before || after === next.dueDate) return null;
+    return after;
+  };
+
+  const save = async () => {
+    if (saving) return;
+    const result = validatePaymentDraft(tyres ? { ...draft, amountText: '' } : draft, today());
+    if (!result.ok) {
+      setErrors(result.errors);
+      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      return;
+    }
+    setSaving(true);
+    try {
+      let moveNext: { id: string; dueDate: IsoDate } | null = null;
+      const newDue = movedNextDue(result.value.doneDate);
+      if (next && newDue) {
+        const yes = await confirm(
+          'Spostare anche la prossima scadenza?',
+          `Con la nuova data, la prossima "${deadlineTitle(next)}" sarebbe il ${formatDate(newDue)}` +
+            (next.dueDate ? ` invece del ${formatDate(next.dueDate)}.` : '.'),
+          { confirmLabel: 'Sì, spostala', cancelLabel: 'No' },
+        );
+        if (yes) moveNext = { id: next.id, dueDate: newDue };
+      }
+      await updatePayment(db, payment.id, result.value, moveNext);
+      await refresh();
+      allowExit();
+      router.back();
+      toast(moveNext ? `Modifiche salvate. Prossima: ${formatDate(moveNext.dueDate)}` : 'Modifiche salvate.');
+    } catch (e) {
+      notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <AppText variant="subtitle">
+        {`${deadlineTitle(payment)}, ${doneVerb(payment.type).past.toLowerCase()} il ${payment.doneDate ? formatDate(payment.doneDate) : '—'}`}
+      </AppText>
+      <Card style={{ gap: SPACING.lg }}>
+        <DateField
+          label={DONE_DATE_LABELS[payment.type]}
+          required
+          clearable={false}
+          value={draft.doneDate}
+          onChange={(v) => {
+            setDirty(true);
+            setDraft((prev) => ({ ...prev, doneDate: v }));
+            setErrors((prev) => ({ ...prev, doneDate: undefined }));
+          }}
+          maximumDate={today()}
+          error={errors.doneDate}
+        />
+        {tyres ? (
+          <AppText variant="caption">Il costo delle gomme sta nell&apos;intervento con cui le hai montate.</AppText>
+        ) : (
+          <TextField
+            label={payment.type === 'assicurazione' || payment.type === 'bollo' ? 'Importo pagato (€)' : 'Costo (€)'}
+            value={draft.amountText}
+            onChangeText={(t) => {
+              setDirty(true);
+              setDraft((prev) => ({ ...prev, amountText: t }));
+              setErrors((prev) => ({ ...prev, amountText: undefined }));
+            }}
+            error={errors.amountText}
+            keyboardType="decimal-pad"
+            placeholder="Es. 350,00"
+            hint="Facoltativo. Conta nei costi."
+          />
+        )}
+      </Card>
+      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+    </Screen>
+  );
+}

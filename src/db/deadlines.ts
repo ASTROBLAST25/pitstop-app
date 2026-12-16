@@ -6,7 +6,7 @@
  * - "Segna come pagata/fatta" chiude la scadenza e crea la successiva (previous_id), in una transazione.
  */
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
-import type { AdminDeadline, DeadlineInput, DeadlineStatus, DoneInput } from '@/domain/deadline';
+import type { AdminDeadline, DeadlineInput, DeadlineStatus, DoneInput, PaymentInput } from '@/domain/deadline';
 import { ADMIN_DEFAULT_RECURRENCE, ADMIN_LABELS, isTyreType, newCarDue, proposeNextDue, proposeRevision, type AdminType } from '@/domain/schedule';
 import type { StandardDeadlineType } from '@/domain/standard-plans';
 
@@ -198,6 +198,48 @@ async function closeDeadline(tx: Db, id: string, done: DoneInput): Promise<strin
     },
     id,
   );
+}
+
+/**
+ * La scadenza aperta nata da questo pagamento (quella che ha `previous_id` uguale), o null.
+ * Serve a «Modifica» dello Storico per proporre di spostare la prossima scadenza.
+ */
+export async function getNextOpenDeadline(db: Db, doneId: string): Promise<AdminDeadline | null> {
+  const row = await db.getFirstAsync<DeadlineRow>(
+    "SELECT * FROM admin_deadlines WHERE previous_id = ? AND status = 'aperta'",
+    [doneId],
+  );
+  return row ? toDeadline(row) : null;
+}
+
+/**
+ * Corregge data e importo di una scadenza già pagata o fatta (v1.6, scelta dell'utente del
+ * 16/12/2026). Con `moveNext` sposta anche la data della prossima scadenza aperta (se l'utente ha
+ * risposto «Sì, spostala»), nella stessa transazione.
+ */
+export async function updatePayment(
+  db: Db,
+  id: string,
+  payment: PaymentInput,
+  moveNext: { id: string; dueDate: IsoDate } | null = null,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const current = await getDeadline(tx, id);
+    if (!current || current.status !== 'fatta') throw new Error('Questa voce dello storico non esiste più.');
+    const stamp = nowTimestamp();
+    await tx.runAsync('UPDATE admin_deadlines SET done_date = ?, amount_cents = ?, updated_at = ? WHERE id = ?', [
+      payment.doneDate,
+      payment.amountCents,
+      stamp,
+      id,
+    ]);
+    if (moveNext) {
+      await tx.runAsync(
+        "UPDATE admin_deadlines SET due_date = ?, is_estimated = 0, updated_at = ? WHERE id = ? AND status = 'aperta'",
+        [moveNext.dueDate, stamp, moveNext.id],
+      );
+    }
+  });
 }
 
 /**

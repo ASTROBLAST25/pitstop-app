@@ -161,6 +161,7 @@ function RootNavigator() {
             <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
             <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />
             <Stack.Screen name="scadenza/modifica/[id]" options={{ title: 'Modifica la scadenza' }} />
+            <Stack.Screen name="scadenza/pagamento/[id]" options={{ title: 'Modifica' }} />
             <Stack.Screen
               name="foto"
               options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', contentStyle: { backgroundColor: '#000000' } }}

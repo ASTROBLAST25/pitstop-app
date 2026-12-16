@@ -1,7 +1,7 @@
 /**
  * Controllo dei moduli di piano, scadenza e "segna come fatta".
  */
-import { newDeadlineTypes, validateDeadlineDraft, validateDoneDraft, type DeadlineDraft } from '../deadline';
+import { newDeadlineTypes, validateDeadlineDraft, validateDoneDraft, validatePaymentDraft, type DeadlineDraft } from '../deadline';
 import { canCountFromRegistration, describeInterval, validatePlanDraft, type PlanDraft } from '../plan';
 
 describe('tipi proposti da «+ Scadenza»', () => {
@@ -155,6 +155,30 @@ describe('modulo "segna come pagata/fatta"', () => {
   it('data nel futuro rifiutata', () => {
     const result = validateDoneDraft({ doneDate: '2026-12-08', amountText: '', nextDueDate: '2027-12-08' }, { type: 'bollo', today: TODAY });
     expect(!result.ok && result.errors.doneDate).toMatch('futuro');
+  });
+});
+
+describe('modulo «Modifica» dello Storico', () => {
+  it('data e importo validi; importo vuoto = nessun importo', () => {
+    expect(validatePaymentDraft({ doneDate: '2026-12-01', amountText: '79' }, TODAY)).toEqual({
+      ok: true,
+      value: { doneDate: '2026-12-01', amountCents: 7_900 },
+    });
+    expect(validatePaymentDraft({ doneDate: '2026-12-01', amountText: '  ' }, TODAY)).toEqual({
+      ok: true,
+      value: { doneDate: '2026-12-01', amountCents: null },
+    });
+  });
+
+  it('data mancante o nel futuro, importo sbagliato o troppo alto', () => {
+    const missing = validatePaymentDraft({ doneDate: null, amountText: '' }, TODAY);
+    expect(!missing.ok && missing.errors.doneDate).toBe('Scegli la data.');
+    const future = validatePaymentDraft({ doneDate: '2026-12-08', amountText: '' }, TODAY);
+    expect(!future.ok && future.errors.doneDate).toMatch('futuro');
+    const wrong = validatePaymentDraft({ doneDate: '2026-12-01', amountText: 'abc' }, TODAY);
+    expect(!wrong.ok && wrong.errors.amountText).toMatch('non valido');
+    const huge = validatePaymentDraft({ doneDate: '2026-12-01', amountText: '99999999' }, TODAY);
+    expect(!huge.ok && huge.errors.amountText).toMatch('troppo alto');
   });
 });
 

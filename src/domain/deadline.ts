@@ -173,17 +173,7 @@ export type DoneValidation =
  */
 export function validateDoneDraft(draft: DoneDraft, options: { type: AdminType; today: IsoDate }): DoneValidation {
   const errors: Partial<Record<keyof DoneDraft, string>> = {};
-
-  if (!draft.doneDate) errors.doneDate = 'Scegli la data.';
-  else if (!isValidIsoDate(draft.doneDate)) errors.doneDate = 'Data non valida.';
-  else if (draft.doneDate > options.today) errors.doneDate = 'La data non può essere nel futuro.';
-
-  let amountCents: number | null = null;
-  if (draft.amountText.trim()) {
-    amountCents = parseEuroInput(draft.amountText);
-    if (amountCents === null) errors.amountText = 'Importo non valido: scrivi ad esempio 350,00.';
-    else if (amountCents > MAX_COST_CENTS) errors.amountText = 'Importo troppo alto: controlla le cifre.';
-  }
+  const amountCents = checkDateAndAmount(draft, options.today, errors);
 
   if (draft.nextDueDate === null) {
     if (options.type !== 'altro') errors.nextDueDate = 'Scegli la data della prossima scadenza.';
@@ -195,6 +185,59 @@ export function validateDoneDraft(draft: DoneDraft, options: { type: AdminType; 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { doneDate: draft.doneDate as IsoDate, amountCents, nextDueDate: draft.nextDueDate } };
 }
+
+/** Controlli comuni di data e importo, per "Segna come pagata/fatta" e «Modifica» dello Storico. */
+function checkDateAndAmount(
+  draft: PaymentDraft,
+  today: IsoDate,
+  errors: Partial<Record<keyof PaymentDraft, string>>,
+): number | null {
+  if (!draft.doneDate) errors.doneDate = 'Scegli la data.';
+  else if (!isValidIsoDate(draft.doneDate)) errors.doneDate = 'Data non valida.';
+  else if (draft.doneDate > today) errors.doneDate = 'La data non può essere nel futuro.';
+
+  if (!draft.amountText.trim()) return null;
+  const amountCents = parseEuroInput(draft.amountText);
+  if (amountCents === null) errors.amountText = 'Importo non valido: scrivi ad esempio 350,00.';
+  else if (amountCents > MAX_COST_CENTS) errors.amountText = 'Importo troppo alto: controlla le cifre.';
+  return amountCents;
+}
+
+/* ---------- «Modifica» dello Storico (v1.6, scelta dell'utente del 16/12/2026) ---------- */
+
+/** Modulo «Modifica» dello Storico: data e importo di una scadenza già pagata o fatta. */
+export interface PaymentDraft {
+  doneDate: IsoDate | null;
+  amountText: string;
+}
+
+export interface PaymentInput {
+  doneDate: IsoDate;
+  amountCents: number | null;
+}
+
+export type PaymentValidation =
+  | { ok: true; value: PaymentInput }
+  | { ok: false; errors: Partial<Record<keyof PaymentDraft, string>> };
+
+/** Controlla il modulo «Modifica» dello Storico: data obbligatoria e non nel futuro, importo facoltativo. */
+export function validatePaymentDraft(draft: PaymentDraft, today: IsoDate): PaymentValidation {
+  const errors: Partial<Record<keyof PaymentDraft, string>> = {};
+  const amountCents = checkDateAndAmount(draft, today, errors);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { doneDate: draft.doneDate as IsoDate, amountCents } };
+}
+
+/** Etichetta della data di pagamento o esecuzione, per tipo di scadenza. */
+export const DONE_DATE_LABELS: Record<AdminType, string> = {
+  assicurazione: 'Data del pagamento',
+  bollo: 'Data del pagamento',
+  revisione: 'Data in cui è stata fatta',
+  serbatoio_gpl: 'Data del nuovo collaudo o della sostituzione',
+  gomme_invernali: 'Data in cui le hai montate',
+  gomme_estive: 'Data in cui le hai montate',
+  altro: 'Data',
+};
 
 /* ---------- Cambio gomme (v1.1) ---------- */
 
