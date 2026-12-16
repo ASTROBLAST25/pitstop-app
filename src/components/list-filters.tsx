@@ -1,13 +1,14 @@
 /**
  * Pezzi comuni di ricerca e filtri per gli elenchi Interventi e Rifornimenti (v1.1, SPEC.md §6.2
  * S2 e S9): casella "Cerca…", righe di chip, totale dei risultati con "Togli i filtri" e la
- * finestra del periodo "dal … al …".
+ * finestra del periodo "dal … al …" (nascosta mentre l'app è bloccata con l'impronta: riappare dopo lo sblocco).
  */
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import type { IsoDate } from '@/domain/clock';
 import { normalizePeriod, type Period } from '@/domain/search';
+import { useLock } from '@/security/lock';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -132,9 +133,11 @@ export function PeriodDialog({
   onApply: (period: Period | null) => void;
   onClose: () => void;
 }) {
+  // Con l'app bloccata nessuna finestra sopra la schermata di blocco (test di sicurezza del 15/12/2026).
+  const { locked } = useLock();
   // Il contenuto si rimonta a ogni apertura (key), così riparte dal periodo attuale.
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && !locked} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Chiudi" style={styles.backdrop} onPress={onClose}>
         <Pressable onPress={() => undefined} style={styles.dialogWrap}>
           {visible ? <PeriodForm key={`${initial?.from}-${initial?.to}`} initial={initial} onApply={onApply} onClose={onClose} /> : null}
