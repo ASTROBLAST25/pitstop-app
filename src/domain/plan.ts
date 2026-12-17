@@ -187,7 +187,7 @@ export function describeInterval(plan: Pick<MaintenancePlan, 'intervalKm' | 'int
 }
 
 /**
- * «Mai fatta: conta dall'immatricolazione» (v1.1): il pulsante c'è solo se, contando da quel giorno a
+ * «Mai fatta dall'immatricolazione» (v1.1, prima «Mai fatta: conta dall'immatricolazione»): il pulsante c'è solo se, contando da quel giorno a
  * 0 km, la manutenzione non sarebbe già scaduta (stessa regola delle Scadenze: data passata o km
  * raggiunti). Su un'auto usata, per esempio a 248.000 km, la farebbe risultare scaduta da subito.
  * Senza l'immatricolazione no; senza un intervallo (ancora da scrivere) non si può dire: sì.

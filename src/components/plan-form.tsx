@@ -1,6 +1,6 @@
 /**
  * Modulo del piano di manutenzione (SPEC.md §6.2, S6). Dalla v1.1 (P48) è corto: nome, ogni quanto e
- * ultima volta, con «Non lo so: conta da oggi» (e «Mai fatta: conta dall'immatricolazione», solo se
+ * ultima volta, con «Non lo so» (conta da oggi) e «Mai fatta dall'immatricolazione» (solo se
  * contando da lì non sarebbe già scaduta). Gruppo, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
  * - Gruppo e icona (v1.1, PROGETTO-LAVORI-10-12-2026): il colore lo dà il gruppo, l'icona è del lavoro.
  *   L'icona sta accanto al nome: toccandola si apre «Scegli l'icona» (piano/icona, P52).
@@ -121,7 +121,7 @@ export function PlanForm(props: Props) {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
-  // I km attuali, per sapere se «Mai fatta: conta dall'immatricolazione» ha senso.
+  // I km attuali, per sapere se «Mai fatta dall'immatricolazione» ha senso.
   const [currentKm, setCurrentKm] = useState<number | null>(null);
   useEffect(() => {
     let active = true;
@@ -198,7 +198,7 @@ export function PlanForm(props: Props) {
       // Nuova: nome e ultima volta obbligatori (P48).
       const extra: Partial<Record<PlanField, string>> = {};
       if (isCreate && !draft.name.trim()) extra.name = 'Scrivi il nome, per esempio «Batteria».';
-      if (isCreate && !draft.baselineDate) extra.baselineDate = 'Scegli la data, oppure tocca «Non lo so: conta da oggi».';
+      if (isCreate && !draft.baselineDate) extra.baselineDate = 'Scegli la data, oppure tocca «Non lo so».';
       if (!result.ok || Object.keys(extra).length > 0) {
         const all = { ...(result.ok ? {} : result.errors), ...extra };
         setErrors(all);
@@ -248,14 +248,14 @@ export function PlanForm(props: Props) {
     router.replace({ pathname: '/intervento/nuovo', params: { lavoro: editedPlan.id } });
   };
 
-  /** «Non lo so: conta da oggi»: oggi e i km attuali. */
+  /** «Non lo so» (conta da oggi): oggi e i km attuali. */
   const countFromToday = async () => {
     const km = await getCurrentKm(db, vehicleId);
     setDirty(true);
     setDraft((prev) => ({ ...prev, baselineDate: today(), baselineKmText: km ? String(km.km) : prev.baselineKmText }));
     setErrors((prev) => ({ ...prev, baselineDate: undefined, baselineKmText: undefined }));
   };
-  /** «Mai fatta: conta dall'immatricolazione»: quella data a 0 km. */
+  /** «Mai fatta dall'immatricolazione»: la data di immatricolazione a 0 km. */
   const countFromRegistration = () => {
     if (!vehicle?.registrationDate) return;
     setDirty(true);
@@ -360,7 +360,10 @@ export function PlanForm(props: Props) {
           placeholder="Es. 182000"
           hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché il lavoro è a km.' : undefined}
         />
-        <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
+        <View style={{ gap: SPACING.xs }}>
+          <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />
+          <AppText variant="caption">Conta da oggi, con i km di oggi.</AppText>
+        </View>
         {canCountFromRegistration({
           registrationDate: vehicle?.registrationDate ?? null,
           intervalKm: followsTagliando && tagliando ? tagliando.intervalKm : parseIntegerInput(draft.intervalKmText),
@@ -368,7 +371,10 @@ export function PlanForm(props: Props) {
           currentKm,
           today: today(),
         }) ? (
-          <Button label="Mai fatta: conta dall'immatricolazione" variant="ghost" onPress={countFromRegistration} />
+          <View style={{ gap: SPACING.xs }}>
+            <Button label="Mai fatta dall'immatricolazione" icon="directions_car" variant="secondary" onPress={countFromRegistration} />
+            <AppText variant="caption">Conta da quel giorno, a 0 km.</AppText>
+          </View>
         ) : null}
       </Card>
 

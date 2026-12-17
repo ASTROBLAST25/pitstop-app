@@ -1,7 +1,7 @@
 /**
  * «Modifica il tagliando» (v1.1, SPEC P50; scelte dell'utente del 09/12/2026): al posto di
  * "Impostazioni del tagliando" e "Sistema il tagliando".
- * - Ogni quanti km e mesi e l'ultima volta (con «Non lo so: conta da oggi»).
+ * - Ogni quanti km e mesi e l'ultima volta (con «Non lo so»: conta da oggi).
  * - "Si fa a ogni tagliando": tutti i lavori attivi dell'auto con la casella. Spuntato = a ogni
  *   tagliando (prende l'intervallo del tagliando); togliendo la spunta diventa "Quando tocca".
  * - Niente categoria né "Al tagliando". Salvando si torna alla pagina del tagliando (db/plans.ts, saveTagliando).
@@ -175,7 +175,10 @@ export default function EditTagliandoScreen() {
           keyboardType="number-pad"
           placeholder="Es. 182000"
         />
-        <Button label="Non lo so: conta da oggi" icon="today" variant="secondary" onPress={countFromToday} />
+        <View style={{ gap: SPACING.xs }}>
+          <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />
+          <AppText variant="caption">Conta da oggi, con i km di oggi.</AppText>
+        </View>
       </Card>
 
       {others.length > 0 ? (
