@@ -53,6 +53,8 @@ export const SETTING_KEYS = {
   monthlyCheck: 'monthly_check',
   /** Promemoria «Aggiorna i km» (v1.4, SPEC.md P63). Predefinito: acceso (vuoto = acceso). */
   kmReminder: 'km_reminder',
+  /** Avviso «Il tuo anno» del 31/12 (v1.6, SPEC.md P79). Predefinito: acceso (vuoto = acceso). */
+  yearRecap: 'year_recap',
   /** Avviso di nuova versione (v1.2, SPEC.md P59): giorno dell'ultimo controllo e rimando di "Non ora". */
   updateLastCheck: 'update_last_check',
   updateSnooze: 'update_snooze',

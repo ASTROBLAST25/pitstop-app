@@ -446,3 +446,55 @@ describe('promemoria dei km (v1.4, P63)', () => {
     expect(off.flatMap((n) => n.lines)).toEqual(on.flatMap((n) => n.lines).filter((l) => !l.includes('Aggiorna i km')));
   });
 });
+
+describe('Il tuo anno (v1.6, P79)', () => {
+  const recapOf = (list: PlannedNotification[]) => list.find((p) => p.date === '2026-12-31');
+
+  it('il 31/12, solo per le auto non archiviate con dati in quell\'anno', () => {
+    const data = [
+      vehicle({ id: 'v1', name: 'Rio', activeYears: [2025, 2026] }),
+      vehicle({ id: 'v2', name: 'Panda', activeYears: [2026] }),
+      vehicle({ id: 'v3', name: 'Vecchia', activeYears: [2026], archived: true }),
+      vehicle({ id: 'v4', name: 'Vuota', activeYears: [2024] }),
+    ];
+    const n = recapOf(planNotifications(data, NOW));
+    expect(n).toMatchObject({ title: 'Il tuo 2026 con Rio e Panda è pronto', body: 'Tocca per vederlo.', kind: 'anno', vehicleId: '' });
+  });
+
+  it("con un'auto sola apre il suo riepilogo", () => {
+    const n = recapOf(planNotifications([vehicle({ id: 'v1', name: 'Rio', activeYears: [2026] })], NOW));
+    expect(n).toMatchObject({ kind: 'anno', vehicleId: 'v1' });
+  });
+
+  it('spenta nelle impostazioni o senza dati: niente', () => {
+    const data = [vehicle({ id: 'v1', name: 'Rio', activeYears: [2026] })];
+    expect(recapOf(planNotifications(data, NOW, null, false, true, false))).toBeUndefined();
+    expect(recapOf(planNotifications([vehicle({ name: 'Rio' })], NOW))).toBeUndefined();
+  });
+
+  it('nello stesso giorno di altri avvisi viene dopo quelli dei veicoli', () => {
+    const data = [
+      vehicle({
+        id: 'v1',
+        name: 'Rio',
+        activeYears: [2026],
+        deadlines: [{ id: 'd1', type: 'bollo', title: 'Bollo', dueDate: '2026-12-31', isEstimated: false }],
+      }),
+    ];
+    const n = recapOf(planNotifications(data, NOW));
+    expect(n?.lines).toEqual(['Rio · Bollo scade oggi (31/12/2026)', 'Il tuo 2026 con Rio è pronto']);
+    expect(n?.kind).toBe('scadenze');
+  });
+});
+
+describe('Il tuo anno: nomi uguali', () => {
+  it('due auto con lo stesso nome compaiono una volta sola', () => {
+    const data = [
+      vehicle({ id: 'v1', name: 'Punto', activeYears: [2026] }),
+      vehicle({ id: 'v2', name: 'Punto', activeYears: [2026] }),
+    ];
+    const n = planNotifications(data, NOW).find((p) => p.date === '2026-12-31');
+    expect(n?.title).toBe('Il tuo 2026 con Punto è pronto');
+    expect(n?.vehicleId).toBe('');
+  });
+});

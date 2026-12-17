@@ -5,7 +5,7 @@
  *   e a ogni ritorno in primo piano (così cambia anche il giorno di "oggi").
  * - useNotificationTap: toccando una notifica delle scadenze si apre la scheda Scadenze
  *   del veicolo del primo avviso; il promemoria di backup apre Backup e ripristino; il controllo
- *   del mese (P58) apre la Home.
+ *   del mese (P58) apre la Home; il tuo anno (P79) apre il riepilogo dell'anno.
  */
 import * as Notifications from 'expo-notifications';
 import { router, useRootNavigationState } from 'expo-router';
@@ -45,7 +45,7 @@ export function useNotificationSync(): void {
 
 function isDueData(data: unknown): data is DueNotificationData {
   const kind = typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : null;
-  return kind === 'scadenze' || kind === 'backup' || kind === 'controlli' || kind === 'km';
+  return kind === 'scadenze' || kind === 'backup' || kind === 'controlli' || kind === 'km' || kind === 'anno';
 }
 
 export function useNotificationTap(): void {
@@ -80,6 +80,12 @@ export function useNotificationTap(): void {
     if (data.kind === 'controlli') {
       // Il controllo del mese (v1.1, P58): basta l'avviso, si apre la Home.
       router.navigate('/');
+      return;
+    }
+    if (data.kind === 'anno') {
+      // Il tuo anno (v1.6, P79): il riepilogo dell'auto, o di tutti i veicoli se sono più di una.
+      const year = typeof data.year === 'number' ? data.year : new Date().getFullYear();
+      router.navigate({ pathname: '/anno', params: { anno: String(year), veicolo: data.vehicleId || 'tutti' } });
       return;
     }
     (async () => {

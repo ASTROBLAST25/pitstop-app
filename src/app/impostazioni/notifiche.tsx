@@ -41,6 +41,7 @@ export default function NotificationsScreen() {
   const { dataVersion } = useAppState();
   const [monthlyCheck, setMonthlyCheck] = useState<boolean | null>(null);
   const [kmReminder, setKmReminder] = useState<boolean | null>(null);
+  const [yearRecap, setYearRecap] = useState<boolean | null>(null);
   const { permission, activate } = useNotificationPermission();
   const [upcoming, setUpcoming] = useState<{ count: number; next: string | null } | null>(null);
 
@@ -59,6 +60,8 @@ export default function NotificationsScreen() {
       getSetting<boolean>(db, SETTING_KEYS.monthlyCheck).then((on) => setMonthlyCheck(on === true));
       // Promemoria dei km: acceso finché non lo si spegne (v1.4, P63).
       getSetting<boolean>(db, SETTING_KEYS.kmReminder).then((on) => setKmReminder(on !== false));
+      // Il tuo anno: acceso finché non lo si spegne (v1.6, P79).
+      getSetting<boolean>(db, SETTING_KEYS.yearRecap).then((on) => setYearRecap(on !== false));
       // dataVersion: dopo ogni modifica le notifiche vengono riprogrammate
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loadUpcoming, db, dataVersion]),
@@ -73,6 +76,19 @@ export default function NotificationsScreen() {
       await loadUpcoming();
     } catch (e) {
       setKmReminder(!on);
+      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const toggleYearRecap = async () => {
+    const on = !yearRecap;
+    setYearRecap(on);
+    try {
+      await setSetting(db, SETTING_KEYS.yearRecap, on);
+      await requestReschedule(db);
+      await loadUpcoming();
+    } catch (e) {
+      setYearRecap(!on);
       notify('Non riuscito', e instanceof Error ? e.message : String(e));
     }
   };
@@ -172,6 +188,18 @@ export default function NotificationsScreen() {
           <AppText variant="caption" color={palette.warning}>
             Per ricevere l&apos;avviso servono le notifiche attive (vedi sopra).
           </AppText>
+        ) : null}
+      </Card>
+
+      <Card style={{ gap: SPACING.sm }}>
+        <AppText variant="subtitle">Il tuo anno</AppText>
+        {yearRecap !== null ? (
+          <CheckRow
+            label="Avvisami quando il mio anno è pronto"
+            subtitle="Il 31 dicembre, verso le 9:00, un avviso con il riepilogo dell'anno: km, spese, rifornimenti. Lo trovi sempre anche nella scheda Costi."
+            checked={yearRecap}
+            onToggle={toggleYearRecap}
+          />
         ) : null}
       </Card>
 

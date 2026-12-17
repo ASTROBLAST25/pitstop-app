@@ -23,6 +23,9 @@
  * - controllo del mese (v1.1, P58, solo se acceso in Impostazioni → Notifiche): il primo sabato di
  *   ogni mese, un avviso solo per tutte le auto non archiviate (gomme, olio, lavavetri, refrigerante).
  *   Non si spunta e non si ripete: torna il mese dopo. Sta dopo gli avvisi dei veicoli;
+ * - il tuo anno (v1.6, P79, si spegne in Impostazioni → Notifiche): il 31 dicembre, un avviso solo
+ *   per le auto non archiviate con dati in quell'anno («Il tuo 2026 con Rio e Panda è pronto»).
+ *   Sta dopo gli avvisi dei veicoli, prima del controllo del mese e del backup;
  * - tagliando (v1.1, 09/12/2026): un avviso solo, "Tagliando". I suoi piani ("a ogni tagliando" e
  *   "quando tocca") stanno zitti se scadono insieme al tagliando o dopo; se scadono prima avvisano
  *   come "Tagliando: <piano>". Vale solo se il tagliando è attivo e completo.
@@ -88,6 +91,8 @@ export interface NotificationVehicle {
     /** Ogni quanti mesi si ripete (null = non si ripete): 1 o 2 mesi = preavviso di 7 giorni. */
     recurrenceMonths: number | null;
   }[];
+  /** Anni in cui il veicolo ha dati (v1.6, P79): per l'avviso «Il tuo anno» del 31/12. */
+  activeYears?: readonly number[];
 }
 
 export interface PlannedNotification {
@@ -104,9 +109,10 @@ export interface PlannedNotification {
   /**
    * Cosa apre toccandola, secondo il primo avviso: 'scadenze' le Scadenze del veicolo, 'backup'
    * Backup e ripristino, 'controlli' (il controllo del mese) la Home, 'km' (solo se è l'unico
-   * avviso, v1.4) «Aggiorna km» del veicolo.
+   * avviso, v1.4) «Aggiorna km» del veicolo, 'anno' (v1.6) il riepilogo dell'anno (vehicleId
+   * vuoto = tutti i veicoli).
    */
-  kind: 'scadenze' | 'backup' | 'controlli' | 'km';
+  kind: 'scadenze' | 'backup' | 'controlli' | 'km' | 'anno';
 }
 
 /** Dati per il promemoria di backup (SPEC.md §7.5). */
@@ -124,8 +130,8 @@ interface NotificationEvent {
   order: number;
   text: string;
   vehicleId: string;
-  /** Controllo del mese e backup (non sono di un veicolo) e promemoria dei km. */
-  kind?: 'backup' | 'controlli' | 'km';
+  /** Controllo del mese e backup (non sono di un veicolo), promemoria dei km e il tuo anno. */
+  kind?: 'backup' | 'controlli' | 'km' | 'anno';
 }
 
 /** I controlli del mese, scelti dall'utente il 13/12/2026. */
@@ -163,6 +169,35 @@ function monthlyCheckEvents(names: readonly string[], from: IsoDate, until: IsoD
       month = 1;
       year += 1;
     }
+  }
+  return events;
+}
+
+/** «Il tuo 2026 con Rio e Panda è pronto». */
+export function yearRecapText(year: number, names: readonly string[]): string {
+  // Due auto con lo stesso nome compaiono una volta sola.
+  return `Il tuo ${year} con ${joinNames([...new Set(names)])} è pronto`;
+}
+
+/**
+ * Il tuo anno (v1.6, P79): il 31/12 di ogni anno tra from e until, con le auto non archiviate che
+ * hanno dati in quell'anno. Con un'auto sola apre il suo riepilogo, con più auto quello di tutti.
+ */
+function yearRecapEvents(vehicles: readonly NotificationVehicle[], from: IsoDate, until: IsoDate): NotificationEvent[] {
+  const events: NotificationEvent[] = [];
+  for (let year = Number(from.slice(0, 4)); year <= Number(until.slice(0, 4)); year++) {
+    const date = `${year}-12-31`;
+    if (date < from || date > until) continue;
+    const withData = vehicles.filter((v) => !v.archived && (v.activeYears ?? []).includes(year));
+    if (withData.length === 0) continue;
+    events.push({
+      date,
+      vehicleIndex: Number.MAX_SAFE_INTEGER - 2,
+      order: 0,
+      text: yearRecapText(year, withData.map((v) => v.name)),
+      vehicleId: withData.length === 1 ? withData[0].id : '',
+      kind: 'anno',
+    });
   }
   return events;
 }
@@ -355,6 +390,7 @@ function vehicleEvents(
  * @param now istante attuale secondo l'orologio VERO del telefono
  * @param monthlyCheck true se il controllo del mese è acceso (Impostazioni → Notifiche)
  * @param kmReminders false se il promemoria dei km è spento (Impostazioni → Notifiche, v1.4)
+ * @param yearRecap false se l'avviso «Il tuo anno» è spento (Impostazioni → Notifiche, v1.6)
  */
 export function planNotifications(
   vehicles: readonly NotificationVehicle[],
@@ -362,6 +398,7 @@ export function planNotifications(
   backup: BackupReminderInput | null = null,
   monthlyCheck = false,
   kmReminders = true,
+  yearRecap = true,
 ): PlannedNotification[] {
   const today = toIsoDate(now);
   const from = firstSchedulableDate(now);
@@ -369,6 +406,7 @@ export function planNotifications(
 
   const events = vehicles
     .flatMap((v, i) => (v.archived ? [] : vehicleEvents(v, i, today, from, kmReminders)))
+    .concat(yearRecap ? yearRecapEvents(vehicles, from, until) : [])
     .concat(monthlyCheck ? monthlyCheckEvents(vehicles.filter((v) => !v.archived).map((v) => v.name), from, until) : [])
     .concat(backup ? backupEvents(backup, from) : [])
     .filter((e) => e.date >= from && e.date <= until)
@@ -400,7 +438,9 @@ export function planNotifications(
         ? 'Tocca per salvare i tuoi dati.'
         : kind === 'km'
           ? 'Tocca per aggiornarli.'
-          : 'Tocca per vedere le scadenze.';
+          : kind === 'anno'
+            ? 'Tocca per vederlo.'
+            : 'Tocca per vedere le scadenze.';
     return {
       id: `ag-${date}`,
       date,

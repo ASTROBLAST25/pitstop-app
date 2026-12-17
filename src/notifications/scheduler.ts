@@ -22,9 +22,13 @@ import { CHANNEL_ID, ensureChannel, getPermission, TEST_NOTIFICATION_ID } from '
 
 /** Dati allegati a ogni notifica: servono quando la si tocca. */
 export interface DueNotificationData {
-  /** 'scadenze': apre le Scadenze del veicolo; 'backup': apre Backup e ripristino; 'controlli': apre la Home. */
-  kind: 'scadenze' | 'backup' | 'controlli' | 'km';
+  /**
+   * 'scadenze': apre le Scadenze del veicolo; 'backup': apre Backup e ripristino; 'controlli': apre la Home;
+   * 'anno' (v1.6): il riepilogo dell'anno `year` del veicolo (vehicleId vuoto = tutti i veicoli).
+   */
+  kind: 'scadenze' | 'backup' | 'controlli' | 'km' | 'anno';
   vehicleId: string;
+  year?: number;
 }
 
 export interface RescheduleResult {
@@ -60,12 +64,21 @@ async function rescheduleNow(db: Db): Promise<RescheduleResult> {
   };
   const monthlyCheck = (await getSetting<boolean>(db, SETTING_KEYS.monthlyCheck)) === true;
   const kmReminders = (await getSetting<boolean>(db, SETTING_KEYS.kmReminder)) !== false;
-  const planned = planNotifications(await loadNotificationVehicles(db), instant, backup, monthlyCheck, kmReminders);
+  const yearRecap = (await getSetting<boolean>(db, SETTING_KEYS.yearRecap)) !== false;
+  const planned = planNotifications(
+    await loadNotificationVehicles(db),
+    instant,
+    backup,
+    monthlyCheck,
+    kmReminders,
+    yearRecap,
+  );
   let scheduled = 0;
   for (const n of planned) {
     const date = triggerDate(n);
     if (date.getTime() <= instant.getTime()) continue; // sicurezza: mai nel passato
     const data: DueNotificationData = { kind: n.kind, vehicleId: n.vehicleId };
+    if (n.kind === 'anno') data.year = Number(n.date.slice(0, 4));
     await Notifications.scheduleNotificationAsync({
       identifier: n.id,
       content: { title: n.title, body: n.body, data: { ...data } },

@@ -9,12 +9,14 @@
  *   così restano ferme; quello scelto è in blu. Toccando una colonna si passa a quell'anno.
  *   Un anno più vecchio, scelto con le frecce, fa finire il grafico con quell'anno.
  * - Barre e colonne sono semplici View, senza librerie grafiche (SPEC.md §3.2).
+ * - Confronto con l'anno prima (v1.6, P79) sotto il totale e su ogni gruppo; pulsante «Il tuo
+ *   <anno>» che apre il riepilogo dell'anno (schermata anno), per l'auto o per tutti i veicoli.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AppText, Card, ChoiceField, Icon, Screen, type IconName } from '@/components/ui';
+import { AppText, Button, Card, ChoiceField, Icon, Screen, type IconName } from '@/components/ui';
 import { CostBubble } from '@/components/visuals';
 import { listCostEntries } from '@/db/costs';
 import { useDb } from '@/db/provider';
@@ -22,14 +24,18 @@ import { today } from '@/domain/clock';
 import {
   chartLastYear,
   clampYear,
+  compareWithPreviousYear,
   costCategoryLabel,
   costYearRange,
+  formatComparison,
+  formatComparisonBase,
   formatEuroRounded,
   formatPercent,
   yearCosts,
   yearTotals,
   type CategoryTotal,
   type CostEntry,
+  type YearComparison,
 } from '@/domain/costs';
 import { formatEuro } from '@/domain/format';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
@@ -76,10 +82,12 @@ export default function CostsScreen() {
   }
   if (entries === null) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
 
-  const currentYear = Number(today().slice(0, 4));
+  const todayIso = today();
+  const currentYear = Number(todayIso.slice(0, 4));
   const range = costYearRange(entries, currentYear);
   const year = clampYear(chosenYear ?? currentYear, range);
   const summary = yearCosts(entries, year);
+  const compared = compareWithPreviousYear(entries, year, todayIso);
   const totals = yearTotals(entries, chartLastYear(year, range));
   const scopeLabel = showAll ? 'tutti i veicoli' : selectedVehicle.name;
   const maxCategory = summary.categories[0]?.cents ?? 0;
@@ -120,7 +128,16 @@ export default function CostsScreen() {
           {summary.count > 0 ? (
             <AppText variant="caption">{`${summary.count} ${summary.count === 1 ? 'spesa' : 'spese'}`}</AppText>
           ) : null}
+          {compared.total ? <ComparisonText comparison={compared.total} withBase /> : null}
         </View>
+        <Button
+          label={`Il tuo ${year}`}
+          icon="star"
+          variant="secondary"
+          onPress={() =>
+            router.push({ pathname: '/anno', params: { anno: String(year), veicolo: vehicleId ?? 'tutti' } })
+          }
+        />
       </Card>
 
       <Card style={styles.gap}>
@@ -132,6 +149,7 @@ export default function CostsScreen() {
             <CategoryRow
               key={total.category}
               total={total}
+              comparison={compared.byCategory.get(total.category) ?? null}
               maxCents={maxCategory}
               onPress={() =>
                 router.push({
@@ -186,8 +204,33 @@ function ArrowButton({
   );
 }
 
+/**
+ * Confronto con l'anno prima (v1.6, P79): «▼ 12% in meno del 2025», in verde se si spende meno,
+ * in arancio se si spende di più; con withBase anche l'importo dell'anno prima.
+ */
+function ComparisonText({ comparison, withBase = false }: { comparison: YearComparison; withBase?: boolean }) {
+  const palette = usePalette();
+  const color =
+    comparison.percent < 0 ? palette.success : comparison.percent > 0 ? palette.warning : palette.textSecondary;
+  return (
+    <AppText variant="caption" color={color}>
+      {withBase ? `${formatComparison(comparison)} (${formatComparisonBase(comparison)})` : formatComparison(comparison)}
+    </AppText>
+  );
+}
+
 /** Una categoria: icona, nome, importo, barra lunga in proporzione alla categoria più cara, %. */
-function CategoryRow({ total, maxCents, onPress }: { total: CategoryTotal; maxCents: number; onPress: () => void }) {
+function CategoryRow({
+  total,
+  comparison,
+  maxCents,
+  onPress,
+}: {
+  total: CategoryTotal;
+  comparison: YearComparison | null;
+  maxCents: number;
+  onPress: () => void;
+}) {
   const palette = usePalette();
   const categoryOf = useCategoryInfo();
   const label = costCategoryLabel(total.category, (key) => categoryOf(key).label);
@@ -197,7 +240,7 @@ function CategoryRow({ total, maxCents, onPress }: { total: CategoryTotal; maxCe
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${formatEuro(total.cents)}, ${formatPercent(total.percentTenths)} del totale, ${total.count} ${
         total.count === 1 ? 'spesa' : 'spese'
-      }`}
+      }${comparison ? `, ${formatComparison(comparison).replace(/^[▼▲=] /, '')}` : ''}`}
       onPress={onPress}
       android_ripple={{ color: palette.surfaceAlt }}
       style={styles.catRow}>
@@ -219,6 +262,7 @@ function CategoryRow({ total, maxCents, onPress }: { total: CategoryTotal; maxCe
             {formatPercent(total.percentTenths)}
           </AppText>
         </View>
+        {comparison ? <ComparisonText comparison={comparison} /> : null}
       </View>
       <Icon name="chevron_right" color={palette.muted} />
     </Pressable>

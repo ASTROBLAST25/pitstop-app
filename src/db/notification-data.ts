@@ -14,15 +14,17 @@ import { planBase } from './dues';
 import { listReadings } from './odometer';
 import { listPlans } from './plans';
 import { listVehicles } from './vehicles';
+import { listActiveYears } from './year-recap';
 
 export async function loadNotificationVehicles(db: Db): Promise<NotificationVehicle[]> {
   const vehicles = (await listVehicles(db)).filter((v) => !v.archived);
   return Promise.all(
     vehicles.map(async (vehicle) => {
-      const [readings, plans, deadlines] = await Promise.all([
+      const [readings, plans, deadlines, activeYears] = await Promise.all([
         listReadings(db, vehicle.id),
         listPlans(db, vehicle.id),
         listOpenDeadlines(db, vehicle.id),
+        listActiveYears(db, vehicle.id),
       ]);
       // Il tagliando del gruppo (come nelle Scadenze: il primo attivo "È il tagliando"), se completo.
       const tagliando = plans
@@ -33,6 +35,7 @@ export async function loadNotificationVehicles(db: Db): Promise<NotificationVehi
         id: vehicle.id,
         name: vehicle.name,
         archived: vehicle.archived,
+        activeYears,
         readings: readings.map((r) => ({ id: r.id, date: r.date, km: r.km })),
         plans: plans.map((plan) => ({
           id: plan.id,

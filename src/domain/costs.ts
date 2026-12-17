@@ -190,3 +190,86 @@ export function categoryEntries(entries: readonly CostEntry[], year: number, cat
     .filter((e) => counted(e) && entryYear(e) === year && e.category === category)
     .sort((a, b) => (a.date === b.date ? b.cents - a.cents : a.date < b.date ? 1 : -1));
 }
+
+/**
+ * Confronto con l'anno prima (v1.6, SPEC.md P79). Per l'anno di oggi si confronta lo stesso
+ * periodo (dal 1° gennaio a oggi, contro lo stesso giorno dell'anno prima; il 29/02 vale come
+ * 28/02 perché "02-29" ≥ ogni giorno di febbraio), per gli altri anni l'anno intero.
+ */
+export interface YearComparison {
+  previousYear: number;
+  /** Spesa dell'anno (fino a oggi, se è l'anno in corso). */
+  currentCents: number;
+  /** Spesa dell'anno prima, nello stesso periodo. */
+  previousCents: number;
+  /** Differenza in punti percentuali, arrotondata: −12 = 12% in meno. */
+  percent: number;
+  /** true se si confronta solo dal 1° gennaio a oggi. */
+  samePeriod: boolean;
+}
+
+/** "MM-GG" fino a cui contare, o null per l'anno intero. */
+export function comparisonCutoff(year: number, todayIso: IsoDate): string | null {
+  return Number(todayIso.slice(0, 4)) === year ? todayIso.slice(5) : null;
+}
+
+function comparison(currentCents: number, previousCents: number, year: number, samePeriod: boolean): YearComparison | null {
+  if (previousCents <= 0) return null;
+  return {
+    previousYear: year - 1,
+    currentCents,
+    previousCents,
+    percent: Math.round(((currentCents - previousCents) * 100) / previousCents),
+    samePeriod,
+  };
+}
+
+/**
+ * Confronto del totale e di ogni gruppo con l'anno prima. null (o un gruppo assente) quando
+ * l'anno prima non ci sono spese: in quel caso non si scrive niente.
+ */
+export function compareWithPreviousYear(
+  entries: readonly CostEntry[],
+  year: number,
+  todayIso: IsoDate,
+): { total: YearComparison | null; byCategory: Map<CostCategory, YearComparison> } {
+  const cutoff = comparisonCutoff(year, todayIso);
+  const inPeriod = (entry: CostEntry) => cutoff === null || entry.date.slice(5) <= cutoff;
+  const current = new Map<CostCategory, number>();
+  const previous = new Map<CostCategory, number>();
+  let currentTotal = 0;
+  let previousTotal = 0;
+  for (const entry of entries) {
+    if (!counted(entry) || !inPeriod(entry)) continue;
+    const y = entryYear(entry);
+    if (y === year) {
+      current.set(entry.category, (current.get(entry.category) ?? 0) + entry.cents);
+      currentTotal += entry.cents;
+    } else if (y === year - 1) {
+      previous.set(entry.category, (previous.get(entry.category) ?? 0) + entry.cents);
+      previousTotal += entry.cents;
+    }
+  }
+  const samePeriod = cutoff !== null;
+  const byCategory = new Map<CostCategory, YearComparison>();
+  for (const [category, cents] of current) {
+    const c = comparison(cents, previous.get(category) ?? 0, year, samePeriod);
+    if (c) byCategory.set(category, c);
+  }
+  return { total: comparison(currentTotal, previousTotal, year, samePeriod), byCategory };
+}
+
+/** "▼ 12% in meno del 2025", "▲ 8% in più del 2025", "= come il 2025". */
+export function formatComparison(c: Pick<YearComparison, 'percent' | 'previousYear'>): string {
+  if (c.percent === 0) return `= come il ${c.previousYear}`;
+  return c.percent < 0
+    ? `▼ ${groupThousands(-c.percent)}% in meno del ${c.previousYear}`
+    : `▲ ${groupThousands(c.percent)}% in più del ${c.previousYear}`;
+}
+
+/** "stesso periodo del 2025: 1.410 €" o "2025: 2.380 €". */
+export function formatComparisonBase(c: YearComparison): string {
+  return c.samePeriod
+    ? `stesso periodo del ${c.previousYear}: ${formatEuroRounded(c.previousCents)}`
+    : `${c.previousYear}: ${formatEuroRounded(c.previousCents)}`;
+}
