@@ -97,8 +97,7 @@ export default function EditVehicleScreen() {
         `${summary.photos} foto`,
         `${summary.fuel} ${summary.fuel === 1 ? 'rifornimento' : 'rifornimenti'}`,
         `${summary.readings} ${summary.readings === 1 ? 'lettura dei km' : 'letture dei km'}`,
-        `${summary.plans} ${summary.plans === 1 ? 'lavoro' : 'lavori'}`,
-        `${summary.deadlines} ${summary.deadlines === 1 ? 'scadenza' : 'scadenze'}`,
+        `${summary.plans + summary.deadlines} ${summary.plans + summary.deadlines === 1 ? 'scadenza' : 'scadenze'}`,
       ];
       const ok = await confirm(
         'Eliminare il veicolo?',

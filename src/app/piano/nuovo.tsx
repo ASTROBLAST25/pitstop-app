@@ -3,7 +3,7 @@
  * da «+ Manutenzione» (piano/aggiungi): con `consigliata` il modulo è già compilato con quella voce.
  * Salvando si torna alle Scadenze.
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 
 import { PlanForm } from '@/components/plan-form';
 import { AppText, Screen } from '@/components/ui';
@@ -26,6 +26,7 @@ export default function NewPlanScreen() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: standard?.name ?? 'Nuova scadenza' }} />
       <AppText variant="caption">{`Veicolo: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
       <PlanForm
         mode="create"

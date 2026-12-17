@@ -99,9 +99,9 @@ export default function PlanScreen() {
   const toggleActive = async () => {
     if (plan.active) {
       const ok = await confirm(
-        'Disattivare il lavoro?',
-        'Un lavoro disattivato non ha stato e non manda avvisi. Lo storico resta e puoi riattivarlo quando vuoi.',
-        { confirmLabel: 'Disattiva' },
+        'Mettere in pausa?',
+        'Una scadenza in pausa non ha stato e non manda avvisi. Gli interventi fatti restano e puoi riprenderla quando vuoi.',
+        { confirmLabel: 'Metti in pausa' },
       );
       if (!ok) return;
     }
@@ -138,8 +138,8 @@ export default function PlanScreen() {
 
   const remove = async () => {
     const ok = await confirm(
-      'Eliminare il lavoro?',
-      `Il lavoro "${plan.name}" verrà eliminato. Gli interventi restano, perdono solo il collegamento a questo lavoro. L'operazione non si può annullare.`,
+      'Eliminare la scadenza?',
+      `La scadenza "${plan.name}" verrà eliminata. Gli interventi restano, perdono solo il collegamento a questa scadenza. L'operazione non si può annullare.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
@@ -172,12 +172,12 @@ export default function PlanScreen() {
             <AppText variant="caption">{describeBase(due.schedule.base)}</AppText>
           </>
         ) : (
-          <AppText color={palette.textSecondary}>Lavoro disattivato: nessuno stato e nessun avviso.</AppText>
+          <AppText color={palette.textSecondary}>In pausa: nessuno stato e nessun avviso.</AppText>
         )}
       </Card>
       {plan.active && plan.vehicleId === selectedVehicle?.id ? (
         <Button
-          label={plan.serviceSlot === 'tagliando' ? 'Ho fatto il tagliando' : 'Ho fatto questo lavoro'}
+          label={plan.serviceSlot === 'tagliando' ? 'Ho fatto il tagliando' : 'Segna come fatta'}
           icon="check"
           onPress={() => router.push({ pathname: '/intervento/nuovo', params: { lavoro: plan.id } })}
         />
@@ -196,7 +196,7 @@ export default function PlanScreen() {
         <AppText variant="subtitle">{`Interventi collegati (${history.length})`}</AppText>
         {history.length === 0 ? (
           <AppText variant="caption">
-            Nessuno. Quando registri un intervento, spunta questo lavoro in &quot;Cosa hai fatto?&quot;: la scadenza ripartirà da lì.
+            Nessuno. Quando registri un intervento, spunta questa voce in &quot;Cosa hai fatto?&quot;: la scadenza ripartirà da lì.
           </AppText>
         ) : (
           history.map((s) => (
@@ -218,12 +218,12 @@ export default function PlanScreen() {
         onPress={() => router.push({ pathname: '/piano/modifica/[id]', params: { id: plan.id } })}
       />
       <Button
-        label={plan.active ? 'Disattiva il lavoro' : 'Riattiva il lavoro'}
-        icon={plan.active ? 'toggle_off' : 'toggle_on'}
+        label={plan.active ? 'Metti in pausa' : 'Riprendi'}
+        icon={plan.active ? 'pause_circle' : 'play_circle'}
         variant="secondary"
         onPress={toggleActive}
       />
-      <Button label="Elimina il lavoro" icon="delete" variant="danger" onPress={remove} />
+      <Button label="Elimina la scadenza" icon="delete" variant="danger" onPress={remove} />
     </Screen>
   );
 }

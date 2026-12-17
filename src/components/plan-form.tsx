@@ -39,10 +39,10 @@ import { IconBubble } from './visuals';
 
 
 const SLOT_HINTS: Record<ServiceSlot, string> = {
-  tagliando: 'È il tagliando stesso: raccoglie i lavori che si fanno al tagliando, con un avviso solo.',
+  tagliando: 'È il tagliando stesso: raccoglie le voci che si fanno al tagliando, con un avviso solo.',
   ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntato. Ti avvisa il tagliando.',
   alterno: 'Si fa al tagliando, ma non ogni volta: solo quando è il momento.',
-  parte: 'Un lavoro a parte, con il suo avviso.',
+  parte: 'Una scadenza a parte, con il suo avviso.',
 };
 
 type Props =
@@ -239,7 +239,7 @@ export function PlanForm(props: Props) {
     if (!editedPlan) return;
     const ok = await confirm(
       'Lasciare le modifiche?',
-      'Le modifiche a questo lavoro non si salvano. Si apre «Nuovo intervento» con il lavoro già scelto: la data la metti lì.',
+      'Le modifiche a questa scadenza non si salvano. Si apre «Nuovo intervento» con questa voce già scelta: la data la metti lì.',
       { confirmLabel: 'Registra intervento', cancelLabel: 'Resta', tone: 'warning' },
     );
     if (!ok) return;
@@ -324,7 +324,7 @@ export function PlanForm(props: Props) {
         <AppText variant="subtitle">{isCreate ? "Quando l'hai fatta l'ultima volta?" : 'Ultima esecuzione'}</AppText>
         {isCreate ? null : (
           <AppText variant="caption">
-            Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: il lavoro resta senza data.
+            Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la scadenza resta senza data.
           </AppText>
         )}
         {lastService ? (
@@ -358,7 +358,7 @@ export function PlanForm(props: Props) {
           error={errors.baselineKmText}
           keyboardType="number-pad"
           placeholder="Es. 182000"
-          hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché il lavoro è a km.' : undefined}
+          hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché la scadenza è a km.' : undefined}
         />
         <View style={{ gap: SPACING.xs }}>
           <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />

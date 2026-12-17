@@ -150,15 +150,16 @@ function RootNavigator() {
             <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
             <Stack.Screen name="anno" options={{ title: 'Il tuo anno' }} />
             <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
-            <Stack.Screen name="piano/aggiungi" options={{ title: 'Aggiungi un lavoro' }} />
-            <Stack.Screen name="piano/nuovo" options={{ title: 'Nuovo lavoro' }} />
-            <Stack.Screen name="piano/[id]" options={{ title: 'Lavoro' }} />
-            <Stack.Screen name="piano/modifica/[id]" options={{ title: 'Modifica il lavoro' }} />
-            <Stack.Screen name="piano/copia" options={{ title: 'Copia i lavori' }} />
+            <Stack.Screen name="piano/aggiungi" options={{ title: 'Nuova scadenza' }} />
+            <Stack.Screen name="piano/nuovo" options={{ title: 'Nuova scadenza' }} />
+            <Stack.Screen name="piano/[id]" options={{ title: 'Scadenza' }} />
+            <Stack.Screen name="piano/modifica/[id]" options={{ title: 'Modifica la scadenza' }} />
+            <Stack.Screen name="piano/copia" options={{ title: 'Copia le scadenze' }} />
             <Stack.Screen name="piano/icona" options={{ title: "Scegli l'icona" }} />
             <Stack.Screen name="tagliando/[vehicleId]" options={{ title: 'Tagliando' }} />
             <Stack.Screen name="tagliando/modifica" options={{ title: 'Modifica il tagliando' }} />
             <Stack.Screen name="scadenza/nuova" options={{ title: 'Nuova scadenza' }} />
+            <Stack.Screen name="scadenza/altro" options={{ title: 'Altro' }} />
             <Stack.Screen name="scadenza/[id]" options={{ title: 'Scadenza' }} />
             <Stack.Screen name="scadenza/fatta/[id]" options={{ title: 'Pagata o fatta' }} />
             <Stack.Screen name="scadenza/modifica/[id]" options={{ title: 'Modifica la scadenza' }} />

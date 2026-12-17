@@ -12,7 +12,7 @@
  *   da solo solo quando uno di loro tocca questa volta.
  * - Spuntando "Freni" (o un'altra categoria con manutenzioni, come Gomme) si apre l'elenco dei suoi
  *   pezzi, nessuno spuntato.
- * - "Altro lavoro" chiede solo cosa è stato fatto: nessuna scadenza.
+ * - "Altro lavoro" chiede cosa è stato fatto; «Ricordamelo di nuovo» (domain/reminder.ts) può crearne la scadenza.
  *
  * Al salvataggio: le manutenzioni spuntate ripartono da questo intervento; la categoria (per i
  * Costi) è quella del primo lavoro spuntato; il titolo si scrive da solo ("Tagliando + Pastiglie freni").

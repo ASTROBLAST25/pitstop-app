@@ -12,6 +12,7 @@
 import type { IsoDate } from '@/domain/clock';
 import { checkReading, type ReadingCheck } from '@/domain/odometer';
 import { MAX_DOCUMENTS } from '@/domain/documents';
+import type { PlanInput } from '@/domain/plan';
 import { MAX_PHOTOS, type ServiceCategory, type ServiceInput, type ServiceRecord } from '@/domain/service';
 import { nowTimestamp } from '@/domain/clock';
 
@@ -19,7 +20,7 @@ import type { Db } from './database';
 import { closeTyreDeadline } from './deadlines';
 import { newId } from './ids';
 import { listReadings } from './odometer';
-import { replaceServicePlans } from './plans';
+import { insertPlanInTransaction, replaceServicePlans } from './plans';
 
 interface ServiceRow {
   id: string;
@@ -211,6 +212,8 @@ export interface SaveServiceParams {
   planIds: readonly string[];
   /** Gomme montate: la scadenza delle gomme da chiudere con questo intervento (v1.1). */
   tyreDeadlineId?: string | null;
+  /** «Ricordamelo di nuovo»: scadenze nuove da creare e collegare a questo intervento. */
+  newPlans?: readonly PlanInput[];
 }
 
 /**
@@ -318,7 +321,9 @@ export async function saveServiceRecord(
       throw new Error(`Al massimo ${MAX_DOCUMENTS} file per intervento.`);
     }
 
-    await replaceServicePlans(tx, id, params.vehicleId, params.planIds);
+    const createdPlanIds: string[] = [];
+    for (const plan of params.newPlans ?? []) createdPlanIds.push(await insertPlanInTransaction(tx, params.vehicleId, plan));
+    await replaceServicePlans(tx, id, params.vehicleId, [...params.planIds, ...createdPlanIds]);
     if (params.tyreDeadlineId) await closeTyreDeadline(tx, params.tyreDeadlineId, input.date);
   });
 

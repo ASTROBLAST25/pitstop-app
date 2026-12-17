@@ -53,6 +53,8 @@ type Props =
       /** Il serbatoio GPL si propone solo per le auto a benzina + GPL. */
       fuelType: FuelType;
       registrationDate: IsoDate | null;
+      /** Il tipo già scelto in «+ Nuova scadenza»: il modulo non chiede più il tipo. */
+      initialType?: AdminType | 'cambio_gomme' | null;
       onSaved: (id: string) => void;
     }
   | { mode: 'edit'; deadline: AdminDeadline; onSaved: (id: string) => void };
@@ -71,10 +73,43 @@ const DATE_HINTS: Record<AdminType, string> = {
   altro: 'Lascia vuoto se non la conosci ancora.',
 };
 
-function initialDraft(props: Props): DeadlineDraft {
-  if (props.mode === 'create') {
-    return { type: null, title: '', date: null, recurrenceText: '', notes: '' };
+/** Il modulo appena scelto un tipo: la ricorrenza predefinita e, per la revisione, la data proposta. */
+function draftForType(
+  prev: DeadlineDraft,
+  type: AdminType,
+  registrationDate: IsoDate | null,
+): { draft: DeadlineDraft; proposed: boolean } {
+  const recurrence = ADMIN_DEFAULT_RECURRENCE[type];
+  let date = prev.date;
+  let proposed = false;
+  // Revisione: si propone la data calcolata dall'immatricolazione, da controllare.
+  if (type === 'revisione' && date === null && registrationDate) {
+    date = proposeRevision(registrationDate, today());
+    proposed = true;
   }
+  return { draft: { ...prev, type, date, recurrenceText: recurrence !== null ? String(recurrence) : '' }, proposed };
+}
+
+const EMPTY_DRAFT: DeadlineDraft = { type: null, title: '', date: null, recurrenceText: '', notes: '' };
+
+/** Il tipo arrivato da «+ Nuova scadenza», se è uno di quelli che si possono ancora aggiungere. */
+function startType(props: Props): TypeChoice | null {
+  if (props.mode !== 'create' || !props.initialType) return null;
+  if (props.initialType === TYRE_CHOICE) return TYRE_TYPES.some((t) => !props.openTypes.includes(t)) ? TYRE_CHOICE : null;
+  return newDeadlineTypes(props.openTypes, props.fuelType).includes(props.initialType) ? props.initialType : null;
+}
+
+function initialState(props: Props): { draft: DeadlineDraft; proposed: boolean } {
+  if (props.mode === 'create') {
+    const start = startType(props);
+    if (start === null || start === TYRE_CHOICE) return { draft: EMPTY_DRAFT, proposed: false };
+    return draftForType(EMPTY_DRAFT, start, props.registrationDate);
+  }
+  return { draft: initialDraft(props), proposed: false };
+}
+
+function initialDraft(props: Props): DeadlineDraft {
+  if (props.mode === 'create') return EMPTY_DRAFT;
   const d = props.deadline;
   return {
     type: d.type,
@@ -87,13 +122,14 @@ function initialDraft(props: Props): DeadlineDraft {
 
 export function DeadlineForm(props: Props) {
   const db = useDb();
-  const [draft, setDraft] = useState<DeadlineDraft>(() => initialDraft(props));
+  const [initial] = useState(() => initialState(props));
+  const [draft, setDraft] = useState<DeadlineDraft>(initial.draft);
   const [errors, setErrors] = useState<Partial<Record<DeadlineField, string>>>({});
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
-  const [proposed, setProposed] = useState(false);
-  const [tyresChosen, setTyresChosen] = useState(false);
+  const [proposed, setProposed] = useState(initial.proposed);
+  const [tyresChosen, setTyresChosen] = useState(() => startType(props) === TYRE_CHOICE);
 
   const update = <K extends DeadlineField>(field: K, value: DeadlineDraft[K]) => {
     setDirty(true);
@@ -111,17 +147,9 @@ export function DeadlineForm(props: Props) {
       return;
     }
     setTyresChosen(false);
-    const type = choice;
-    const recurrence = ADMIN_DEFAULT_RECURRENCE[type];
-    let date = draft.date;
-    let isProposal = false;
-    // Revisione: si propone la data calcolata dall'immatricolazione, da controllare.
-    if (props.mode === 'create' && type === 'revisione' && date === null && props.registrationDate) {
-      date = proposeRevision(props.registrationDate, today());
-      isProposal = true;
-    }
-    setProposed(isProposal);
-    setDraft((prev) => ({ ...prev, type, date, recurrenceText: recurrence !== null ? String(recurrence) : '' }));
+    const next = draftForType(draft, choice, props.mode === 'create' ? props.registrationDate : null);
+    setProposed(next.proposed);
+    setDraft(next.draft);
     setErrors({});
   };
 
@@ -164,8 +192,9 @@ export function DeadlineForm(props: Props) {
   const type = draft.type;
   const isGpl = type === 'serbatoio_gpl';
 
+  // Arrivando da «+ Nuova scadenza» il tipo è già scelto: niente scelta ripetuta (17/12/2026).
   const typeField =
-    props.mode === 'create' ? (
+    props.mode === 'create' && startType(props) === null ? (
       <ChoiceField<TypeChoice>
         label="Tipo"
         required
@@ -184,7 +213,7 @@ export function DeadlineForm(props: Props) {
   if (props.mode === 'create' && tyresChosen) {
     return (
       <View style={{ gap: SPACING.lg }}>
-        <Card style={{ gap: SPACING.lg }}>{typeField}</Card>
+        {typeField ? <Card style={{ gap: SPACING.lg }}>{typeField}</Card> : null}
         <TyreSection vehicleId={props.vehicleId} missing={missingTyres} onSaved={props.onSaved} />
       </View>
     );

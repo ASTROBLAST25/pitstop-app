@@ -119,7 +119,7 @@ function nextAction(due: NextDue, vehicleId: string): { label: string; onPress: 
   }
   if (due.kind === 'piano') {
     return {
-      label: 'Ho fatto questo lavoro',
+      label: 'Segna come fatta',
       onPress: () => router.push({ pathname: '/intervento/nuovo', params: { lavoro: due.id } }),
     };
   }

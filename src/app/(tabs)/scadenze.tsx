@@ -81,9 +81,9 @@ export default function DeadlinesScreen() {
   const createProposed = async () => {
     if (creating || proposed.length === 0) return;
     const ok = await confirm(
-      'Creare i lavori proposti?',
-      `Creo i ${proposed.length} lavori di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
-        "e le scadenze che mancano. Poi ti chiedo quando sono stati fatti l'ultima volta. Gli altri li aggiungi con «+ Lavoro».",
+      'Creare le scadenze proposte?',
+      `Creo le ${proposed.length} scadenze di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
+        "e quelle con una data che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le altre le aggiungi con «+ Nuova scadenza».",
       { confirmLabel: 'Crea' },
     );
     if (!ok) return;
@@ -119,12 +119,12 @@ export default function DeadlinesScreen() {
 
       {!hasPlans && proposed.length > 0 ? (
         <Card>
-          <AppText variant="subtitle">Lavori proposti</AppText>
+          <AppText variant="subtitle">Scadenze proposte</AppText>
           <AppText color={palette.textSecondary}>
-            {`Questo veicolo non ha ancora lavori. Posso creare quelli di base per un'auto ${fuelLabel}: il tagliando, quello che si fa ogni volta e, se c'è, la cinghia.`}
+            {`Questo veicolo non ha ancora scadenze. Posso creare quelle di base per un'auto ${fuelLabel}: il tagliando, quello che si fa ogni volta e, se c'è, la cinghia.`}
           </AppText>
           <Button
-            label={creating ? 'Creo…' : 'Crea i lavori proposti'}
+            label={creating ? 'Creo…' : 'Crea le scadenze proposte'}
             icon="playlist_add"
             onPress={createProposed}
             disabled={creating}
@@ -176,31 +176,25 @@ export default function DeadlinesScreen() {
 
       {!next && !undated ? (
         <AppText color={palette.textSecondary}>
-          Nessuna scadenza. Aggiungi un lavoro (per esempio il cambio dell&apos;olio ogni 15.000 km) o una scadenza come
-          assicurazione, bollo e revisione.
+          Nessuna scadenza. Aggiungine una con «+ Nuova scadenza»: a km o a tempo (per esempio il cambio dell&apos;olio
+          ogni 15.000 km) o con una data, come assicurazione, bollo e revisione.
         </AppText>
       ) : null}
 
       {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} /> : null}
 
-      <View style={styles.actions}>
-        <View style={styles.flex}>
-          <Button label="Lavoro" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
-        </View>
-        <View style={styles.flex}>
-          <Button label="Scadenza" icon="add" variant="secondary" onPress={() => router.push('/scadenza/nuova')} />
-        </View>
-      </View>
+      {/* Un solo pulsante per tutto quello che si vuole ricordare (scelta dell'utente del 17/12/2026). */}
+      <Button label="Nuova scadenza" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
 
       {dues.inactivePlans.length > 0 ? (
         <View>
-          <SectionTitle>Lavori disattivati</SectionTitle>
+          <SectionTitle>In pausa</SectionTitle>
           {dues.inactivePlans.map((plan) => (
             <ListRow
               key={plan.id}
               icon={planIcon(plan, categoryOf)}
               title={plan.name}
-              subtitle={`${describeInterval(plan)} · disattivato`}
+              subtitle={`${describeInterval(plan)} · in pausa`}
               onPress={() => router.push({ pathname: '/piano/[id]', params: { id: plan.id } })}
             />
           ))}
@@ -223,6 +217,5 @@ const styles = StyleSheet.create({
   },
   more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
   bold: { fontWeight: '600' },
-  actions: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },
 });

@@ -197,6 +197,14 @@ export async function createPlan(db: Db, vehicleId: string, input: PlanInput, te
 }
 
 /**
+ * Nuova scadenza a km o a tempo creata insieme a un intervento («Ricordamelo di nuovo», 17/12/2026):
+ * parte dall'intervento a cui viene collegata. Da chiamare dentro una transazione.
+ */
+export async function insertPlanInTransaction(tx: Db, vehicleId: string, input: PlanInput): Promise<string> {
+  return insertPlan(tx, vehicleId, input, { position: await nextPosition(tx, vehicleId), templateItemKey: null, active: true });
+}
+
+/**
  * Piani proposti scelti, tutti "da completare" (senza ultima esecuzione). Da chiamare dentro una transazione.
  * Con `start` (auto nuova, v1.1, SPEC P47) partono invece da quella data a 0 km (i km solo ai piani a km).
  */

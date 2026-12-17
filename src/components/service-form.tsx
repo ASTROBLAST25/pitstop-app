@@ -47,6 +47,7 @@ import {
   type JobSelection,
   type OpenTyreDeadline,
 } from '@/domain/jobs';
+import { EMPTY_REMINDER, reminderTargets, validateReminders, type ReminderDraft } from '@/domain/reminder';
 import { isTyreType } from '@/domain/schedule';
 import {
   categoryFitsFuel,
@@ -86,6 +87,7 @@ import { DateField } from './date-field';
 import { DocumentRow } from './document-row';
 import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
+import { RepeatReminder } from './repeat-reminder';
 import { dueThisTime, type TagliandoContext } from './tagliando-plans';
 import { AppText, Button, Card, ChoiceField, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -173,6 +175,9 @@ export function ServiceForm(props: Props) {
   // null finché non sono caricate le manutenzioni: poi le spunte di partenza.
   const [selection, setSelection] = useState<JobSelection | null>(null);
   const [altroError, setAltroError] = useState<string | undefined>(undefined);
+  // «Ricordamelo di nuovo» (17/12/2026), solo in un nuovo intervento: per voce ('altro' o il gruppo).
+  const [reminders, setReminders] = useState<Record<string, ReminderDraft>>({});
+  const [reminderErrors, setReminderErrors] = useState<Record<string, string>>({});
   // Gomme montate (v1.1): le scadenze delle gomme aperte e la scelta "Hai cambiato le gomme?".
   // Solo in un nuovo intervento: modificandolo, la scadenza è già stata chiusa.
   const [openTyres, setOpenTyres] = useState<OpenTyreDeadline[]>([]);
@@ -266,6 +271,21 @@ export function ServiceForm(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- le spunte di partenza solo al primo caricamento
   }, [db, vehicleId]);
 
+  // Le voci spuntate che possono avere «Ricordamelo di nuovo» (solo in un nuovo intervento).
+  const reminderKeys = new Set(isCreate && selection ? reminderTargets(jobList, selection).map((t) => t.key) : []);
+  const reminderFor = (key: string) =>
+    reminderKeys.has(key) ? (
+      <RepeatReminder
+        value={reminders[key] ?? EMPTY_REMINDER}
+        error={reminderErrors[key]}
+        onChange={(next) => {
+          setDirty(true);
+          setReminders((prev) => ({ ...prev, [key]: next }));
+          setReminderErrors((prev) => ({ ...prev, [key]: '' }));
+        }}
+      />
+    ) : null;
+
   const changeSelection = (next: JobSelection) => {
     setDirty(true);
     setSelection(next);
@@ -274,7 +294,7 @@ export function ServiceForm(props: Props) {
   };
 
   const childSubtitle = (parent: CategoryJob, plan: JobPlan): string | undefined => {
-    if (!plan.active) return 'Lavoro disattivato';
+    if (!plan.active) return 'In pausa';
     if (parent.category !== 'tagliando' || plan.serviceSlot !== 'alterno') return undefined;
     return isDueThisTime(plan) ? 'Serve questa volta' : 'Non serve questa volta';
   };
@@ -377,14 +397,19 @@ export function ServiceForm(props: Props) {
       { today: today() },
     );
     const missingAltro = selection.categories.includes('altro') && !selection.altroText.trim();
-    if (!result.ok || missingAltro) {
+    const reminderCheck = isCreate
+      ? validateReminders(reminderTargets(jobList, selection), reminders, today())
+      : ({ ok: true, plans: [] } as const);
+    if (!result.ok || missingAltro || !reminderCheck.ok) {
       const errs = result.ok ? {} : result.errors;
       if (errs.category) errs.category = 'Spunta almeno un lavoro.';
       setErrors(errs);
       setAltroError(missingAltro ? 'Scrivi cosa è stato fatto.' : undefined);
+      setReminderErrors(reminderCheck.ok ? {} : reminderCheck.errors);
       notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
+    setReminderErrors({});
     const input = result.value;
     setSaving(true);
     try {
@@ -420,6 +445,7 @@ export function ServiceForm(props: Props) {
           planIds: summary.planIds,
           tyreDeadlineId:
             isCreate && selection.categories.includes('gomme') && tyreValue !== NO_TYRE_CHANGE ? tyreValue : null,
+          newPlans: reminderCheck.plans,
         });
       } catch (error) {
         deletePhotoFiles([...added, ...addedDocs].map((a) => a.fileName));
@@ -461,8 +487,10 @@ export function ServiceForm(props: Props) {
         onTogglePlan={(id) => changeSelection(togglePlanJob(selection, id))}
         onToggleAltro={() => changeSelection(toggleAltro(selection))}
         onAltroText={(text) => changeSelection({ ...selection, altroText: text })}
+        altroExtra={reminderFor('altro')}
         extra={(job) =>
-          job.category === 'gomme' && tyreOptions.length > 0 ? (
+          reminderFor(job.category) ??
+          (job.category === 'gomme' && tyreOptions.length > 0 ? (
             <ChoiceField
               label="Hai cambiato le gomme?"
               options={tyreOptions}
@@ -477,7 +505,7 @@ export function ServiceForm(props: Props) {
                   : "Salvando, la scadenza di queste gomme si chiude e si prepara quella dell'anno prossimo."
               }
             />
-          ) : null
+          ) : null)
         }
       />
 

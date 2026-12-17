@@ -76,6 +76,7 @@ export function JobPicker({
   onToggleAltro,
   onAltroText,
   extra,
+  altroExtra,
 }: {
   list: JobList;
   selection: JobSelection;
@@ -91,6 +92,8 @@ export function JobPicker({
   onAltroText: (text: string) => void;
   /** Una domanda in più sotto un lavoro spuntato (Gomme: "Hai cambiato le gomme?"). */
   extra?: (job: CategoryJob) => ReactNode;
+  /** Una domanda in più sotto «Altro lavoro» spuntato («Ricordamelo di nuovo»). */
+  altroExtra?: ReactNode;
 }) {
   const palette = usePalette();
   const moreTicked = list.more.some((j) => isJobTicked(selection, j));
@@ -114,6 +117,7 @@ export function JobPicker({
                 placeholder="Es. Sostituita lampadina anabbagliante"
                 maxLength={80}
               />
+              {altroExtra}
             </View>
           ) : null}
         </View>
@@ -124,7 +128,7 @@ export function JobPicker({
         <JobRow
           key={job.plan.id}
           label={job.plan.name}
-          subtitle={job.plan.active ? undefined : 'Lavoro disattivato'}
+          subtitle={job.plan.active ? undefined : 'In pausa'}
           category={job.plan.category}
           templateItemKey={job.plan.templateItemKey}
           icon={job.plan.icon}

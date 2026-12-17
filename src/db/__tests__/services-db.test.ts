@@ -8,6 +8,7 @@ import type { VehicleInput } from '@/domain/vehicle';
 
 import { prepareDatabase, type Db } from '../database';
 import { getCurrentKm, listReadings } from '../odometer';
+import { listPlans } from '../plans';
 import {
   checkServiceKm,
   deleteServiceRecord,
@@ -93,6 +94,48 @@ describe('interventi', () => {
       ['2026-12-01', 0],
       ['2025-06-10', 2],
     ]);
+  });
+});
+
+describe('«Ricordamelo di nuovo»', () => {
+  const REMINDER = {
+    name: 'Filtro abitacolo',
+    category: 'altro' as const,
+    intervalKm: null,
+    intervalMonths: 12,
+    baselineDate: null,
+    baselineKm: null,
+    serviceSlot: 'parte' as const,
+    notes: null,
+  };
+
+  it('crea la scadenza insieme all\'intervento e la fa partire da lì', async () => {
+    const { db, vehicleId } = await setup();
+    const before = (await listPlans(db, vehicleId)).length;
+    const { id } = await saveServiceRecord(db, {
+      id: null,
+      vehicleId,
+      input: { ...SERVICE, category: 'altro', title: 'Filtro abitacolo' },
+      addPhotos: [],
+      planIds: [],
+      removeAttachmentIds: [],
+      newPlans: [REMINDER],
+    });
+    const plans = await listPlans(db, vehicleId);
+    expect(plans).toHaveLength(before + 1);
+    const created = plans.find((p) => p.name === 'Filtro abitacolo');
+    expect(created).toMatchObject({ active: true, intervalMonths: 12, intervalKm: null, serviceSlot: 'parte' });
+    expect(created?.lastService).toMatchObject({ id, date: '2026-12-01', km: 193500 });
+  });
+
+  it('se l\'intervento non si salva, la scadenza non viene creata', async () => {
+    const { db, vehicleId } = await setup();
+    const before = (await listPlans(db, vehicleId)).length;
+    const tooMany = Array.from({ length: 11 }, (_, i) => photo(i));
+    await expect(
+      saveServiceRecord(db, { id: null, vehicleId, input: SERVICE, addPhotos: tooMany, planIds: [], removeAttachmentIds: [], newPlans: [REMINDER] }),
+    ).rejects.toThrow();
+    expect(await listPlans(db, vehicleId)).toHaveLength(before);
   });
 });
 

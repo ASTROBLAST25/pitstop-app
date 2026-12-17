@@ -1,0 +1,179 @@
+/**
+ * «Altro…» da «+ Nuova scadenza» (scelta dell'utente del 17/12/2026): una cosa che non è in lista.
+ * Si scrive cos'è, poi «Quando te la ricordo?»: un giorno preciso (es. abbonamento autostrada) o
+ * ogni tot mesi o km (es. filtro abitacolo). La logica è in domain/new-deadline.ts (validateOtherDraft).
+ */
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { notify } from '@/components/confirm';
+import { DateField } from '@/components/date-field';
+import { AppText, Button, Card, ChoiceField, Screen, TextField } from '@/components/ui';
+import { allowExit, useUnsavedGuard } from '@/components/unsaved';
+import { createDeadline } from '@/db/deadlines';
+import { listReadings } from '@/db/odometer';
+import { createPlan } from '@/db/plans';
+import { useDb } from '@/db/provider';
+import { today } from '@/domain/clock';
+import { EMPTY_OTHER, validateOtherDraft, type OtherDraft, type OtherField, type OtherWhen } from '@/domain/new-deadline';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+
+const WHEN_OPTIONS: { value: OtherWhen; label: string }[] = [
+  { value: 'giorno', label: 'Un giorno preciso' },
+  { value: 'ripete', label: 'Ogni tot mesi o km' },
+];
+
+export default function OtherDeadlineScreen() {
+  const db = useDb();
+  const { selectedVehicle, refresh } = useAppState();
+  const [draft, setDraft] = useState<OtherDraft>(EMPTY_OTHER);
+  const [errors, setErrors] = useState<Partial<Record<OtherField, string>>>({});
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedGuard(dirty);
+
+  if (!selectedVehicle) {
+    return (
+      <Screen>
+        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+      </Screen>
+    );
+  }
+  const vehicleId = selectedVehicle.id;
+
+  const update = <K extends OtherField>(field: K, value: OtherDraft[K]) => {
+    setDirty(true);
+    setDraft((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const readings = draft.when === 'ripete' ? await listReadings(db, vehicleId) : [];
+      const result = validateOtherDraft(draft, { today: today(), readings });
+      if (!result.ok) {
+        setErrors(result.errors);
+        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+        return;
+      }
+      if (result.kind === 'deadline') await createDeadline(db, vehicleId, result.value);
+      else await createPlan(db, vehicleId, result.value);
+      await refresh();
+      allowExit();
+      setDirty(false);
+      router.dismissTo('/scadenze');
+    } catch (error) {
+      notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <AppText variant="caption">{`Veicolo: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
+      <Card style={{ gap: SPACING.lg }}>
+        <TextField
+          label="Che cos'è"
+          required
+          value={draft.name}
+          onChangeText={(t) => update('name', t)}
+          error={errors.name}
+          placeholder="Es. Abbonamento autostrada"
+          maxLength={60}
+        />
+        <ChoiceField<OtherWhen>
+          label="Quando te la ricordo?"
+          required
+          options={WHEN_OPTIONS}
+          value={draft.when}
+          onChange={(v) => update('when', v)}
+          error={errors.when}
+        />
+      </Card>
+
+      {draft.when === 'giorno' ? (
+        <Card style={{ gap: SPACING.lg }}>
+          <DateField
+            label="Data"
+            value={draft.date}
+            onChange={(v) => update('date', v)}
+            error={errors.date}
+            hint='Se non la sai ancora, lascia vuoto: resta "da completare".'
+          />
+          <TextField
+            label="Si ripete ogni quanti mesi"
+            value={draft.repeatMonthsText}
+            onChangeText={(t) => update('repeatMonthsText', t)}
+            error={errors.repeatMonthsText}
+            keyboardType="number-pad"
+            placeholder="Facoltativo, es. 12"
+            hint="Lascia vuoto se non si ripete."
+            maxLength={3}
+          />
+        </Card>
+      ) : null}
+
+      {draft.when === 'ripete' ? (
+        <Card style={{ gap: SPACING.lg }}>
+          <View style={styles.pair}>
+            <View style={styles.flex}>
+              <TextField
+                label="Ogni quanti mesi"
+                value={draft.intervalMonthsText}
+                onChangeText={(t) => update('intervalMonthsText', t)}
+                error={errors.intervalMonthsText}
+                keyboardType="number-pad"
+                placeholder="Es. 12"
+                maxLength={3}
+              />
+            </View>
+            <View style={styles.flex}>
+              <TextField
+                label="Ogni quanti km"
+                value={draft.intervalKmText}
+                onChangeText={(t) => update('intervalKmText', t)}
+                error={errors.intervalKmText}
+                keyboardType="number-pad"
+                placeholder="Es. 15000"
+                maxLength={7}
+              />
+            </View>
+          </View>
+          <AppText variant="caption">Basta uno dei due. Se li scrivi entrambi, vale quello che arriva prima.</AppText>
+          <DateField
+            label="L'ultima volta"
+            value={draft.lastDate}
+            onChange={(v) => update('lastDate', v)}
+            maximumDate={today()}
+            error={errors.lastDate}
+            hint="Facoltativa: se non la sai, la scadenza parte dal prossimo intervento in cui la spunti."
+          />
+          {draft.lastDate && draft.intervalKmText.trim() ? (
+            <TextField
+              label="Km di quel giorno"
+              required
+              value={draft.lastKmText}
+              onChangeText={(t) => update('lastKmText', t)}
+              error={errors.lastKmText}
+              keyboardType="number-pad"
+              placeholder="Es. 52000"
+              maxLength={7}
+            />
+          ) : null}
+        </Card>
+      ) : null}
+
+      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', gap: SPACING.md },
+  flex: { flex: 1 },
+});
