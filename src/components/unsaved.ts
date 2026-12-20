@@ -9,6 +9,7 @@
  * `allowExit()`, così la domanda non compare.
  */
 import { usePreventRemove } from 'expo-router';
+import { useState } from 'react';
 
 import { confirm } from './confirm';
 
@@ -28,9 +29,19 @@ export function useUnsavedGuard(
   dirty: boolean,
   words: { title: string; message: string } = { title: 'Uscire senza salvare?', message: 'Quello che hai scritto si perde.' },
 ): void {
+  // Dopo `repeat` il blocco è già tolto dalla libreria: lo stato `released` lo allinea a `dirty`,
+  // altrimenti la libreria avvisa che `preventRemove` è ancora vero. Si azzera se `dirty` cambia.
+  const [released, setReleased] = useState(false);
+  const [lastDirty, setLastDirty] = useState(dirty);
+  if (lastDirty !== dirty) {
+    setLastDirty(dirty);
+    setReleased(false);
+  }
+
   // `repeat` toglie il blocco e ripete l'uscita: ripetere l'azione a mano la bloccherebbe di nuovo.
-  usePreventRemove(dirty, ({ repeat }) => {
+  usePreventRemove(dirty && !released, ({ repeat }) => {
     if (Date.now() < allowedUntil) {
+      setReleased(true);
       repeat();
       return;
     }
@@ -39,7 +50,9 @@ export function useUnsavedGuard(
       cancelLabel: 'Resta',
       tone: 'warning',
     }).then((leave) => {
-      if (leave) repeat();
+      if (!leave) return;
+      setReleased(true);
+      repeat();
     });
   });
 }
