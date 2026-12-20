@@ -37,7 +37,8 @@ export default function KmHistoryScreen() {
   const { selectedVehicle, refresh, dataVersion } = useAppState();
   const [readings, setReadings] = useState<StoredReading[] | null>(null);
   const [range, setRange] = useState<ChartRange>('tutto');
-  const [year, setYear] = useState<string | null>(null);
+  // undefined = scelta non ancora fatta: con più anni si parte dall'ultimo (l'elenco dei mesi resta corto).
+  const [year, setYear] = useState<string | null | undefined>(undefined);
 
   const vehicleId = selectedVehicle?.id ?? null;
   useFocusEffect(
@@ -70,7 +71,14 @@ export default function KmHistoryScreen() {
   const shown = chartReadings(readings, range, today(), flagged);
   const years = kmByYear(readings);
   const readingYears = [...new Set(readings.map((r) => r.date.slice(0, 4)))].sort().reverse();
-  const activeYear = year !== null && readingYears.includes(year) ? year : null;
+  const activeYear =
+    year === undefined
+      ? readingYears.length > 1
+        ? readingYears[0]
+        : null
+      : year !== null && readingYears.includes(year)
+        ? year
+        : null;
   const list = sortReadings(readings)
     .reverse()
     .filter((r) => activeYear === null || r.date.startsWith(activeYear));

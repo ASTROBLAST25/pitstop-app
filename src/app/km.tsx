@@ -17,6 +17,7 @@ import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
 import { sortReadings } from '@/domain/odometer';
+import { readingsToCheck } from '@/domain/odometer-history';
 import { describeRate, kmContextFrom } from '@/domain/schedule';
 import { MAX_KM } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
@@ -62,6 +63,7 @@ export default function UpdateKmScreen() {
 
   const km = kmContextFrom(readings);
   const recent = sortReadings(readings).reverse().slice(0, 3);
+  const toCheck = readingsToCheck(readings);
 
   const save = async () => {
     if (saving) return;
@@ -133,7 +135,7 @@ export default function UpdateKmScreen() {
       <View>
         <AppText variant="subtitle">Ultime letture</AppText>
         {recent.map((r) => (
-          <ReadingRow key={r.id} reading={r} onRemove={remove} />
+          <ReadingRow key={r.id} reading={r} toCheck={toCheck.get(r.id)} onRemove={remove} />
         ))}
       </View>
       {readings.length > 0 ? (
