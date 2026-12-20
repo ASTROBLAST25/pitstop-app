@@ -150,6 +150,7 @@ function RootNavigator() {
             <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
             <Stack.Screen name="anno" options={{ title: 'Il tuo anno' }} />
             <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
+            <Stack.Screen name="storico-km" options={{ title: 'Storico dei km' }} />
             <Stack.Screen name="piano/aggiungi" options={{ title: 'Nuova scadenza' }} />
             <Stack.Screen name="piano/nuovo" options={{ title: 'Nuova scadenza' }} />
             <Stack.Screen name="piano/[id]" options={{ title: 'Scadenza' }} />

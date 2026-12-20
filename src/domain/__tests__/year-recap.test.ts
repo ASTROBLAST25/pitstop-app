@@ -2,6 +2,7 @@
  * Prove di «Il tuo anno con l'auto» (v1.6, SPEC.md P79).
  */
 import type { CostEntry } from '../costs';
+import { kmByYear } from '../odometer-history';
 import { kmDrivenInYear, yearRecap, type RecapFuelEntry, type YearRecapInput } from '../year-recap';
 
 function readings(...items: [string, number][]) {
@@ -53,10 +54,19 @@ describe('kmDrivenInYear', () => {
     expect(kmDrivenInYear(readings(['2026-02-01', 10_000], ['2026-11-01', 22_000]), 2026)).toBe(12_000);
   });
 
-  it("con una lettura prima dell'anno, i km al 1° gennaio si stimano in proporzione", () => {
-    // 01/12/2025 → 31/01/2026: 61 giorni, 6.100 km; al 1° gennaio (31 giorni) circa 3.100 km.
+  it("con una lettura prima dell'anno, i km dell'anno si stimano in proporzione", () => {
+    // 01/12/2025 → 31/01/2026: 61 giorni, 6.100 km; a gennaio ne toccano 31 giorni, cioè 3.100 km.
     const km = kmDrivenInYear(readings(['2025-12-01', 100_000], ['2026-01-31', 106_100], ['2026-12-01', 120_000]), 2026);
-    expect(km).toBe(120_000 - 103_100);
+    expect(km).toBe(3_100 + 13_900);
+  });
+
+  it("i km tra l'ultima lettura dell'anno e il 31 dicembre contano nell'anno (come lo Storico)", () => {
+    // 20/12/2025 → 10/01/2026: 21 giorni, 400 km; dal 21 al 31 dicembre sono 11 giorni, circa 210 km.
+    const r = readings(['2025-01-01', 50_000], ['2025-12-20', 59_000], ['2026-01-10', 59_400]);
+    const km = kmDrivenInYear(r, 2025);
+    expect(km).toBeGreaterThan(9_200);
+    expect(km).toBeLessThan(9_220);
+    expect(km).toBe(kmByYear(r).find((y) => y.year === '2025')?.km);
   });
 
   it("una lettura di anni prima non fa contare gli anni in mezzo", () => {

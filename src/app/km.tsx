@@ -1,7 +1,8 @@
 /**
  * Aggiorna km (SPEC.md §6.2, S8; §7.1): nuova lettura del contachilometri con i controlli
- * di coerenza, e le ultime letture. Solo le letture inserite qui si possono eliminare:
- * le altre appartengono a un intervento (o al veicolo, quella iniziale).
+ * di coerenza, e le ultime 3 letture con «Vedi tutto lo storico» (Storico dei km, 20/12/2026).
+ * Solo le letture inserite qui si possono eliminare: le altre appartengono a un intervento
+ * (o al veicolo, quella iniziale).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -9,31 +10,18 @@ import { View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
-import { AppText, Button, Card, ListRow, Screen, TextField, type IconName } from '@/components/ui';
-import { addManualReading, checkNewReading, deleteManualReading, listReadings, type StoredReading } from '@/db/odometer';
+import { ReadingRow, removeReading } from '@/components/readings';
+import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
+import { addManualReading, checkNewReading, listReadings, type StoredReading } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
-import { sortReadings, type ReadingSource } from '@/domain/odometer';
+import { sortReadings } from '@/domain/odometer';
 import { describeRate, kmContextFrom } from '@/domain/schedule';
 import { MAX_KM } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
-
-const SOURCE_LABELS: Record<ReadingSource, string> = {
-  iniziale: 'Km iniziali del veicolo',
-  manuale: 'Aggiornamento manuale',
-  intervento: 'Da un intervento',
-  rifornimento: 'Da un rifornimento',
-};
-
-const SOURCE_ICONS: Record<ReadingSource, IconName> = {
-  iniziale: 'flag',
-  manuale: 'speed',
-  intervento: 'build',
-  rifornimento: 'local_gas_station',
-};
 
 export default function UpdateKmScreen() {
   const db = useDb();
@@ -73,7 +61,7 @@ export default function UpdateKmScreen() {
   }
 
   const km = kmContextFrom(readings);
-  const recent = sortReadings(readings).reverse().slice(0, 15);
+  const recent = sortReadings(readings).reverse().slice(0, 3);
 
   const save = async () => {
     if (saving) return;
@@ -114,20 +102,7 @@ export default function UpdateKmScreen() {
     }
   };
 
-  const remove = async (reading: StoredReading) => {
-    const ok = await confirm(
-      'Eliminare la lettura?',
-      `La lettura del ${formatDate(reading.date)} (${formatKm(reading.km)}) verrà eliminata.`,
-      { confirmLabel: 'Elimina', destructive: true },
-    );
-    if (!ok) return;
-    try {
-      await deleteManualReading(db, reading.id);
-      await refresh();
-    } catch (e) {
-      notify('Eliminazione non riuscita', e instanceof Error ? e.message : String(e));
-    }
-  };
+  const remove = (reading: StoredReading) => removeReading(db, reading, refresh);
 
   return (
     <Screen>
@@ -158,15 +133,12 @@ export default function UpdateKmScreen() {
       <View>
         <AppText variant="subtitle">Ultime letture</AppText>
         {recent.map((r) => (
-          <ListRow
-            key={r.id}
-            icon={SOURCE_ICONS[r.source]}
-            title={`${formatKm(r.km)} · ${formatDate(r.date)}`}
-            subtitle={r.source === 'manuale' ? `${SOURCE_LABELS.manuale} · tocca per eliminarla` : SOURCE_LABELS[r.source]}
-            onPress={r.source === 'manuale' ? () => remove(r) : undefined}
-          />
+          <ReadingRow key={r.id} reading={r} onRemove={remove} />
         ))}
       </View>
+      {readings.length > 0 ? (
+        <Button label="Vedi tutto lo storico" icon="history" variant="secondary" onPress={() => router.push('/storico-km')} />
+      ) : null}
     </Screen>
   );
 }

@@ -1,0 +1,152 @@
+/**
+ * Storico dei km (SPEC.md §4.2, «Storico dei km», decisa il 20/12/2026): si apre toccando i km
+ * nella Home, per il veicolo selezionato.
+ * - Grafico dei km nel tempo: «Tutto», «1 anno», «6 mesi»; le letture «Da controllare» in giallo.
+ *   Con meno di 2 letture: «Servono almeno due letture per vedere il grafico» e «Aggiorna km».
+ * - Km fatti per anno e, sotto, per mese, stimati (≈) dalle letture più vicine.
+ * - Tutte le letture, dalla più recente, con il filtro per anno. Si eliminano solo quelle manuali.
+ */
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
+
+import { KmChart } from '@/components/km-chart';
+import { FilterChips } from '@/components/list-filters';
+import { ReadingRow, removeReading } from '@/components/readings';
+import { AppText, Button, Card, ListRow, Screen } from '@/components/ui';
+import { listReadings, type StoredReading } from '@/db/odometer';
+import { useDb } from '@/db/provider';
+import { today } from '@/domain/clock';
+import { groupThousands } from '@/domain/format';
+import { sortReadings } from '@/domain/odometer';
+import { chartReadings, kmByYear, readingsToCheck, type ChartRange } from '@/domain/odometer-history';
+import { MONTH_NAMES } from '@/domain/year-recap';
+import { useAppState } from '@/state/app-state';
+import { SPACING } from '@/theme/colors';
+
+const RANGES = [
+  { value: 'anno', label: '1 anno' },
+  { value: 'sei_mesi', label: '6 mesi' },
+];
+
+const approxKm = (km: number) => `≈ ${groupThousands(km)} km`;
+const monthLabel = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+
+export default function KmHistoryScreen() {
+  const db = useDb();
+  const { selectedVehicle, refresh, dataVersion } = useAppState();
+  const [readings, setReadings] = useState<StoredReading[] | null>(null);
+  const [range, setRange] = useState<ChartRange>('tutto');
+  const [year, setYear] = useState<string | null>(null);
+
+  const vehicleId = selectedVehicle?.id ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (vehicleId) {
+        listReadings(db, vehicleId).then((list) => {
+          if (active) setReadings(list);
+        });
+      }
+      return () => {
+        active = false;
+      };
+      // dataVersion: ricarica dopo ogni modifica ai dati
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, vehicleId, dataVersion]),
+  );
+
+  if (!selectedVehicle) {
+    return (
+      <Screen>
+        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+      </Screen>
+    );
+  }
+  if (readings === null) return <Screen>{null}</Screen>;
+
+  const toCheck = readingsToCheck(readings);
+  const flagged = new Set(toCheck.keys());
+  const shown = chartReadings(readings, range, today(), flagged);
+  const years = kmByYear(readings);
+  const readingYears = [...new Set(readings.map((r) => r.date.slice(0, 4)))].sort().reverse();
+  const activeYear = year !== null && readingYears.includes(year) ? year : null;
+  const list = sortReadings(readings)
+    .reverse()
+    .filter((r) => activeYear === null || r.date.startsWith(activeYear));
+  const monthYears = years.filter((y) => activeYear === null || y.year === activeYear);
+  const remove = (reading: StoredReading) => removeReading(db, reading, refresh);
+
+  return (
+    <Screen>
+      <AppText>{`Letture dei km di ${selectedVehicle.name}.`}</AppText>
+
+      {readings.length < 2 ? (
+        <Card style={{ gap: SPACING.md }}>
+          <AppText>Servono almeno due letture per vedere il grafico.</AppText>
+          <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
+        </Card>
+      ) : (
+        <Card style={{ gap: SPACING.sm }}>
+          <FilterChips
+            label="Periodo del grafico"
+            allLabel="Tutto"
+            options={RANGES}
+            value={range === 'tutto' ? null : range}
+            onChange={(value) => setRange((value as ChartRange | null) ?? 'tutto')}
+          />
+          {shown.length < 2 ? (
+            <AppText variant="caption">Meno di due letture in questo periodo: scegli «Tutto».</AppText>
+          ) : (
+            <KmChart readings={shown} toCheck={flagged} />
+          )}
+          {shown.some((r) => flagged.has(r.id)) ? (
+            <AppText variant="caption">Punto giallo: lettura da controllare (vedi l&apos;elenco qui sotto).</AppText>
+          ) : null}
+        </Card>
+      )}
+
+      {years.length > 0 ? (
+        <View>
+          <AppText variant="subtitle">Km fatti per anno</AppText>
+          {years.map((y) => (
+            <ListRow key={y.year} title={y.year} right={approxKm(y.km)} />
+          ))}
+        </View>
+      ) : null}
+
+      {readingYears.length > 1 ? (
+        <FilterChips
+          label="Anno"
+          allLabel="Tutti gli anni"
+          options={readingYears.map((y) => ({ value: y, label: y }))}
+          value={activeYear}
+          onChange={setYear}
+        />
+      ) : null}
+
+      {monthYears.length > 0 ? (
+        <View>
+          <AppText variant="subtitle">Km fatti per mese</AppText>
+          {monthYears.map((y) => (
+            <View key={y.year}>
+              {activeYear === null && years.length > 1 ? <AppText variant="label">{y.year}</AppText> : null}
+              {y.months.map((m) => (
+                <ListRow key={m.month} title={monthLabel(m.month)} right={approxKm(m.km)} />
+              ))}
+            </View>
+          ))}
+          <AppText variant="caption">I km dei mesi sono stimati dalle letture più vicine.</AppText>
+        </View>
+      ) : null}
+
+      <View>
+        <AppText variant="subtitle">{activeYear ? `Letture del ${activeYear}` : 'Tutte le letture'}</AppText>
+        {list.length === 0 ? <AppText variant="caption">Nessuna lettura.</AppText> : null}
+        {list.map((r) => (
+          <ReadingRow key={r.id} reading={r} toCheck={toCheck.get(r.id)} onRemove={remove} />
+        ))}
+      </View>
+    </Screen>
+  );
+}

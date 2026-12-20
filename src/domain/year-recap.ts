@@ -2,10 +2,10 @@
  * «Il tuo anno con l'auto» (v1.6, SPEC.md P79): il riepilogo di un anno, per un'auto o per tutti
  * i veicoli (archiviati compresi), come la scelta «Spese di» dei Costi. Solo calcoli.
  *
- * - Km fatti: ultima lettura dell'anno meno i km al 1° gennaio. I km al 1° gennaio si stimano
- *   in proporzione tra l'ultima lettura prima dell'anno e la prima dell'anno (così una lettura
- *   di anni prima non fa contare anche i km degli anni in mezzo); senza letture prima dell'anno
- *   si parte dalla prima dell'anno. Senza almeno due dati, o con km che non crescono, la riga
+ * - Km fatti: come nello «Storico dei km» (SPEC.md P80): tra due letture i km si dividono giorno
+ *   per giorno, quindi contano anche quelli tra l'ultima lettura dell'anno e il 31 dicembre (se
+ *   dopo c'è un'altra lettura) e quelli del 1° gennaio in poi si stimano come prima. Le letture
+ *   «Da controllare» non contano. Senza almeno due dati, o con km che non crescono, la riga
  *   non c'è. Per tutti i veicoli si sommano i km delle auto per cui si possono calcolare.
  * - Consumo medio: solo per un'auto (mescolare auto diverse non ha senso), per carburante,
  *   come nei Rifornimenti (tratti tra due pieni che finiscono nell'anno), con la nota delle bifuel.
@@ -33,8 +33,8 @@ import {
   type ConsumptionEntry,
   type FuelKind,
 } from './fuel';
-import { sortReadings, type Reading } from './odometer';
-import { daysBetween } from './schedule';
+import type { Reading } from './odometer';
+import { kmByYear } from './odometer-history';
 import type { FuelType } from './vehicle';
 
 export const MONTH_NAMES = [
@@ -96,23 +96,8 @@ const inYear = (date: IsoDate, year: number) => date.startsWith(`${year}-`);
 
 /** Km fatti da un'auto nell'anno, o null se non si possono calcolare. */
 export function kmDrivenInYear(readings: readonly Reading[], year: number): number | null {
-  const sorted = sortReadings(readings);
-  const start = `${year}-01-01`;
-  const within = sorted.filter((r) => inYear(r.date, year));
-  if (within.length === 0) return null;
-  const first = within[0];
-  const last = within[within.length - 1];
-  const before = sorted.filter((r) => r.date < start).pop();
-  let startKm: number;
-  if (before) {
-    const span = daysBetween(before.date, first.date);
-    const part = daysBetween(before.date, start);
-    startKm = span > 0 ? before.km + Math.round(((first.km - before.km) * part) / span) : before.km;
-  } else {
-    if (within.length < 2) return null;
-    startKm = first.km;
-  }
-  const km = last.km - startKm;
+  // Stesso conto dello «Storico dei km» (SPEC.md P80): le due pagine mostrano gli stessi km.
+  const km = kmByYear(readings).find((y) => y.year === String(year))?.km ?? 0;
   return km > 0 ? km : null;
 }
 

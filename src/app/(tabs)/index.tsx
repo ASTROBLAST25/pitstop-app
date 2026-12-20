@@ -159,14 +159,21 @@ export default function HomeScreen() {
           {selectedVehicle.plate ? <Badge text={selectedVehicle.plate} /> : null}
           <Badge text={FUEL_LABELS[selectedVehicle.fuelType]} />
         </View>
-        <View style={styles.km}>
+        {/* Toccando i km si apre lo Storico dei km (20/12/2026). */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Apre lo storico dei km"
+          onPress={() => router.push('/storico-km')}
+          android_ripple={{ color: palette.surfaceAlt }}
+          style={styles.km}>
           <Icon name="speed" size={28} color={palette.primary} />
           <View style={styles.flex}>
             <AppText variant="big">{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
             {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato del ${formatDate(dues.lastReadingDate)}`}</AppText> : null}
             {dues?.rate ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
           </View>
-        </View>
+          <Icon name="chevron_right" color={palette.muted} />
+        </Pressable>
         {kmHint ? (
           <View style={styles.kmHint}>
             <Icon name="warning" size={18} color={palette.warning} />
@@ -351,7 +358,7 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
-  km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm },
+  km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm, minHeight: 48 },
   kmHint: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs, marginBottom: SPACING.xs },
   bold: { fontWeight: '600' },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
