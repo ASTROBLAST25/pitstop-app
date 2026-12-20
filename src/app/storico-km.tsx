@@ -136,9 +136,15 @@ export default function KmHistoryScreen() {
       {monthYears.length > 0 ? (
         <View>
           <AppText variant="subtitle">Km fatti per mese</AppText>
-          {monthYears.map((y) => (
+          {monthYears.map((y, i) => (
             <View key={y.year}>
-              {activeYear === null && years.length > 1 ? <AppText variant="label">{y.year}</AppText> : null}
+              {activeYear === null && years.length > 1 ? (
+                <AppText
+                  style={{ fontWeight: '700', marginTop: i === 0 ? SPACING.md : SPACING.xl, marginBottom: SPACING.sm }}
+                >
+                  {y.year}
+                </AppText>
+              ) : null}
               {y.months.map((m) => (
                 <ListRow key={m.month} title={monthLabel(m.month)} right={approxKm(m.km)} />
               ))}
