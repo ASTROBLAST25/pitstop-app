@@ -137,10 +137,10 @@ function RootNavigator() {
             <Stack.Screen name="impostazioni/gruppo" options={{ title: 'Gruppo' }} />
             <Stack.Screen name="impostazioni/sposta" options={{ title: 'Sposta il lavoro' }} />
             <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
-            <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli' }} />
-            {/* presentation esplicita: si apre anche sopra il selettore dei veicoli, che è una finestra modale. */}
+            {/* presentation esplicita: si aprono anche sopra il selettore dei veicoli, che è una finestra modale. */}
+            <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli', presentation: 'card' }} />
             <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo', presentation: 'card' }} />
-            <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo' }} />
+            <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo', presentation: 'card' }} />
             <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
             <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
             <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
