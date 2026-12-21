@@ -70,8 +70,12 @@ interface Loaded {
 }
 
 export default function SetupWizardScreen() {
-  const { vehicleId, prima } = useLocalSearchParams<{ vehicleId: string; prima?: string }>();
+  const { vehicleId, prima, da } = useLocalSearchParams<{ vehicleId: string; prima?: string; da?: string }>();
   const firstSetup = prima === '1';
+  // Aperta dalle Scadenze, alla fine si torna lì (prima sempre alla Home, 21/12/2026).
+  const fromScadenze = da === 'scadenze';
+  const endLabel = fromScadenze ? 'Vai alle Scadenze' : 'Vai alla Home';
+  const endIcon = fromScadenze ? 'event' : 'home';
   const db = useDb();
   const palette = usePalette();
   const { refresh } = useAppState();
@@ -141,7 +145,7 @@ export default function SetupWizardScreen() {
   const { steps } = loaded;
   const finish = async () => {
     await refresh();
-    router.dismissTo('/');
+    router.dismissTo(fromScadenze ? '/scadenze' : '/');
   };
   const stepId = (step: Step) => (step.kind === 'piano' ? step.plan.id : step.deadline.id);
   const next = (saved: boolean, baseline?: Baseline, answer?: DeadlineAnswer) => {
@@ -182,7 +186,7 @@ export default function SetupWizardScreen() {
           )}
         </Card>
         {steps.length === 0 ? (
-          <Button label="Vai alla Home" icon="home" onPress={finish} />
+          <Button label={endLabel} icon={endIcon} onPress={finish} />
         ) : (
           <>
             <Button label="Inizia" icon="arrow_forward" onPress={() => setIndex(0)} />
@@ -208,7 +212,7 @@ export default function SetupWizardScreen() {
               : `${left} ${left === 1 ? 'voce resta' : 'voci restano'} senza data. Le trovi in fondo alla scheda Scadenze: tocca «Completa».`}
           </AppText>
         </Card>
-        <Button label="Vai alla Home" icon="home" onPress={finish} />
+        <Button label={endLabel} icon={endIcon} onPress={finish} />
       </Screen>
     );
   }

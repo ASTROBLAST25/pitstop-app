@@ -348,8 +348,11 @@ export function selectionFromRecord(
   const onlyBrakeCheck = (key: string) =>
     key === 'freni' && linked.some((p) => p.category === 'freni') && linked.filter((p) => p.category === 'freni').every((p) => members.includes(p) && !isBrakePart(p));
   const withPlans = (key: string) => plans.some((p) => p.category === key);
-  if (record.category === 'altro') cats.add('altro');
-  else if (COMMON_CATEGORIES.includes(record.category as (typeof COMMON_CATEGORIES)[number])) {
+  // Un lavoro di categoria Altro collegato (nato da «Ricordamelo di nuovo», 21/12/2026) dà già la
+  // categoria Altro all'intervento: «Altro lavoro» si spunta solo se il titolo ha un testo in più.
+  if (record.category === 'altro') {
+    if (!linked.some((p) => p.category === 'altro')) cats.add('altro');
+  } else if (COMMON_CATEGORIES.includes(record.category as (typeof COMMON_CATEGORIES)[number])) {
     if ((record.category !== 'tagliando' || !head || cats.has('tagliando')) && !onlyBrakeCheck(record.category)) cats.add(record.category);
   } else if (!withPlans(record.category)) cats.add(record.category);
 

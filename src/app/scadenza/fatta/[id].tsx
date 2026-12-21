@@ -32,6 +32,7 @@ import { isTyreType, monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
+import { openNextOnReturn } from '@/state/next-deadline';
 
 export default function MarkDoneScreen() {
   const { id, da } = useLocalSearchParams<{ id: string; da?: string }>();
@@ -104,9 +105,9 @@ export default function MarkDoneScreen() {
       const nextId = await markDeadlineDone(db, deadline.id, result.value);
       await refresh();
       allowExit();
+      // Dalla pagina della scadenza: tornandoci, al suo posto si vede quella nuova (state/next-deadline.ts).
+      if (da === 'scadenza' && nextId) openNextOnReturn(deadline.id, nextId);
       router.back();
-      // Dalla pagina della scadenza: al suo posto si apre quella nuova.
-      if (da === 'scadenza' && nextId) router.replace({ pathname: '/scadenza/[id]', params: { id: nextId } });
       const next = result.value.nextDueDate;
       toast(next ? `${verb.past}. Prossima: ${formatDate(next)}` : `${verb.past}.`);
     } catch (e) {

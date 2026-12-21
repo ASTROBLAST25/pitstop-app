@@ -263,7 +263,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/scadenze')}
         />
       ) : null}
-      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} /> : null}
+      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="home" /> : null}
 
       <Card>
         <View style={styles.cardTitle}>

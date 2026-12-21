@@ -51,7 +51,8 @@ export default function NewDeadlineScreen() {
         onSaved={async () => {
           await refresh();
           allowExit();
-          router.back();
+          // Alle Scadenze, come «Altro…» e le manutenzioni (prima si tornava a «Nuova scadenza», 21/12/2026).
+          router.dismissTo('/scadenze');
         }}
       />
     </Screen>

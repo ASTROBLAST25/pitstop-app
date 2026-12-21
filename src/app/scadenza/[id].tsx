@@ -34,6 +34,7 @@ import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { allowExit } from '@/components/unsaved';
+import { takeNextToOpen } from '@/state/next-deadline';
 
 /** "Segna come pagata" aperto da questa pagina: dopo il salvataggio si apre la scadenza nuova. */
 const markDone = (id: string) => router.push({ pathname: '/scadenza/fatta/[id]', params: { id, da: 'scadenza' } });
@@ -54,6 +55,12 @@ export default function DeadlineScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Tornando da «Segna come pagata/fatta»: si passa alla scadenza nuova (state/next-deadline.ts).
+      const next = takeNextToOpen(id);
+      if (next) {
+        router.setParams({ id: next });
+        return;
+      }
       let active = true;
       (async () => {
         const deadline = await getDeadline(db, id);

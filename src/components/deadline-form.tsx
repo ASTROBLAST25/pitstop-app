@@ -70,8 +70,15 @@ const DATE_HINTS: Record<AdminType, string> = {
   serbatoio_gpl: 'La trovi sul libretto o sulla targhetta del serbatoio. Il serbatoio vale 10 anni.',
   gomme_invernali: TYRE_DATE_HINTS.gomme_invernali,
   gomme_estive: TYRE_DATE_HINTS.gomme_estive,
-  altro: 'Lascia vuoto se non la conosci ancora.',
+  // Per «Altro» basta la frase comune («Se non la sai ancora…»), come in «Altro…» (21/12/2026).
+  altro: '',
 };
+
+/** Note: l'esempio della polizza solo per l'assicurazione (prima compariva anche negli abbonamenti, 21/12/2026). */
+function notesPlaceholder(type: AdminType): string {
+  if (isTyreType(type)) return TYRE_NOTES_PLACEHOLDER;
+  return type === 'assicurazione' ? 'Es. compagnia, numero di polizza…' : 'Facoltativo';
+}
 
 /** Il modulo appena scelto un tipo: la ricorrenza predefinita e, per la revisione, la data proposta. */
 function draftForType(
@@ -236,7 +243,7 @@ export function DeadlineForm(props: Props) {
         ) : null}
         {type ? (
           <DateField
-            label={isGpl ? 'Data di installazione o collaudo' : isTyreType(type) ? 'Da montare entro il' : 'Data di scadenza'}
+            label={isGpl ? 'Data di installazione o collaudo' : isTyreType(type) ? 'Da montare entro il' : type === 'altro' ? 'Data' : 'Data di scadenza'}
             value={draft.date}
             onChange={(v) => {
               setProposed(false);
@@ -251,7 +258,9 @@ export function DeadlineForm(props: Props) {
                   ? `Il serbatoio scade il ${formatDate(gplTankDue(draft.date))}. ${DATE_HINTS.serbatoio_gpl}`
                   : isTyreType(type)
                     ? DATE_HINTS[type]
-                    : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta "da completare".`
+                    : type === 'altro'
+                      ? 'Se non la sai ancora, lascia vuoto: resta "da completare".'
+                      : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta "da completare".`
             }
           />
         ) : null}
@@ -270,7 +279,7 @@ export function DeadlineForm(props: Props) {
           />
         ) : type && recurrenceEditable(type) ? (
           <TextField
-            label="Si rinnova ogni quanti mesi"
+            label={type === 'altro' ? 'Si ripete ogni quanti mesi' : 'Si rinnova ogni quanti mesi'}
             value={draft.recurrenceText}
             onChangeText={(t) => update('recurrenceText', t)}
             error={errors.recurrenceText}
@@ -293,7 +302,7 @@ export function DeadlineForm(props: Props) {
             error={errors.notes}
             multiline
             maxLength={1000}
-            placeholder={isTyreType(type) ? TYRE_NOTES_PLACEHOLDER : 'Es. compagnia, numero di polizza…'}
+            placeholder={notesPlaceholder(type)}
           />
         </Card>
       ) : null}

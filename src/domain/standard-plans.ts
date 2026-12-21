@@ -15,7 +15,7 @@
  * - 'parte': lavoro a parte, con il suo avviso.
  */
 import type { IsoDate } from './clock';
-import type { BuiltInCategory } from './service';
+import { categoryFitsFuel, type BuiltInCategory } from './service';
 import type { FuelType } from './vehicle';
 
 export type ServiceSlot = 'tagliando' | 'ogni' | 'alterno' | 'parte';
@@ -338,6 +338,52 @@ export function suggestedPlans(
     parts,
     plans.map((p) => p.templateItemKey),
   ).filter((p) => !(hasTagliando && p.slot === 'tagliando'));
+}
+
+/* ---------- «Copia da un'altra auto» (21/12/2026) ---------- */
+
+interface CopyCandidate {
+  id: string;
+  name: string;
+  category: string;
+  templateItemKey: string | null;
+  serviceSlot: ServiceSlot | null;
+}
+
+export interface CopySplit<T> {
+  /** Da proporre: l'auto non le ha e le servono. */
+  copyable: T[];
+  /** Quante non si propongono perché l'auto le ha già. */
+  alreadyThere: number;
+  /** Quante non si propongono perché non servono alla sua alimentazione (il filtro GPL a un'auto a benzina). */
+  notForFuel: number;
+}
+
+/**
+ * Le scadenze di un'altra auto che si possono copiare: non quelle che l'auto ha già (stessa voce
+ * consigliata, stesso nome, o un secondo tagliando) e non quelle che non servono alla sua alimentazione.
+ */
+export function splitCopyablePlans<T extends CopyCandidate>(
+  source: readonly T[],
+  target: readonly Omit<CopyCandidate, 'id'>[],
+  fuel: string | null,
+): CopySplit<T> {
+  const norm = (name: string) => name.trim().toLocaleLowerCase('it');
+  const keys = new Set(target.flatMap((p) => (p.templateItemKey ? [SAME_AS[p.templateItemKey] ?? p.templateItemKey] : [])));
+  const names = new Set(target.map((p) => norm(p.name)));
+  const hasTagliando = target.some((p) => p.serviceSlot === 'tagliando');
+  const split: CopySplit<T> = { copyable: [], alreadyThere: 0, notForFuel: 0 };
+  for (const plan of source) {
+    const key = plan.templateItemKey ? (SAME_AS[plan.templateItemKey] ?? plan.templateItemKey) : null;
+    if ((key !== null && keys.has(key)) || names.has(norm(plan.name)) || (hasTagliando && plan.serviceSlot === 'tagliando')) {
+      split.alreadyThere += 1;
+    } else if (!categoryFitsFuel(plan.category, fuel)) {
+      split.notForFuel += 1;
+    } else {
+      split.copyable.push(plan);
+    }
+  }
+  return split;
 }
 
 /* ---------- "Al tagliando" dei piani che non l'hanno ancora ---------- */

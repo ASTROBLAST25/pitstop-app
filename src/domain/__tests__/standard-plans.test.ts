@@ -10,6 +10,7 @@ import {
   proposeDeadlines,
   proposePlans,
   serviceSlotChoices,
+  splitCopyablePlans,
   STANDARD_PLANS,
   toServiceSlot,
 } from '../standard-plans';
@@ -156,5 +157,41 @@ describe('categorie e alimentazione', () => {
     expect(categoryFitsFuel('impianto_diesel', 'benzina_gpl')).toBe(false);
     expect(categoryFitsFuel('olio_filtri', 'diesel')).toBe(true);
     expect(categoryFitsFuel('candele', null)).toBe(true);
+  });
+});
+
+describe("«Copia da un'altra auto» (21/12/2026)", () => {
+  const p = (id: string, name: string, category: string, templateItemKey: string | null, serviceSlot: 'tagliando' | 'ogni' | 'parte' = 'parte') => ({
+    id,
+    name,
+    category,
+    templateItemKey,
+    serviceSlot,
+  });
+  const source = [
+    p('t', 'Tagliando', 'tagliando', 'tagliando', 'tagliando'),
+    p('aria', 'Filtro aria', 'olio_filtri', 'filtro_aria', 'ogni'),
+    p('gpl', 'Filtro GPL', 'impianto_gpl', 'filtro_gpl'),
+    p('spaz', 'Spazzole', 'carrozzeria', null),
+    p('punt', 'Punterie', 'distribuzione', 'punterie'),
+    p('cinghia', 'Cinghia distribuzione', 'distribuzione', 'distribuzione'),
+  ];
+
+  test("non propone quelle che l'auto ha già né il filtro GPL a un'auto a benzina", () => {
+    const target = [
+      p('t2', 'Tagliando Fiat', 'tagliando', null, 'tagliando'),
+      p('aria2', 'Filtro aria', 'olio_filtri', 'filtro_aria', 'ogni'),
+      p('spaz2', ' spazzole ', 'carrozzeria', null),
+      p('valv', 'Gioco valvole', 'distribuzione', 'valvole'),
+    ];
+    const split = splitCopyablePlans(source, target, 'benzina');
+    expect(split.copyable.map((x) => x.id)).toEqual(['cinghia']);
+    expect(split.alreadyThere).toBe(4);
+    expect(split.notForFuel).toBe(1);
+  });
+
+  test('a un\'auto a GPL senza scadenze si propone tutto', () => {
+    const split = splitCopyablePlans(source, [], 'benzina_gpl');
+    expect(split).toEqual({ copyable: source, alreadyThere: 0, notForFuel: 0 });
   });
 });

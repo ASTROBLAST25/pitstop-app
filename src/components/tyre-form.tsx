@@ -111,8 +111,8 @@ export function TyreSection({
           : null}
         {kind === 'estive_invernali' ? (
           <AppText variant="caption">
-            L&apos;avviso arriva 30 giorni prima. Quando cambi le gomme, apri il promemoria e tocca &quot;Segna come
-            montate&quot;: passa all&apos;anno dopo.
+            L&apos;avviso arriva 30 giorni prima. Quando cambi le gomme, apri il promemoria e tocca «Ho montato le
+            gomme»: passa all&apos;anno dopo.
           </AppText>
         ) : null}
       </Card>

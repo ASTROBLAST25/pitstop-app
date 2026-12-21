@@ -10,14 +10,15 @@ import { AppText, Card, Icon } from '@/components/ui';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-export function UndatedCard({ title, caption, vehicleId }: { title: string; caption: string; vehicleId: string }) {
+/** `from`: la scheda da cui si apre, dove la procedura riporta alla fine (21/12/2026). */
+export function UndatedCard({ title, caption, vehicleId, from }: { title: string; caption: string; vehicleId: string; from: 'home' | 'scadenze' }) {
   const palette = usePalette();
   return (
     <Card>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${title}. ${caption}. Completa`}
-        onPress={() => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId } })}
+        onPress={() => router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId, da: from } })}
         style={styles.undated}>
         <View style={[styles.question, { backgroundColor: palette.surfaceAlt }]}>
           <Icon name="question_mark" size={18} color={palette.muted} />

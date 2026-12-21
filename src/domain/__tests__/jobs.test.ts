@@ -231,6 +231,30 @@ describe('selectionFromRecord', () => {
     const back = selectionFromRecord({ category: 'batteria', title: 'Batteria' }, [], PLANS, CATS);
     expect(back).toEqual({ categories: ['batteria'], planIds: [], altroText: '' });
   });
+
+  describe('Altro lavoro con «Ricordamelo di nuovo»: la scadenza nuova è un lavoro di categoria Altro', () => {
+    const withReminder = [...PLANS, plan('rabb', 'Rabbocco AdBlue', 'altro', 'parte')];
+
+    test('torna con la sola scadenza spuntata, senza «Altro lavoro» vuoto', () => {
+      const back = selectionFromRecord({ category: 'altro', title: 'Rabbocco AdBlue' }, ['rabb'], withReminder, CATS);
+      expect(back).toEqual({ categories: [], planIds: ['rabb'], altroText: '' });
+      expect(summarizeJobs(buildJobList(withReminder, CATS, false), back, withReminder)).toEqual({
+        category: 'altro',
+        title: 'Rabbocco AdBlue',
+        planIds: ['rabb'],
+      });
+    });
+
+    test('un testo in più resta in «Altro lavoro»', () => {
+      const back = selectionFromRecord({ category: 'altro', title: 'Rabbocco AdBlue + Lampadina' }, ['rabb'], withReminder, CATS);
+      expect(back).toEqual({ categories: ['altro'], planIds: ['rabb'], altroText: 'Lampadina' });
+    });
+
+    test('insieme a Carrozzeria torna uguale', () => {
+      const back = selectionFromRecord({ category: 'carrozzeria', title: 'Carrozzeria e vetri + Rabbocco AdBlue' }, ['rabb'], withReminder, CATS);
+      expect(back).toEqual({ categories: ['carrozzeria'], planIds: ['rabb'], altroText: '' });
+    });
+  });
 });
 
 describe('gomme montate (v1.1)', () => {

@@ -122,15 +122,23 @@ export default function PlanScreen() {
     try {
       await setPlanServiceSlot(db, plan.id, slot);
       await refresh();
+      allowExit();
+      if (slot === 'parte') {
+        // Fuori dal tagliando tiene l'intervallo preso dal tagliando: lo si dice e si può cambiare
+        // subito (scelta dell'utente del 21/12/2026; quello di prima non resta salvato).
+        const change = await confirm(
+          'Tolto dal tagliando',
+          `Ora ha il suo avviso: ${describeInterval(plan)}. Se prima era diverso, tocca «Cambia».`,
+          { confirmLabel: 'Cambia', cancelLabel: 'Va bene', icon: 'check' },
+        );
+        if (change) router.replace({ pathname: '/piano/modifica/[id]', params: { id: plan.id } });
+        else router.back();
+        return;
+      }
       // Si torna alle Scadenze, dove il piano si vede nel suo nuovo posto (restando qui il modulo
       // si ricreerebbe e la pagina salterebbe).
-      allowExit();
       router.back();
-      toast(
-        slot === 'parte'
-          ? 'Tolto dal tagliando: ora ha il suo avviso'
-          : `Messo nel tagliando: "${SERVICE_SLOT_LABELS[slot]}"`,
-      );
+      toast(`Messo nel tagliando: "${SERVICE_SLOT_LABELS[slot]}"`);
     } catch (e) {
       notify('Non riuscito', e instanceof Error ? e.message : String(e));
     }

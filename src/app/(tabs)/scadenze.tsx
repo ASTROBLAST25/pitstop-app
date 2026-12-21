@@ -96,7 +96,7 @@ export default function DeadlinesScreen() {
         today(),
       );
       await refresh();
-      router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id } });
+      router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id, da: 'scadenze' } });
     } catch (e) {
       notify('Non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
@@ -181,7 +181,7 @@ export default function DeadlinesScreen() {
         </AppText>
       ) : null}
 
-      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} /> : null}
+      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="scadenze" /> : null}
 
       {/* Un solo pulsante per tutto quello che si vuole ricordare (scelta dell'utente del 17/12/2026). */}
       <Button label="Nuova scadenza" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
