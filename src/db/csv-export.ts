@@ -10,6 +10,7 @@ import { deadlineTitle, doneVerb } from '@/domain/deadline';
 import { FUEL_KIND_LABELS, pricePerLiterMilli, type FuelKind } from '@/domain/fuel';
 import {
   ADMIN_LABELS,
+  adminFeminine,
   computeAdminSchedule,
   computePlanSchedule,
   describeRecurrence,
@@ -158,7 +159,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
       if (d.status === 'fatta') state = doneVerb(d.type).past;
       else {
         const schedule = computeAdminSchedule(d.due_date, today, d.recurrence_months);
-        state = statusLabel(schedule.status, { feminine: true, dueToday: schedule.dueToday });
+        state = statusLabel(schedule.status, { feminine: adminFeminine(d.type), dueToday: schedule.dueToday });
       }
       return [
         vehicleName(d.vehicle_id),

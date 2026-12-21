@@ -24,6 +24,8 @@ import {
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+import { ErrorScrollProvider, useErrorScroller, useScrollToError } from './scroll-to-error';
+
 /* ---------- Icona (Material Symbols di Android) ---------- */
 
 export type IconName = NonNullable<Extract<ComponentProps<typeof SymbolView>['name'], { android?: unknown }>['android']>;
@@ -82,16 +84,28 @@ const textStyles = StyleSheet.create({
 
 /* ---------- Schermata ---------- */
 
-/** Contenitore di una schermata: sfondo del tema, scorrimento e spazio per la tastiera. */
+/**
+ * Contenitore di una schermata: sfondo del tema, scorrimento e spazio per la tastiera.
+ * Quando un campo diventa rosso, scorre fino al primo (scroll-to-error.tsx).
+ */
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const palette = usePalette();
+  const { scroller, scrollRef, contentRef, onScroll, onLayout } = useErrorScroller();
   if (!scroll) {
     return <View style={[styles.screenFill, { backgroundColor: palette.background }, styles.screenPadding]}>{children}</View>;
   }
   return (
     <KeyboardAvoidingView style={[styles.screenFill, { backgroundColor: palette.background }]} behavior="padding">
-      <ScrollView contentContainerStyle={styles.screenPadding} keyboardShouldPersistTaps="handled">
-        {children}
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={100}
+        onLayout={onLayout}>
+        {/* Il contenuto in una View propria: serve da riferimento per misurare dove sono i campi. */}
+        <View ref={contentRef} style={styles.screenPadding}>
+          <ErrorScrollProvider value={scroller}>{children}</ErrorScrollProvider>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -176,8 +190,9 @@ export function TextField({
   required?: boolean;
 }) {
   const palette = usePalette();
+  const ref = useScrollToError(error);
   return (
-    <View style={styles.field}>
+    <View ref={ref} style={styles.field}>
       <AppText variant="label">{required ? `${label} *` : label}</AppText>
       <TextInput
         accessibilityLabel={label}
@@ -233,8 +248,9 @@ export function ChoiceField<T extends string>({
   extra?: { label: string; icon: IconName; onPress: () => void; accessibilityLabel?: string };
 }) {
   const palette = usePalette();
+  const ref = useScrollToError(error);
   return (
-    <View style={styles.field}>
+    <View ref={ref} style={styles.field}>
       <AppText variant="label">{required ? `${label} *` : label}</AppText>
       <View style={styles.chips}>
         {options.map((option) => {

@@ -265,12 +265,18 @@ export function compareWithPreviousYear(
   return { total: comparison(currentTotal, previousTotal, year, samePeriod), byCategory };
 }
 
-/** "▼ 12% in meno del 2025", "▲ 8% in più del 2025", "= come il 2025". */
+/**
+ * "▼ 12% in meno del 2025", "▲ 8% in più del 2025", "= come il 2025".
+ * Da almeno il doppio in su si dice quante volte (v1.6, scelta dell'utente): "▲ 2,5 volte il 2025",
+ * "▲ 90 volte il 2025" invece di "▲ 8.878% in più", che con una spesa piccola l'anno prima non dice niente.
+ */
 export function formatComparison(c: Pick<YearComparison, 'percent' | 'previousYear'>): string {
   if (c.percent === 0) return `= come il ${c.previousYear}`;
-  return c.percent < 0
-    ? `▼ ${groupThousands(-c.percent)}% in meno del ${c.previousYear}`
-    : `▲ ${groupThousands(c.percent)}% in più del ${c.previousYear}`;
+  if (c.percent < 0) return `▼ ${groupThousands(-c.percent)}% in meno del ${c.previousYear}`;
+  if (c.percent < 100) return `▲ ${c.percent}% in più del ${c.previousYear}`;
+  const times = (c.percent + 100) / 100;
+  const text = times < 10 ? (Math.round(times * 10) / 10).toString().replace('.', ',') : groupThousands(Math.round(times));
+  return `▲ ${text} volte il ${c.previousYear}`;
 }
 
 /** "stesso periodo del 2025: 1.410 €" o "2025: 2.380 €". */

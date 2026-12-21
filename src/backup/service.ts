@@ -75,7 +75,9 @@ async function recordBackup(db: Db, kind: 'file' | 'telefono' | 'drive', at: str
 
 /**
  * "Crea backup e condividi" (SPEC.md §9.1): ZIP nella cache e menu di condivisione di Android.
- * Se il menu si chiude senza errori, conta come backup fatto (l'app non può sapere di più).
+ * Non conta come backup fatto (v1.6, scelta dell'utente): il menu si chiude allo stesso modo
+ * anche se si annulla, e "Ultimo backup: oggi" farebbe credere di avere una copia che non c'è.
+ * Contano solo "Salva sul telefono" e Drive.
  */
 export async function shareBackup(db: Db): Promise<void> {
   await exclusive('backup', async () => {
@@ -84,7 +86,6 @@ export async function shareBackup(db: Db): Promise<void> {
     // Il file resta nella cache finché non se ne crea un altro: l'app che lo riceve
     // potrebbe leggerlo ancora dopo la chiusura del menu.
     await Sharing.shareAsync(file.uri, { mimeType: 'application/zip', dialogTitle: 'Salva o invia il backup' });
-    await recordBackup(db, 'file', nowTimestamp());
   });
 }
 

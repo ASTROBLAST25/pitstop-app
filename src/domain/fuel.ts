@@ -51,11 +51,13 @@ export function fuelLogEnabled(type: FuelType): boolean {
   return fuelKindsFor(type).length > 0;
 }
 
-/** Carburante proposto per un nuovo rifornimento: per le bifuel l'ultimo usato, altrimenti il GPL. */
-export function defaultFuel(type: FuelType, lastUsed: FuelKind | null): FuelKind | null {
-  const kinds = fuelKindsFor(type);
-  if (lastUsed !== null && kinds.includes(lastUsed)) return lastUsed;
-  return kinds[0] ?? null;
+/**
+ * Carburante proposto per un nuovo rifornimento: quello del veicolo; per le bifuel sempre il GPL,
+ * il pieno più frequente (v1.6, scelta dell'utente: prima si proponeva l'ultimo usato e dopo un
+ * pieno di benzina il successivo partiva da «Benzina» senza accorgersene).
+ */
+export function defaultFuel(type: FuelType): FuelKind | null {
+  return fuelKindsFor(type)[0] ?? null;
 }
 
 export interface FuelEntry {

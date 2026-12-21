@@ -186,8 +186,8 @@ test('piani: intervallo, ultima volta, prossima scadenza, stato; i disattivati i
 test('scadenze aperte con stato, storico dei pagamenti con totale', () => {
   const html = buildReportHtml(data(), { includeFuelList: false });
   const text = visible(html);
-  expect(text).toContain('Bollo 30/11/2026 ogni anno Scaduta');
-  expect(html).toContain('<td class="status bad">Scaduta</td>');
+  expect(text).toContain('Bollo 30/11/2026 ogni anno Scaduto');
+  expect(html).toContain('<td class="status bad">Scaduto</td>');
   expect(text).toContain('Revisione 31/03/2027 (stimata) ogni 24 mesi OK');
   expect(text).toContain('28/11/2026 Assicurazione Pagata 410,00 €');
   expect(text).toContain('20/03/2025 Revisione Fatta —');

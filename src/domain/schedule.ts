@@ -264,6 +264,14 @@ export const ADMIN_LABELS: Record<AdminType, string> = {
   altro: 'Altro',
 };
 
+/**
+ * Le scadenze amministrative si leggono al femminile ("la scadenza": "Scaduta", "Fatta"), tranne
+ * bollo e serbatoio GPL, che sono maschili ("Bollo: Scaduto", v1.6).
+ */
+export function adminFeminine(type: AdminType): boolean {
+  return type !== 'bollo' && type !== 'serbatoio_gpl';
+}
+
 /** Ricorrenza predefinita in mesi (null = nessuna). */
 export const ADMIN_DEFAULT_RECURRENCE: Record<AdminType, number | null> = {
   assicurazione: 12,
@@ -557,7 +565,7 @@ export function describeAdmin(
   type: AdminType | null = null,
 ): string {
   if (schedule.status === 'da_completare' || dueDate === null) return 'Da completare: inserisci la data';
-  const text = type !== null && isTyreType(type) ? describeTyreDate(dueDate, today) : describeDate(dueDate, today, true);
+  const text = type !== null && isTyreType(type) ? describeTyreDate(dueDate, today) : describeDate(dueDate, today, type === null || adminFeminine(type));
   return isEstimated ? `${text} (data stimata, da confermare)` : text;
 }
 

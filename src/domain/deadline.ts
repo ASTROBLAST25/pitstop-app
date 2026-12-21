@@ -8,6 +8,7 @@ import {
   ADMIN_DEFAULT_RECURRENCE,
   ADMIN_LABELS,
   ADMIN_TYPES,
+  adminFeminine,
   gplTankDue,
   isTyreType,
   MAX_RECURRENCE_MONTHS,
@@ -51,11 +52,15 @@ export function deadlineTitle(d: Pick<AdminDeadline, 'type' | 'title'>): string 
   return d.type === 'altro' ? (d.title ?? ADMIN_LABELS.altro) : ADMIN_LABELS[d.type];
 }
 
-/** Verbo per il pulsante e lo storico: assicurazione e bollo si pagano, le gomme si montano, il resto si fa. */
+/**
+ * Verbo per il pulsante e lo storico: assicurazione e bollo si pagano, le gomme si montano, il resto
+ * si fa. Al maschile per bollo e serbatoio GPL ("Segna come pagato").
+ */
 export function doneVerb(type: AdminType): { action: string; past: string } {
-  if (type === 'assicurazione' || type === 'bollo') return { action: 'Segna come pagata', past: 'Pagata' };
   if (isTyreType(type)) return { action: 'Segna come montate', past: 'Montate' };
-  return { action: 'Segna come fatta', past: 'Fatta' };
+  const f = adminFeminine(type);
+  if (type === 'assicurazione' || type === 'bollo') return f ? { action: 'Segna come pagata', past: 'Pagata' } : { action: 'Segna come pagato', past: 'Pagato' };
+  return f ? { action: 'Segna come fatta', past: 'Fatta' } : { action: 'Segna come fatto', past: 'Fatto' };
 }
 
 /**

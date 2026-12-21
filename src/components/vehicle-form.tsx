@@ -281,13 +281,6 @@ export function VehicleForm(props: Props) {
           error={errors.fuelType}
           hint={draft.fuelType === 'altro' ? 'Per metano ed elettrico il registro dei rifornimenti non è disponibile.' : undefined}
         />
-        <ChoiceField<TimingDrive | 'non_so'>
-          label="Distribuzione"
-          options={TIMING_OPTIONS}
-          value={draft.timingDrive}
-          onChange={(v) => update('timingDrive', v)}
-          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il cambio della cinghia: lo elimini quando lo scopri."
-        />
         {draft.fuelType === 'diesel' ? (
           <ChoiceField<'si' | 'no'>
             label="Ha l'AdBlue?"
@@ -297,6 +290,13 @@ export function VehicleForm(props: Props) {
             hint="Lo capisci dal tappo blu accanto a quello del gasolio."
           />
         ) : null}
+        <ChoiceField<TimingDrive | 'non_so'>
+          label="Distribuzione"
+          options={TIMING_OPTIONS}
+          value={draft.timingDrive}
+          onChange={(v) => update('timingDrive', v)}
+          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il cambio della cinghia: lo elimini quando lo scopri."
+        />
         <TextField
           label="Targa"
           value={draft.plateText}

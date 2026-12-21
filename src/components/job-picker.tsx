@@ -10,8 +10,9 @@ import { isJobTicked } from '@/domain/jobs';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { CategoryBubble } from './visuals';
+import { useScrollToError } from './scroll-to-error';
 import { AppText, Card, Icon, TextField } from './ui';
+import { CategoryBubble } from './visuals';
 
 function CheckBox({ checked }: { checked: boolean }) {
   const palette = usePalette();
@@ -96,6 +97,7 @@ export function JobPicker({
   altroExtra?: ReactNode;
 }) {
   const palette = usePalette();
+  const ref = useScrollToError(error);
   const moreTicked = list.more.some((j) => isJobTicked(selection, j));
   const [showMore, setShowMore] = useState(moreTicked);
   const moreOpen = showMore || moreTicked;
@@ -162,32 +164,35 @@ export function JobPicker({
   };
 
   return (
-    <Card style={{ gap: SPACING.xs }}>
-      <AppText variant="subtitle">Cosa hai fatto? *</AppText>
-      <AppText variant="caption">Spunta i lavori fatti: le loro scadenze ripartono da questa data e da questi km.</AppText>
-      {list.common.map(renderJob)}
-      {list.more.length > 0 ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: moreOpen }}
-            onPress={() => setShowMore((v) => !v)}
-            disabled={moreTicked}
-            style={styles.more}>
-            <AppText color={palette.primary} style={styles.moreText}>
-              {moreOpen ? 'Altri lavori' : `Mostra altri lavori (${list.more.length})`}
-            </AppText>
-            {moreTicked ? null : <Icon name={moreOpen ? 'expand_less' : 'expand_more'} color={palette.primary} />}
-          </Pressable>
-          {moreOpen ? list.more.map(renderJob) : null}
-        </>
-      ) : null}
-      {error ? (
-        <AppText variant="caption" color={palette.danger}>
-          {error}
-        </AppText>
-      ) : null}
-    </Card>
+    // La View serve solo a misurare dove si trova, per scorrere qui dopo «Controlla i dati».
+    <View ref={ref}>
+      <Card style={{ gap: SPACING.xs }}>
+        <AppText variant="subtitle">Cosa hai fatto? *</AppText>
+        <AppText variant="caption">Spunta i lavori fatti: le loro scadenze ripartono da questa data e da questi km.</AppText>
+        {list.common.map(renderJob)}
+        {list.more.length > 0 ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: moreOpen }}
+              onPress={() => setShowMore((v) => !v)}
+              disabled={moreTicked}
+              style={styles.more}>
+              <AppText color={palette.primary} style={styles.moreText}>
+                {moreOpen ? 'Altri lavori' : `Mostra altri lavori (${list.more.length})`}
+              </AppText>
+              {moreTicked ? null : <Icon name={moreOpen ? 'expand_less' : 'expand_more'} color={palette.primary} />}
+            </Pressable>
+            {moreOpen ? list.more.map(renderJob) : null}
+          </>
+        ) : null}
+        {error ? (
+          <AppText variant="caption" color={palette.danger}>
+            {error}
+          </AppText>
+        ) : null}
+      </Card>
+    </View>
   );
 }
 

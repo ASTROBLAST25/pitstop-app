@@ -105,6 +105,9 @@ export default function KmHistoryScreen() {
           />
           {shown.length < 2 ? (
             <AppText variant="caption">Meno di due letture in questo periodo: scegli «Tutto».</AppText>
+          ) : shown[0].date === shown[shown.length - 1].date ? (
+            // Tutte dello stesso giorno: il grafico sarebbe una riga verticale sul bordo.
+            <AppText variant="caption">Le letture di questo periodo sono tutte dello stesso giorno: il grafico si vede con letture di giorni diversi.</AppText>
           ) : (
             <KmChart readings={shown} toCheck={flagged} />
           )}

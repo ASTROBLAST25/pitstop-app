@@ -22,6 +22,7 @@ import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
 import { formatDate, formatEuro } from '@/domain/format';
 import {
+  adminFeminine,
   computeAdminSchedule,
   describeAdmin,
   describeRecurrence,
@@ -150,7 +151,7 @@ export default function DeadlineScreen() {
         {isOpen ? (
           <>
             <View style={styles.statusRow}>
-              <StatusBadge status={schedule.status} feminine dueToday={schedule.dueToday} />
+              <StatusBadge status={schedule.status} feminine={adminFeminine(d.type)} dueToday={schedule.dueToday} />
             </View>
             <AppText>{describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated, d.type)}</AppText>
           </>

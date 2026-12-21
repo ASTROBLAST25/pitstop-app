@@ -10,6 +10,7 @@ import { formatDate } from '@/domain/format';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+import { useScrollToError } from './scroll-to-error';
 import { AppText, Button, Icon } from './ui';
 
 export function DateField({
@@ -32,6 +33,7 @@ export function DateField({
   clearable?: boolean;
 }) {
   const palette = usePalette();
+  const ref = useScrollToError(error);
 
   const open = () => {
     DateTimePickerAndroid.open({
@@ -43,7 +45,7 @@ export function DateField({
   };
 
   return (
-    <View style={styles.field}>
+    <View ref={ref} style={styles.field}>
       <AppText variant="label">{required ? `${label} *` : label}</AppText>
       <View style={styles.row}>
         <Pressable

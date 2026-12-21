@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { checkFuelKm, deleteFuelEntry, lastUsedFuel, listStations, saveFuelEntry } from '@/db/fuel';
+import { checkFuelKm, deleteFuelEntry, listStations, saveFuelEntry } from '@/db/fuel';
 import { getCurrentKm } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
@@ -54,7 +54,7 @@ function initialDraft(props: Props): FuelDraft {
     return {
       date: today(),
       kmText: '',
-      fuel: defaultFuel(props.vehicleFuel, null),
+      fuel: defaultFuel(props.vehicleFuel),
       litersText: '',
       totalText: '',
       isFull: true,
@@ -95,7 +95,6 @@ export function FuelForm(props: Props) {
   const [stations, setStations] = useState<string[]>([]);
   const [stationFocused, setStationFocused] = useState(false);
   const [lastKm, setLastKm] = useState<{ km: number; date: string } | null>(null);
-  const [fuelTouched, setFuelTouched] = useState(props.mode === 'edit');
 
   // Carburanti ammessi: quelli del veicolo, più quello già salvato (se il veicolo nel frattempo è cambiato).
   const kinds = fuelKindsFor(props.vehicleFuel);
@@ -106,18 +105,6 @@ export function FuelForm(props: Props) {
     listStations(db).then(setStations, () => setStations([]));
     getCurrentKm(db, vehicleId).then(setLastKm, () => setLastKm(null));
   }, [db, vehicleId]);
-
-  // Auto bifuel: si propone l'ultimo carburante usato, finché l'utente non sceglie.
-  useEffect(() => {
-    if (props.mode !== 'create' || fuelTouched) return;
-    let active = true;
-    lastUsedFuel(db, vehicleId).then((last) => {
-      if (active && !fuelTouched) setDraft((prev) => ({ ...prev, fuel: defaultFuel(props.vehicleFuel, last) }));
-    });
-    return () => {
-      active = false;
-    };
-  }, [db, vehicleId, props.mode, props.vehicleFuel, fuelTouched]);
 
   const update = <K extends FuelField>(field: K, value: FuelDraft[K]) => {
     setDirty(true);
@@ -234,10 +221,7 @@ export function FuelForm(props: Props) {
             required
             options={allowedFuels.map((f) => ({ value: f, label: FUEL_KIND_LABELS[f] }))}
             value={draft.fuel}
-            onChange={(v) => {
-              setFuelTouched(true);
-              update('fuel', v);
-            }}
+            onChange={(v) => update('fuel', v)}
             error={errors.fuel}
           />
         ) : errors.fuel ? (

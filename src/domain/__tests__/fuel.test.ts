@@ -212,11 +212,11 @@ describe('carburanti del veicolo', () => {
     expect(fuelLogEnabled(type)).toBe(kinds.length > 0);
   });
 
-  it('carburante proposto: per le bifuel l\'ultimo usato, altrimenti il GPL', () => {
-    expect(defaultFuel('benzina_gpl', null)).toBe('gpl');
-    expect(defaultFuel('benzina_gpl', 'benzina')).toBe('benzina');
-    expect(defaultFuel('diesel', 'gpl')).toBe('diesel');
-    expect(defaultFuel('altro', null)).toBeNull();
+  it('carburante proposto: per le bifuel sempre il GPL, altrimenti quello del veicolo', () => {
+    expect(defaultFuel('benzina_gpl')).toBe('gpl');
+    expect(defaultFuel('benzina')).toBe('benzina');
+    expect(defaultFuel('diesel')).toBe('diesel');
+    expect(defaultFuel('altro')).toBeNull();
   });
 
   it('nota solo per le bifuel', () => {

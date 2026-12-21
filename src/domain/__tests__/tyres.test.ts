@@ -77,8 +77,12 @@ describe('modulo "Cambio gomme"', () => {
 describe('testi', () => {
   test('le gomme si montano', () => {
     expect(doneVerb('gomme_invernali')).toEqual({ action: 'Segna come montate', past: 'Montate' });
-    expect(doneVerb('bollo')).toEqual({ action: 'Segna come pagata', past: 'Pagata' });
+    expect(doneVerb('assicurazione')).toEqual({ action: 'Segna come pagata', past: 'Pagata' });
+    // Bollo e serbatoio GPL al maschile (v1.6).
+    expect(doneVerb('bollo')).toEqual({ action: 'Segna come pagato', past: 'Pagato' });
+    expect(doneVerb('serbatoio_gpl')).toEqual({ action: 'Segna come fatto', past: 'Fatto' });
     expect(doneVerb('revisione')).toEqual({ action: 'Segna come fatta', past: 'Fatta' });
+    expect(doneVerb('altro')).toEqual({ action: 'Segna come fatta', past: 'Fatta' });
   });
 
   test('"da montare entro", non "scade"', () => {

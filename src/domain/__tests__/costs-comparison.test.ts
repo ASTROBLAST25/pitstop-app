@@ -55,6 +55,17 @@ describe('compareWithPreviousYear', () => {
     expect(formatComparison(total!)).toBe('▲ 8% in più del 2024');
   });
 
+  it('da almeno il doppio in su dice quante volte', () => {
+    const c = (percent: number) => formatComparison({ percent, previousYear: 2025 });
+    expect(c(99)).toBe('▲ 99% in più del 2025');
+    expect(c(100)).toBe('▲ 2 volte il 2025');
+    expect(c(150)).toBe('▲ 2,5 volte il 2025');
+    expect(c(888)).toBe('▲ 9,9 volte il 2025');
+    expect(c(8878)).toBe('▲ 90 volte il 2025');
+    expect(c(149900)).toBe('▲ 1.500 volte il 2025');
+    expect(c(-95)).toBe('▼ 95% in meno del 2025');
+  });
+
   it("senza spese l'anno prima non c'è confronto", () => {
     const { total, byCategory } = compareWithPreviousYear([entry('2026-01-05', 'gomme', 5_000)], 2026, '2026-06-01');
     expect(total).toBeNull();

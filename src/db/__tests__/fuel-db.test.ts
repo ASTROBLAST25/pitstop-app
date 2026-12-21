@@ -11,7 +11,6 @@ import {
   checkFuelKm,
   deleteFuelEntry,
   getFuelEntry,
-  lastUsedFuel,
   listFuelEntries,
   listStations,
   saveFuelEntry,
@@ -95,9 +94,8 @@ describe('rifornimenti', () => {
     expect(await getCurrentKm(db, vehicleId)).toEqual({ km: 193000, date: '2026-11-20' });
   });
 
-  it('elenca dal più recente; ultimo carburante usato', async () => {
+  it('elenca dal più recente', async () => {
     const { db, vehicleId } = await setup();
-    expect(await lastUsedFuel(db, vehicleId)).toBeNull();
     await saveFuelEntry(db, { id: null, vehicleId, input: { ...FUEL, date: '2026-11-25', km: 193200 } });
     await saveFuelEntry(db, { id: null, vehicleId, input: { ...FUEL, fuel: 'benzina' } });
     const list = await listFuelEntries(db, vehicleId);
@@ -105,7 +103,6 @@ describe('rifornimenti', () => {
       ['2026-12-01', 'benzina'],
       ['2026-11-25', 'gpl'],
     ]);
-    expect(await lastUsedFuel(db, vehicleId)).toBe('benzina');
   });
 
   it('controllo dei km: in modifica esclude la propria lettura', async () => {

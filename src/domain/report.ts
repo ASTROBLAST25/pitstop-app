@@ -30,6 +30,7 @@ import {
 import { formatDate, formatEuro, formatKm, groupThousands } from './format';
 import { describeInterval } from './plan';
 import {
+  adminFeminine,
   describeRecurrence,
   statusLabel,
   type AdminSchedule,
@@ -307,7 +308,7 @@ function deadlinesSection(deadlines: readonly ReportDeadline[], payments: readon
             text(deadlineTitle(d)),
             text(d.dueDate ? `${formatDate(d.dueDate)}${d.isEstimated ? ' (stimata)' : ''}` : DASH),
             text(describeRecurrence(d.recurrenceMonths)),
-            statusCell(d.schedule.status, statusLabel(d.schedule.status, { feminine: true, dueToday: d.schedule.dueToday })),
+            statusCell(d.schedule.status, statusLabel(d.schedule.status, { feminine: adminFeminine(d.type), dueToday: d.schedule.dueToday })),
           ]),
         );
 

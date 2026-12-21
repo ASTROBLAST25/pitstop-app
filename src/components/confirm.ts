@@ -118,8 +118,22 @@ const NOTIFY_ICONS: Record<'error' | 'warning' | 'success', IconName> = {
   success: 'check_circle',
 };
 
+/** Chi vuole sapere quando un modulo mostra «Controlla i dati» (le schermate: scroll-to-error.tsx). */
+const checkDataListeners = new Set<() => void>();
+
+/** Si iscrive all'avviso «Controlla i dati»; restituisce la funzione per togliere l'iscrizione. */
+export function onCheckData(listener: () => void): () => void {
+  checkDataListeners.add(listener);
+  return () => {
+    checkDataListeners.delete(listener);
+  };
+}
+
 /** Messaggio con un solo pulsante "OK". Di base è un errore (icona rossa). */
 export function notify(title: string, message: string, tone: 'error' | 'warning' | 'success' = 'error'): void {
+  // Ogni salvataggio con campi sbagliati riporta la schermata al primo campo in rosso, anche se è
+  // lo stesso errore di prima (il campo non «diventa» rosso di nuovo).
+  if (title === 'Controlla i dati') checkDataListeners.forEach((listener) => listener());
   void push({ title, message, tone, icon: NOTIFY_ICONS[tone], confirmLabel: null, destructive: false });
 }
 

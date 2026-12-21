@@ -8,6 +8,7 @@ import type { ReminderDraft } from '@/domain/reminder';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+import { useScrollToError } from './scroll-to-error';
 import { AppText, CheckRow, TextField } from './ui';
 
 export function RepeatReminder({
@@ -20,8 +21,9 @@ export function RepeatReminder({
   onChange: (next: ReminderDraft) => void;
 }) {
   const palette = usePalette();
+  const ref = useScrollToError(error);
   return (
-    <View>
+    <View ref={ref}>
       <CheckRow
         label="Ricordamelo di nuovo"
         subtitle={value.on ? undefined : 'Crea una scadenza che parte da questo intervento'}

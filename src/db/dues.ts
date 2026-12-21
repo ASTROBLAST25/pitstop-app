@@ -11,6 +11,7 @@ import { planSummary, whenText } from '@/domain/due-text';
 import { manualBase } from '@/domain/plan';
 import { groupTagliando, setupPlanQuestions, type TagliandoGroup } from '@/domain/tagliando';
 import {
+  adminFeminine,
   chooseBase,
   compareDue,
   computeAdminSchedule,
@@ -285,6 +286,6 @@ export function nextDueSummary(due: NextDue, today: IsoDate): string {
   }
   const d = due.deadline;
   if (d.dueDate === null) return 'manca la data';
-  const when = whenText(d.dueDate, today, { feminine: true, tyres: isTyreType(d.type) });
+  const when = whenText(d.dueDate, today, { feminine: adminFeminine(d.type), tyres: isTyreType(d.type) });
   return d.isEstimated ? `${when} (stimata)` : when;
 }

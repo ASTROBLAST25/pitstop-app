@@ -72,6 +72,10 @@ export default function UpdateKmScreen() {
       notify('Manca la data', 'Scegli la data della lettura.', 'warning');
       return;
     }
+    if (!kmText.trim()) {
+      setError('Inserisci i km del contachilometri.');
+      return;
+    }
     if (value === null || value > MAX_KM) {
       setError('Km non validi: scrivi solo numeri, es. 193500.');
       return;

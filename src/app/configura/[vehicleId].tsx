@@ -209,7 +209,7 @@ export default function SetupWizardScreen() {
           <AppText>
             {left === 0
               ? 'Tutte le date sono inserite: nella scheda Scadenze vedi quando tocca a ciascuna scadenza.'
-              : `${left} ${left === 1 ? 'voce resta' : 'voci restano'} senza data. Le trovi in fondo alla scheda Scadenze: tocca «Completa».`}
+              : `${left === 1 ? '1 voce resta senza data. La trovi' : `${left} voci restano senza data. Le trovi`} in fondo alla scheda Scadenze: tocca «Completa».`}
           </AppText>
         </Card>
         <Button label={endLabel} icon={endIcon} onPress={finish} />

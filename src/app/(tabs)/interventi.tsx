@@ -76,7 +76,6 @@ export default function InterventionsScreen() {
   const filtered = filterServices(records, active, (key) => categoryOf(key).label);
   const sections = groupByYear(filtered);
   const filtering = serviceFiltersActive(active);
-  const totalCents = filtered.reduce((sum, r) => sum + (r.costCents ?? 0), 0);
   const set = (change: Partial<ServiceFilters>) => setFilters((f) => ({ ...f, ...change }));
 
   return (
@@ -115,7 +114,7 @@ export default function InterventionsScreen() {
               />
               {filtering ? (
                 <ResultsBar
-                  text={`${filtered.length} ${filtered.length === 1 ? 'intervento' : 'interventi'} · ${formatEuro(totalCents)}`}
+                  text={countAndCost(filtered)}
                   onClear={() => setFilters(NO_SERVICE_FILTERS)}
                 />
               ) : null}
@@ -126,7 +125,7 @@ export default function InterventionsScreen() {
           <View style={[styles.sectionHeader, { borderBottomColor: palette.border }]}>
             <AppText variant="subtitle">{section.year}</AppText>
             <AppText variant="caption">
-              {`${section.data.length} ${section.data.length === 1 ? 'intervento' : 'interventi'} · ${formatEuro(section.totalCents)}`}
+              {countAndCost(section.data)}
             </AppText>
           </View>
         )}
@@ -157,6 +156,13 @@ export default function InterventionsScreen() {
       />
     </View>
   );
+}
+
+/** "3 interventi · 450,00 €"; senza il totale se nessuno ha il costo (non "0,00 €"). */
+function countAndCost(list: readonly ServiceListItem[]): string {
+  const count = `${list.length} ${list.length === 1 ? 'intervento' : 'interventi'}`;
+  if (!list.some((r) => r.costCents !== null)) return count;
+  return `${count} · ${formatEuro(list.reduce((sum, r) => sum + (r.costCents ?? 0), 0))}`;
 }
 
 function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] }) {

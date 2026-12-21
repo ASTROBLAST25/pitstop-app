@@ -62,16 +62,6 @@ export async function getFuelEntry(db: Db, id: string): Promise<FuelEntry | null
   return row ? toFuelEntry(row) : null;
 }
 
-/** Ultimo carburante usato per il veicolo (per proporlo nelle auto bifuel). */
-export async function lastUsedFuel(db: Db, vehicleId: string): Promise<FuelKind | null> {
-  const row = await db.getFirstAsync<{ fuel: FuelKind }>(
-    `SELECT fuel FROM fuel_entries WHERE vehicle_id = ?
-     ORDER BY date DESC, km DESC, created_at DESC LIMIT 1`,
-    [vehicleId],
-  );
-  return row?.fuel ?? null;
-}
-
 /** Distributori già usati (tutti i veicoli), dal più recente: per i suggerimenti del modulo. */
 export async function listStations(db: Db): Promise<string[]> {
   const rows = await db.getAllAsync<{ station: string }>(
