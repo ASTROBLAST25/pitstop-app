@@ -15,7 +15,7 @@ import {
   type TyreType,
 } from './schedule';
 import { MAX_COST_CENTS } from './service';
-import type { FuelType } from './vehicle';
+import { MAX_KM, type FuelType } from './vehicle';
 
 export type DeadlineStatus = 'aperta' | 'fatta';
 
@@ -278,4 +278,15 @@ export function validateTyreDraft(draft: TyreDraft, missing: readonly TyreType[]
       notes,
     })),
   };
+}
+
+/**
+ * I km di «Segna come fatta» della revisione e del collaudo del serbatoio GPL (21/12/2026, P82):
+ * servono all'intervento che si crea insieme. Obbligatori, come nel modulo dell'intervento.
+ */
+export function validateDoneKm(text: string): { ok: true; km: number } | { ok: false; error: string } {
+  if (!text.trim()) return { ok: false, error: 'Inserisci i km del contachilometri.' };
+  const km = parseIntegerInput(text);
+  if (km === null || km > MAX_KM) return { ok: false, error: 'Km non validi: scrivi solo numeri, es. 193000.' };
+  return { ok: true, km };
 }

@@ -52,8 +52,10 @@ import { isTyreType } from '@/domain/schedule';
 import {
   categoryFitsFuel,
   filterWorkshopSuggestions,
+  isDeadlineJobCategory,
   MAX_PHOTOS,
   validateServiceDraft,
+  type DeadlineJobCategory,
   type ServiceCategory,
   type ServiceDraft,
   type ServiceField,
@@ -152,6 +154,9 @@ export function ServiceForm(props: Props) {
     hidden: c.key !== currentCategory && (c.hidden || !categoryFitsFuel(c.key, fuel)),
   }));
   const recordId = props.mode === 'edit' ? props.record.id : null;
+  // «Revisione» per tutte le auto, «Collaudo serbatoio GPL» per quelle a GPL (P82).
+  const deadlineJobs: DeadlineJobCategory[] =
+    fuel === 'benzina_gpl' || (currentCategory as string | null) === 'serbatoio_gpl' ? ['revisione', 'serbatoio_gpl'] : ['revisione'];
 
   const [draft, setDraft] = useState<ServiceDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<ServiceField, string>>>({});
@@ -181,6 +186,8 @@ export function ServiceForm(props: Props) {
   // Gomme montate (v1.1): le scadenze delle gomme aperte e la scelta "Hai cambiato le gomme?".
   // Solo in un nuovo intervento: modificandolo, la scadenza è già stata chiusa.
   const [openTyres, setOpenTyres] = useState<OpenTyreDeadline[]>([]);
+  // Revisione e serbatoio GPL con una scadenza aperta, che l'intervento può chiudere (P82).
+  const [openDeadlineJobs, setOpenDeadlineJobs] = useState<DeadlineJobCategory[]>([]);
   const [tyreChoice, setTyreChoice] = useState<string | null>(() =>
     props.mode === 'create' && props.initialJob && 'tyreDeadlineId' in props.initialJob ? props.initialJob.tyreDeadlineId : null,
   );
@@ -208,11 +215,16 @@ export function ServiceForm(props: Props) {
   useEffect(() => {
     if (!isCreate) return;
     listOpenDeadlines(db, vehicleId).then(
-      (open) =>
+      (open) => {
         setOpenTyres(
           open.flatMap((d) => (isTyreType(d.type) ? [{ id: d.id, type: d.type, dueDate: d.dueDate }] : [])),
-        ),
-      () => setOpenTyres([]),
+        );
+        setOpenDeadlineJobs(open.flatMap((d) => (isDeadlineJobCategory(d.type) ? [d.type] : [])));
+      },
+      () => {
+        setOpenTyres([]);
+        setOpenDeadlineJobs([]);
+      },
     );
   }, [db, vehicleId, isCreate]);
   const tyreOptions = tyreChoices(openTyres);
@@ -231,16 +243,16 @@ export function ServiceForm(props: Props) {
     return full !== undefined && plan.serviceSlot === 'alterno' && dueThisTime(full, tagliandoCtx);
   };
   const current = selection ?? EMPTY_SELECTION;
-  const jobList = buildJobList(visiblePlans, jobCategories, current.categories.includes('tagliando'));
+  const jobList = buildJobList(visiblePlans, jobCategories, current.categories.includes('tagliando'), deadlineJobs);
 
   /** Le spunte di partenza, appena caricate le manutenzioni. */
   const initialSelection = (loaded: PlanWithLastService[]): JobSelection => {
     const shown = loaded.filter((p) => p.active || initialLinked.includes(p.id));
-    if (props.mode === 'edit') return selectionFromRecord(props.record, props.linkedPlanIds, shown, jobCategories);
+    if (props.mode === 'edit') return selectionFromRecord(props.record, props.linkedPlanIds, shown, jobCategories, deadlineJobs);
     const initial = props.initialJob;
     if (initial && 'tyreDeadlineId' in initial) {
       // "Ho montato le gomme": Gomme già spuntato.
-      const tyres = buildJobList(shown, jobCategories, false).common.find(
+      const tyres = buildJobList(shown, jobCategories, false, deadlineJobs).common.find(
         (j): j is CategoryJob => j.kind === 'category' && j.category === 'gomme',
       );
       return tyres ? toggleCategoryJob(EMPTY_SELECTION, tyres, shown, () => false) : EMPTY_SELECTION;
@@ -254,7 +266,7 @@ export function ServiceForm(props: Props) {
     };
     // "Ho fatto il tagliando" spunta il Tagliando con i suoi pezzi; un pezzo del tagliando solo sé
     // stesso; un pezzo dei Freni apre i Freni.
-    return selectionForPlan(buildJobList(shown, jobCategories, false), shown, start.id, due);
+    return selectionForPlan(buildJobList(shown, jobCategories, false, deadlineJobs), shown, start.id, due);
   };
 
   useEffect(() => {
@@ -445,6 +457,7 @@ export function ServiceForm(props: Props) {
           planIds: summary.planIds,
           tyreDeadlineId:
             isCreate && selection.categories.includes('gomme') && tyreValue !== NO_TYRE_CHANGE ? tyreValue : null,
+          closeDeadlineTypes: isCreate ? selection.categories.filter(isDeadlineJobCategory) : [],
           newPlans: reminderCheck.plans,
         });
       } catch (error) {
@@ -490,6 +503,13 @@ export function ServiceForm(props: Props) {
         altroExtra={reminderFor('altro')}
         extra={(job) =>
           reminderFor(job.category) ??
+          (isCreate && isDeadlineJobCategory(job.category) && openDeadlineJobs.includes(job.category) ? (
+            <AppText variant="caption">
+              {job.category === 'revisione'
+                ? 'Salvando, segno fatta la revisione nelle Scadenze e preparo la prossima.'
+                : 'Salvando, segno fatto il collaudo nelle Scadenze e preparo il prossimo.'}
+            </AppText>
+          ) : null) ??
           (job.category === 'gomme' && tyreOptions.length > 0 ? (
             <ChoiceField
               label="Hai cambiato le gomme?"

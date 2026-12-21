@@ -212,9 +212,53 @@ export function visibleCategories(
   return categories.filter((c) => c.key === current || (!c.hidden && categoryFitsFuel(c.key, fuel)));
 }
 
+/**
+ * Lavori che chiudono una scadenza (21/12/2026, P82): «Revisione» e «Collaudo serbatoio GPL» tra gli
+ * altri lavori dell'intervento. Non sono gruppi da scegliere (non stanno nelle scelte dei moduli né in
+ * «Gruppi»): sono solo la categoria degli interventi che li registrano, con il nome e il colore della
+ * loro scadenza. Nei Costi: la revisione in «Revisione», il collaudo in «Impianto GPL» (domain/costs.ts).
+ */
+export type DeadlineJobCategory = 'revisione' | 'serbatoio_gpl';
+
+const DEADLINE_JOB_INFO: Record<DeadlineJobCategory, CategoryInfo> = {
+  revisione: {
+    key: 'revisione' as ServiceCategory,
+    label: 'Revisione',
+    icon: 'fact_check',
+    accent: 'purple',
+    custom: false,
+    iconChosen: false,
+    hidden: false,
+  },
+  serbatoio_gpl: {
+    key: 'serbatoio_gpl' as ServiceCategory,
+    label: 'Serbatoio GPL',
+    icon: 'propane_tank',
+    accent: 'sky',
+    custom: false,
+    iconChosen: false,
+    hidden: false,
+  },
+};
+
+/** Il nome del lavoro nell'elenco «Cosa hai fatto?» e nel titolo dell'intervento. */
+export const DEADLINE_JOB_LABELS: Record<DeadlineJobCategory, string> = {
+  revisione: 'Revisione',
+  serbatoio_gpl: 'Collaudo serbatoio GPL',
+};
+
+export function isDeadlineJobCategory(key: string): key is DeadlineJobCategory {
+  return key === 'revisione' || key === 'serbatoio_gpl';
+}
+
 /** Nome, icona e colore di una categoria; una chiave sconosciuta vale "Altro". Nelle schermate usa `useCategoryInfo`. */
 export function categoryInfo(key: string): CategoryInfo {
-  return builtInCategories.find((c) => c.key === key) ?? customCategories.find((c) => c.key === key) ?? other();
+  return (
+    builtInCategories.find((c) => c.key === key) ??
+    customCategories.find((c) => c.key === key) ??
+    (isDeadlineJobCategory(key) ? DEADLINE_JOB_INFO[key] : undefined) ??
+    other()
+  );
 }
 
 export function categoryLabel(key: string): string {

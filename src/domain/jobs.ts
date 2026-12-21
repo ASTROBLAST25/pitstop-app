@@ -13,12 +13,15 @@
  * - Spuntando "Freni" (o un'altra categoria con manutenzioni, come Gomme) si apre l'elenco dei suoi
  *   pezzi, nessuno spuntato.
  * - "Altro lavoro" chiede cosa è stato fatto; «Ricordamelo di nuovo» (domain/reminder.ts) può crearne la scadenza.
+ * - In fondo agli altri lavori «Revisione» e, per le auto a GPL, «Collaudo serbatoio GPL» (21/12/2026, P82):
+ *   salvando, l'intervento segna fatta la loro scadenza e prepara la prossima.
  *
  * Al salvataggio: le manutenzioni spuntate ripartono da questo intervento; la categoria (per i
  * Costi) è quella del primo lavoro spuntato; il titolo si scrive da solo ("Tagliando + Pastiglie freni").
  *
  * Solo calcoli: nessun accesso ai dati.
  */
+import { DEADLINE_JOB_LABELS, type DeadlineJobCategory } from './service';
 import { isInTagliando } from './tagliando';
 import { findTagliandoPlan, type ServiceSlot } from './standard-plans';
 
@@ -114,7 +117,12 @@ function isBrakePart(p: JobPlan): boolean {
  * @param categories tutte le categorie nell'ordine dell'app
  * @param tagliandoTicked se il Tagliando è spuntato (i suoi pezzi spariscono da "altri lavori")
  */
-export function buildJobList(plans: readonly JobPlan[], categories: readonly JobCategory[], tagliandoTicked: boolean): JobList {
+export function buildJobList(
+  plans: readonly JobPlan[],
+  categories: readonly JobCategory[],
+  tagliandoTicked: boolean,
+  deadlineJobs: readonly DeadlineJobCategory[] = [],
+): JobList {
   const order = (key: string) => {
     const i = categories.findIndex((c) => c.key === key);
     return i < 0 ? categories.length : i;
@@ -161,6 +169,10 @@ export function buildJobList(plans: readonly JobPlan[], categories: readonly Job
     if (commonKeys.has(c.key) || c.key === 'altro' || c.hidden) continue;
     if (sorted.some((p) => p.category === c.key)) continue;
     more.push({ kind: 'category', category: c.key, label: c.label, headPlan: null, children: [] });
+  }
+  // In fondo: Revisione e Collaudo serbatoio GPL, che chiudono la loro scadenza (P82).
+  for (const key of deadlineJobs) {
+    more.push({ kind: 'category', category: key, label: DEADLINE_JOB_LABELS[key], headPlan: null, children: [] });
   }
   return { common, more };
 }
@@ -333,6 +345,7 @@ export function selectionFromRecord(
   linkedPlanIds: readonly string[],
   plans: readonly JobPlan[],
   categories: readonly JobCategory[],
+  deadlineJobs: readonly DeadlineJobCategory[] = [],
 ): JobSelection {
   const head = tagliandoHead(plans);
   const cats = new Set<string>();
@@ -357,7 +370,7 @@ export function selectionFromRecord(
   } else if (!withPlans(record.category)) cats.add(record.category);
 
   let selection: JobSelection = { categories: [...cats], planIds: [...linkedPlanIds], altroText: '' };
-  const list = buildJobList(plans, categories, cats.has('tagliando'));
+  const list = buildJobList(plans, categories, cats.has('tagliando'), deadlineJobs);
   const withoutAltro = summarizeJobs(list, { ...selection, categories: selection.categories.filter((c) => c !== 'altro') }, plans).title;
 
   if (record.title === withoutAltro && !cats.has('altro')) return selection;

@@ -97,3 +97,10 @@ describe('validateReminders', () => {
     expect(result).toEqual({ ok: true, plans: [] });
   });
 });
+
+test('Revisione e collaudo del serbatoio: niente «Ricordamelo di nuovo», hanno già la loro scadenza (P82)', () => {
+  const list = buildJobList(PLANS, CATS, false, ['revisione', 'serbatoio_gpl']);
+  expect(reminderTargets(list, sel(['revisione', 'serbatoio_gpl', 'batteria']))).toEqual([
+    { key: 'batteria', name: 'Batteria', category: 'batteria' },
+  ]);
+});

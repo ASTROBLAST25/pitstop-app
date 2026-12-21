@@ -28,7 +28,8 @@ export interface ReminderTarget {
   category: string;
 }
 
-const EXCLUDED = new Set(['tagliando', 'gomme', 'altro']);
+// Revisione e collaudo del serbatoio hanno già la loro scadenza, che l'intervento chiude (P82).
+const EXCLUDED = new Set(['tagliando', 'gomme', 'altro', 'revisione', 'serbatoio_gpl']);
 
 /** Le voci spuntate senza una scadenza: Altro lavoro (con il testo scritto) e i gruppi senza pezzi. */
 export function reminderTargets(list: JobList, selection: JobSelection): ReminderTarget[] {

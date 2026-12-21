@@ -59,8 +59,14 @@ export function costCategoryLabel(category: CostCategory, labelOf: (key: string)
   return category in EXTRA_LABELS ? EXTRA_LABELS[category as keyof typeof EXTRA_LABELS] : labelOf(category);
 }
 
-/** Categoria di un intervento: la sua; una sconosciuta (eliminata o di una versione futura) va in Altro. */
+/**
+ * Categoria di un intervento: la sua; una sconosciuta (eliminata o di una versione futura) va in Altro.
+ * La revisione registrata come intervento va in «Revisione», il collaudo del serbatoio in «Impianto GPL»,
+ * come quando si segnavano fatte dalle Scadenze (P82).
+ */
 export function serviceCostCategory(category: string): CostCategory {
+  if (category === 'revisione') return 'revisione';
+  if (category === 'serbatoio_gpl') return 'impianto_gpl';
   return isServiceCategory(category) ? category : 'altro';
 }
 

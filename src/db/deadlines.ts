@@ -177,7 +177,7 @@ export async function markDeadlineDone(db: Db, id: string, done: DoneInput): Pro
 }
 
 /** Il corpo di markDeadlineDone, da usare dentro una transazione. */
-async function closeDeadline(tx: Db, id: string, done: DoneInput): Promise<string | null> {
+export async function closeDeadline(tx: Db, id: string, done: DoneInput): Promise<string | null> {
   const current = await getDeadline(tx, id);
   if (!current || current.status !== 'aperta') throw new Error('Questa scadenza non è più aperta.');
   await tx.runAsync(
@@ -252,6 +252,37 @@ export async function closeTyreDeadline(tx: Db, id: string, doneDate: IsoDate): 
   const current = await getDeadline(tx, id);
   if (!current || current.status !== 'aperta' || !isTyreType(current.type)) return;
   await closeDeadline(tx, id, {
+    doneDate,
+    amountCents: null,
+    nextDueDate: proposeNextDue(current.type, current.dueDate, doneDate, current.recurrenceMonths),
+  });
+}
+
+/**
+ * Revisione o collaudo del serbatoio GPL registrati come intervento (21/12/2026, P82): chiude la
+ * scadenza aperta di quel tipo alla data dell'intervento, senza importo (il costo sta
+ * nell'intervento), e crea la prossima. Da chiamare dentro una transazione.
+ * Non fa niente se non c'è una scadenza aperta, o se la data è prima dell'ultima già fatta (è una
+ * revisione vecchia, registrata solo per lo storico). Restituisce l'id della prossima, o null.
+ */
+export async function closeDeadlineByService(
+  tx: Db,
+  vehicleId: string,
+  type: 'revisione' | 'serbatoio_gpl',
+  doneDate: IsoDate,
+): Promise<string | null> {
+  const open = await tx.getFirstAsync<DeadlineRow>(
+    "SELECT * FROM admin_deadlines WHERE vehicle_id = ? AND type = ? AND status = 'aperta' ORDER BY created_at LIMIT 1",
+    [vehicleId, type],
+  );
+  if (!open) return null;
+  const last = await tx.getFirstAsync<{ done: string | null }>(
+    "SELECT MAX(done_date) AS done FROM admin_deadlines WHERE vehicle_id = ? AND type = ? AND status = 'fatta'",
+    [vehicleId, type],
+  );
+  if (last?.done && doneDate < last.done) return null;
+  const current = toDeadline(open);
+  return closeDeadline(tx, current.id, {
     doneDate,
     amountCents: null,
     nextDueDate: proposeNextDue(current.type, current.dueDate, doneDate, current.recurrenceMonths),

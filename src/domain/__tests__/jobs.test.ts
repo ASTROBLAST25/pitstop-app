@@ -308,3 +308,41 @@ describe('selectionForPlan («Ho fatto questo lavoro»)', () => {
     expect(selectionForPlan(list, PLANS, 'cinghia', notDue)).toEqual({ ...EMPTY_SELECTION, planIds: ['cinghia'] });
   });
 });
+
+describe('Revisione e collaudo del serbatoio tra gli altri lavori (P82)', () => {
+  const DEADLINE_JOBS = ['revisione', 'serbatoio_gpl'] as const;
+
+  test('in fondo agli altri lavori, solo se richiesti', () => {
+    const more = buildJobList(PLANS, CATS, false, DEADLINE_JOBS).more;
+    expect(more.slice(-2).map((j) => (j.kind === 'category' ? [j.category, j.label] : j.kind))).toEqual([
+      ['revisione', 'Revisione'],
+      ['serbatoio_gpl', 'Collaudo serbatoio GPL'],
+    ]);
+    expect(buildJobList(PLANS, CATS, false).more.some((j) => j.kind === 'category' && j.category === 'revisione')).toBe(false);
+  });
+
+  test('spuntata, dà la categoria e il titolo dell\'intervento', () => {
+    const list = buildJobList(PLANS, CATS, false, ['revisione']);
+    const job = list.more.find((j): j is CategoryJob => j.kind === 'category' && j.category === 'revisione');
+    if (!job) throw new Error('revisione');
+    const sel = toggleCategoryJob(EMPTY_SELECTION, job, PLANS, notDue);
+    expect(summarizeJobs(list, sel, PLANS)).toEqual({ category: 'revisione', title: 'Revisione', planIds: [] });
+  });
+
+  test('insieme ad altri lavori la categoria resta quella del primo', () => {
+    const list = buildJobList(PLANS, CATS, false, ['revisione']);
+    const sel = { ...EMPTY_SELECTION, categories: ['carrozzeria', 'revisione'] };
+    expect(summarizeJobs(list, sel, PLANS).title).toBe('Carrozzeria e vetri + Revisione');
+  });
+
+  test('riaprendo l\'intervento con Modifica, è spuntata senza Altro lavoro', () => {
+    expect(selectionFromRecord({ category: 'revisione', title: 'Revisione' }, [], PLANS, CATS, ['revisione'])).toEqual({
+      categories: ['revisione'],
+      planIds: [],
+      altroText: '',
+    });
+    expect(
+      selectionFromRecord({ category: 'serbatoio_gpl', title: 'Collaudo serbatoio GPL' }, [], PLANS, CATS, DEADLINE_JOBS),
+    ).toEqual({ categories: ['serbatoio_gpl'], planIds: [], altroText: '' });
+  });
+});

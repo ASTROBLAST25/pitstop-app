@@ -3,6 +3,8 @@
  * scadenza già pagata o fatta (bollo, assicurazione, revisione…). Si apre dalla pagina del pagamento
  * (Storico della scadenza o Costi).
  * - Gomme: niente importo, perché il costo sta nell'intervento "Gomme" che le ha chiuse.
+ * - Revisione e serbatoio GPL senza importo (dal 21/12/2026, P82): il costo sta nell'intervento
+ *   «Revisione» o «Collaudo serbatoio GPL». Quelle di prima con un importo lo tengono, modificabile.
  * - Se la nuova data sposterebbe la prossima scadenza (revisione, serbatoio GPL), salvando PitStop
  *   chiede «Spostare anche la prossima scadenza?»; con «No» la prossima resta com'è.
  */
@@ -25,6 +27,7 @@ import {
   type PaymentDraft,
 } from '@/domain/deadline';
 import { formatDate } from '@/domain/format';
+import { isDeadlineJobCategory } from '@/domain/service';
 import { isTyreType, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
@@ -78,6 +81,7 @@ export default function EditPaymentScreen() {
   if (!loaded) return <Screen>{null}</Screen>;
   const { payment, next } = loaded;
   const tyres = isTyreType(payment.type);
+  const costInService = isDeadlineJobCategory(payment.type) && payment.amountCents === null;
 
   /** La nuova data della prossima scadenza, se la data corretta la sposterebbe; altrimenti null. */
   const movedNextDue = (newDate: IsoDate): IsoDate | null => {
@@ -90,7 +94,7 @@ export default function EditPaymentScreen() {
 
   const save = async () => {
     if (saving) return;
-    const result = validatePaymentDraft(tyres ? { ...draft, amountText: '' } : draft, today());
+    const result = validatePaymentDraft(tyres || costInService ? { ...draft, amountText: '' } : draft, today());
     if (!result.ok) {
       setErrors(result.errors);
       notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
@@ -142,6 +146,12 @@ export default function EditPaymentScreen() {
         />
         {tyres ? (
           <AppText variant="caption">Il costo delle gomme sta nell&apos;intervento con cui le hai montate.</AppText>
+        ) : costInService ? (
+          <AppText variant="caption">
+            {payment.type === 'revisione'
+              ? 'Il costo della revisione si segna nel suo intervento, negli Interventi.'
+              : 'Il costo del collaudo si segna nel suo intervento, negli Interventi.'}
+          </AppText>
         ) : (
           <TextField
             label={payment.type === 'assicurazione' || payment.type === 'bollo' ? 'Importo pagato (€)' : 'Costo (€)'}

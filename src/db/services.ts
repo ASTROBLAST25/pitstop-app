@@ -13,11 +13,11 @@ import type { IsoDate } from '@/domain/clock';
 import { checkReading, type ReadingCheck } from '@/domain/odometer';
 import { MAX_DOCUMENTS } from '@/domain/documents';
 import type { PlanInput } from '@/domain/plan';
-import { MAX_PHOTOS, type ServiceCategory, type ServiceInput, type ServiceRecord } from '@/domain/service';
+import { DEADLINE_JOB_LABELS, MAX_PHOTOS, type ServiceCategory, type ServiceInput, type ServiceRecord } from '@/domain/service';
 import { nowTimestamp } from '@/domain/clock';
 
 import type { Db } from './database';
-import { closeTyreDeadline } from './deadlines';
+import { closeDeadline, closeDeadlineByService, closeTyreDeadline } from './deadlines';
 import { newId } from './ids';
 import { listReadings } from './odometer';
 import { insertPlanInTransaction, replaceServicePlans } from './plans';
@@ -212,6 +212,8 @@ export interface SaveServiceParams {
   planIds: readonly string[];
   /** Gomme montate: la scadenza delle gomme da chiudere con questo intervento (v1.1). */
   tyreDeadlineId?: string | null;
+  /** Revisione o collaudo del serbatoio GPL fatti con questo intervento: chiude la loro scadenza (P82). */
+  closeDeadlineTypes?: readonly ('revisione' | 'serbatoio_gpl')[];
   /** «Ricordamelo di nuovo»: scadenze nuove da creare e collegare a questo intervento. */
   newPlans?: readonly PlanInput[];
 }
@@ -325,9 +327,40 @@ export async function saveServiceRecord(
     for (const plan of params.newPlans ?? []) createdPlanIds.push(await insertPlanInTransaction(tx, params.vehicleId, plan));
     await replaceServicePlans(tx, id, params.vehicleId, [...params.planIds, ...createdPlanIds]);
     if (params.tyreDeadlineId) await closeTyreDeadline(tx, params.tyreDeadlineId, input.date);
+    for (const type of params.closeDeadlineTypes ?? []) await closeDeadlineByService(tx, params.vehicleId, type, input.date);
   });
 
   return { id, removedFileNames };
+}
+
+/**
+ * «Segna come fatta» della revisione o del collaudo del serbatoio GPL (21/12/2026, P82): chiude la
+ * scadenza senza importo e crea l'intervento «Revisione» (o «Collaudo serbatoio GPL») con data, km e
+ * costo, e la sua lettura dei km, tutto in una transazione. Così il costo conta una volta sola, negli
+ * interventi. Restituisce l'id della prossima scadenza, o null.
+ */
+export async function markDoneWithService(
+  db: Db,
+  deadline: { id: string; vehicleId: string; type: 'revisione' | 'serbatoio_gpl' },
+  done: { doneDate: IsoDate; km: number; costCents: number | null; nextDueDate: IsoDate | null },
+): Promise<string | null> {
+  let nextId: string | null = null;
+  await db.transaction(async (tx) => {
+    nextId = await closeDeadline(tx, deadline.id, { doneDate: done.doneDate, amountCents: null, nextDueDate: done.nextDueDate });
+    const id = newId();
+    const stamp = nowTimestamp();
+    await tx.runAsync(
+      `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?)`,
+      [id, deadline.vehicleId, done.doneDate, done.km, deadline.type, DEADLINE_JOB_LABELS[deadline.type], done.costCents, stamp, stamp],
+    );
+    await tx.runAsync(
+      `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'intervento', ?, ?, ?)`,
+      [newId(), deadline.vehicleId, done.doneDate, done.km, id, stamp, stamp],
+    );
+  });
+  return nextId;
 }
 
 /**

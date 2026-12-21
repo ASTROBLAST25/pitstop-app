@@ -156,3 +156,9 @@ describe('riepilogo dei costi', () => {
     expect(fuelCostLabel('gpl', 3512)).toBe('GPL · 35,12 l');
   });
 });
+
+test('revisione e collaudo registrati come intervento: in «Revisione» e in «Impianto GPL» (P82)', () => {
+  expect(serviceCostCategory('revisione')).toBe('revisione');
+  expect(serviceCostCategory('serbatoio_gpl')).toBe('impianto_gpl');
+  expect(adminCostCategory('revisione')).toBe('revisione');
+});

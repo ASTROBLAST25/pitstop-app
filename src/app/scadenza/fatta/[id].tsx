@@ -8,26 +8,31 @@
  * Dopo il salvataggio (v1.1, scelta dell'utente del 09/12/2026) un avviso dice la prossima scadenza
  * ("Pagata. Prossima: 31/01/2028"). Aperta dalla pagina della scadenza (`da=scadenza`) si passa alla
  * scadenza nuova, invece di tornare a quella appena chiusa; dall'elenco si torna all'elenco.
+ * Revisione e serbatoio GPL (21/12/2026, P82): chiedono anche i km e creano l'intervento
+ * «Revisione» (o «Collaudo serbatoio GPL») con il costo, che così conta una volta sola, negli interventi.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { notify, toast } from '@/components/confirm';
+import { confirm, notify, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { getDeadline, markDeadlineDone } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
+import { checkServiceKm, markDoneWithService } from '@/db/services';
 import { today, type IsoDate } from '@/domain/clock';
 import {
   deadlineTitle,
   DONE_DATE_LABELS,
   doneVerb,
   validateDoneDraft,
+  validateDoneKm,
   type AdminDeadline,
   type DoneDraft,
 } from '@/domain/deadline';
-import { formatDate } from '@/domain/format';
+import { formatDate, formatKm, groupThousands } from '@/domain/format';
+import { isDeadlineJobCategory } from '@/domain/service';
 import { isTyreType, monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
@@ -42,6 +47,9 @@ export default function MarkDoneScreen() {
   const [missing, setMissing] = useState(false);
   const [draft, setDraft] = useState<DoneDraft>({ doneDate: null, amountText: '', nextDueDate: null });
   const [nextTouched, setNextTouched] = useState(false);
+  // Revisione e serbatoio GPL: i km per l'intervento che si crea insieme (P82).
+  const [kmText, setKmText] = useState('');
+  const [kmError, setKmError] = useState<string | undefined>(undefined);
   const [errors, setErrors] = useState<Partial<Record<keyof DoneDraft, string>>>({});
   const [saving, setSaving] = useState(false);
   // "Uscire senza salvare?" se l'utente ha scritto qualcosa (v1.1).
@@ -79,6 +87,7 @@ export default function MarkDoneScreen() {
   if (!deadline) return <Screen>{null}</Screen>;
 
   const verb = doneVerb(deadline.type);
+  const withService = isDeadlineJobCategory(deadline.type);
 
   const changeDoneDate = (value: IsoDate | null) => {
     setDraft((prev) => ({
@@ -95,21 +104,49 @@ export default function MarkDoneScreen() {
   const save = async () => {
     if (saving) return;
     const result = validateDoneDraft(draft, { type: deadline.type, today: today() });
-    if (!result.ok) {
-      setErrors(result.errors);
+    const km = withService ? validateDoneKm(kmText) : null;
+    if (!result.ok || (km && !km.ok)) {
+      setErrors(result.ok ? {} : result.errors);
+      setKmError(km && !km.ok ? km.error : undefined);
       notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
       return;
     }
     setSaving(true);
     try {
-      const nextId = await markDeadlineDone(db, deadline.id, result.value);
+      let nextId: string | null;
+      if (km?.ok && isDeadlineJobCategory(deadline.type)) {
+        // Gli stessi controlli dei km del modulo dell'intervento.
+        const check = await checkServiceKm(db, deadline.vehicleId, { date: result.value.doneDate, km: km.km }, null, today());
+        if (!check.ok) {
+          setKmError(check.message);
+          notify('Km non coerenti', check.message, 'warning');
+          return;
+        }
+        if (check.suspicious) {
+          const { previous, kmPerDay } = check.suspicious;
+          const proceed = await confirm(
+            'Sei sicuro dei km?',
+            `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+            { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
+          );
+          if (!proceed) return;
+        }
+        nextId = await markDoneWithService(
+          db,
+          { id: deadline.id, vehicleId: deadline.vehicleId, type: deadline.type },
+          { doneDate: result.value.doneDate, km: km.km, costCents: result.value.amountCents, nextDueDate: result.value.nextDueDate },
+        );
+      } else {
+        nextId = await markDeadlineDone(db, deadline.id, result.value);
+      }
       await refresh();
       allowExit();
       // Dalla pagina della scadenza: tornandoci, al suo posto si vede quella nuova (state/next-deadline.ts).
       if (da === 'scadenza' && nextId) openNextOnReturn(deadline.id, nextId);
       router.back();
       const next = result.value.nextDueDate;
-      toast(next ? `${verb.past}. Prossima: ${formatDate(next)}` : `${verb.past}.`);
+      const saved = withService ? `${verb.past}, con l'intervento` : verb.past;
+      toast(next ? `${saved}. Prossima: ${formatDate(next)}` : `${saved}.`);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
@@ -142,6 +179,26 @@ export default function MarkDoneScreen() {
           maximumDate={today()}
           error={errors.doneDate}
         />
+        {withService ? (
+          <TextField
+            label="Km"
+            required
+            value={kmText}
+            onChangeText={(t) => {
+              setDirty(true);
+              setKmText(t);
+              setKmError(undefined);
+            }}
+            error={kmError}
+            keyboardType="number-pad"
+            placeholder="Es. 193000"
+            hint={
+              deadline.type === 'revisione'
+                ? 'I km segnati sul foglio della revisione.'
+                : 'I km segnati sul contachilometri il giorno del collaudo.'
+            }
+          />
+        ) : null}
         <TextField
           label={deadline.type === 'assicurazione' || deadline.type === 'bollo' ? 'Importo pagato (€)' : 'Costo (€)'}
           value={draft.amountText}
@@ -153,7 +210,7 @@ export default function MarkDoneScreen() {
           error={errors.amountText}
           keyboardType="decimal-pad"
           placeholder="Es. 350,00"
-          hint="Facoltativo. Conterà nei costi."
+          hint={withService ? "Facoltativo. Conterà nei costi, con l'intervento." : 'Facoltativo. Conterà nei costi.'}
         />
       </Card>
       <Card style={{ gap: SPACING.sm }}>
