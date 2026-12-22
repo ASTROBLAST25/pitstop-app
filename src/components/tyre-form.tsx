@@ -16,7 +16,7 @@ import { SPACING } from '@/theme/colors';
 
 import { notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Button, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit } from './unsaved';
 
 type TyreKind = 'estive_invernali' | 'quattro_stagioni';
@@ -133,7 +133,7 @@ export function TyreSection({
               placeholder={TYRE_NOTES_PLACEHOLDER}
             />
           </Card>
-          <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+          <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
         </>
       ) : null}
       {kind === 'quattro_stagioni' ? (

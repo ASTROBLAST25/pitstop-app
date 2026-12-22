@@ -1,7 +1,8 @@
 /**
- * Pulsanti dell'intestazione delle schede: selettore del veicolo (nome · targa) e Impostazioni.
+ * Pulsanti dell'intestazione: selettore del veicolo (nome · targa) e Impostazioni nelle schede,
+ * matita «Modifica» nelle pagine di dettaglio (22/12/2026).
  */
-import { router } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAppState } from '@/state/app-state';
@@ -51,7 +52,27 @@ export function SettingsButton() {
   );
 }
 
+/** La matita in alto a destra di una pagina di dettaglio: apre il modulo per modificare. */
+export function EditInHeader({ href }: { href: Href }) {
+  return <Stack.Screen options={{ headerRight: () => <EditButton href={href} /> }} />;
+}
+
+function EditButton({ href }: { href: Href }) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Modifica"
+      onPress={() => router.push(href)}
+      hitSlop={8}
+      style={styles.edit}>
+      <Icon name="edit" color={palette.primary} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   selector: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, maxWidth: 260 },
   selectorText: { flexShrink: 1, marginLeft: SPACING.xs },
   settings: { paddingHorizontal: SPACING.lg },

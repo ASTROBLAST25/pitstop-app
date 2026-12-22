@@ -3,23 +3,28 @@
  * testo, schermata, riquadro, pulsante, campo di testo, scelta a "chip", riga di elenco,
  * icona e avviso "disponibile dalla fase N".
  */
+import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { SymbolView } from 'expo-symbols';
-import type { ComponentProps, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   useWindowDimensions,
   View,
   type ColorValue,
   type KeyboardTypeOptions,
+  type ScrollViewProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -87,27 +92,106 @@ const textStyles = StyleSheet.create({
 /**
  * Contenitore di una schermata: sfondo del tema, scorrimento e spazio per la tastiera.
  * Quando un campo diventa rosso, scorre fino al primo (scroll-to-error.tsx).
+ * Se dentro c'è un <SaveButton>, «Salva» resta fermo in basso, fuori dallo scorrimento.
+ * `listProps` e `bottomSpace` servono al pulsante «+» (add-button.tsx).
  */
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({
+  children,
+  scroll = true,
+  listProps,
+  bottomSpace,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  listProps?: Pick<
+    ScrollViewProps,
+    'onScroll' | 'onScrollEndDrag' | 'onMomentumScrollEnd' | 'onContentSizeChange' | 'scrollEventThrottle'
+  >;
+  bottomSpace?: number;
+}) {
   const palette = usePalette();
   const { scroller, scrollRef, contentRef, onScroll, onLayout } = useErrorScroller();
+  const [save, setSave] = useState<SaveAction | null>(null);
+  // La pagina comincia sotto l'intestazione: senza contarla, la tastiera coprirebbe «Salva».
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
   if (!scroll) {
     return <View style={[styles.screenFill, { backgroundColor: palette.background }, styles.screenPadding]}>{children}</View>;
   }
   return (
-    <KeyboardAvoidingView style={[styles.screenFill, { backgroundColor: palette.background }]} behavior="padding">
+    <KeyboardAvoidingView style={[styles.screenFill, { backgroundColor: palette.background }]} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ScrollView
+        {...listProps}
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
-        onScroll={onScroll}
-        scrollEventThrottle={100}
+        onScroll={(e) => {
+          onScroll(e);
+          listProps?.onScroll?.(e);
+        }}
+        scrollEventThrottle={listProps?.scrollEventThrottle ?? 100}
         onLayout={onLayout}>
         {/* Il contenuto in una View propria: serve da riferimento per misurare dove sono i campi. */}
-        <View ref={contentRef} style={styles.screenPadding}>
-          <ErrorScrollProvider value={scroller}>{children}</ErrorScrollProvider>
+        <View ref={contentRef} style={[styles.screenPadding, bottomSpace ? { paddingBottom: bottomSpace } : null]}>
+          <SaveContext.Provider value={setSave}>
+            <ErrorScrollProvider value={scroller}>{children}</ErrorScrollProvider>
+          </SaveContext.Provider>
         </View>
       </ScrollView>
+      {save ? <SaveBar action={save} /> : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/* ---------- «Salva» fermo in basso ---------- */
+
+interface SaveAction {
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+}
+
+/** Dove il modulo consegna il suo «Salva»: la `Screen` che lo contiene. */
+const SaveContext = createContext<((action: SaveAction | null) => void) | null>(null);
+
+/**
+ * Il pulsante «Salva» di un modulo (scelta dell'utente del 22/12/2026): non si disegna qui ma nella
+ * barra in basso della `Screen`, sempre visibile, anche sopra la tastiera. Uno solo per schermata.
+ */
+export function SaveButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const setSave = useContext(SaveContext);
+  useLayoutEffect(() => {
+    setSave?.({ label, onPress, disabled });
+  }, [setSave, label, onPress, disabled]);
+  // Anche la pulizia prima del disegno: se un modulo ne sostituisce un altro (es. «Cambio gomme» →
+  // «Altro»), il «Salva» che se ne va non deve cancellare quello appena arrivato.
+  useLayoutEffect(() => () => setSave?.(null), [setSave]);
+  return setSave ? null : <Button label={label} icon="check" onPress={onPress} disabled={disabled} />;
+}
+
+function SaveBar({ action }: { action: SaveAction }) {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const [keyboardOpen, setKeyboardOpen] = useState(() => Keyboard.isVisible());
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return (
+    <View
+      style={[
+        styles.saveBar,
+        {
+          backgroundColor: palette.surface,
+          borderTopColor: palette.border,
+          // Con la tastiera aperta la barra di navigazione è già sotto la tastiera.
+          paddingBottom: SPACING.sm + (keyboardOpen ? 0 : insets.bottom),
+        },
+      ]}>
+      <Button label={action.label} icon="check" onPress={action.onPress} disabled={action.disabled} />
+    </View>
   );
 }
 
@@ -141,7 +225,8 @@ export function Button({
   const colors: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
     primary: { bg: palette.primary, fg: palette.onPrimary, border: palette.primary },
     secondary: { bg: palette.surface, fg: palette.primary, border: palette.border },
-    danger: { bg: palette.danger, fg: palette.onDanger, border: palette.danger },
+    // Solo una scritta rossa: «Elimina» non deve essere il pulsante più acceso della pagina (22/12/2026).
+    danger: { bg: 'transparent', fg: palette.danger, border: 'transparent' },
     ghost: { bg: 'transparent', fg: palette.primary, border: 'transparent' },
   };
   const c = colors[variant];
@@ -210,7 +295,7 @@ export function TextField({
           {
             color: palette.text,
             backgroundColor: palette.surface,
-            borderColor: error ? palette.danger : palette.border,
+            borderColor: error ? palette.danger : palette.fieldBorder,
           },
         ]}
       />
@@ -306,6 +391,7 @@ export function ListRow({
   onPress,
   disabled = false,
   selected = false,
+  trailing = 'chevron_right',
 }: {
   title: string;
   subtitle?: string;
@@ -316,6 +402,8 @@ export function ListRow({
   onPress?: () => void;
   disabled?: boolean;
   selected?: boolean;
+  /** L'icona in fondo alle righe che si toccano: la freccia, o il cestino se il tocco elimina. */
+  trailing?: IconName;
 }) {
   const palette = usePalette();
   return (
@@ -338,7 +426,69 @@ export function ListRow({
       </View>
       {right ? <AppText variant="label">{right}</AppText> : null}
       {selected ? <Icon name="check" color={palette.primary} /> : null}
-      {onPress && !selected ? <Icon name="chevron_right" color={palette.muted} /> : null}
+      {onPress && !selected ? <Icon name={trailing} color={palette.muted} /> : null}
+    </Pressable>
+  );
+}
+
+/* ---------- Azioni meno usate di una pagina ---------- */
+
+/** Un riquadro con le azioni in fila, una per riga (es. «Metti in pausa»): pesano meno dei pulsanti. */
+export function ActionList({ actions }: { actions: readonly { label: string; icon: IconName; onPress: () => void }[] }) {
+  const palette = usePalette();
+  if (actions.length === 0) return null;
+  return (
+    <Card style={styles.actions}>
+      {actions.map((action, i) => (
+        <Pressable
+          key={action.label}
+          accessibilityRole="button"
+          onPress={action.onPress}
+          android_ripple={{ color: palette.surfaceAlt }}
+          style={[styles.action, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border } : null]}>
+          <Icon name={action.icon} color={palette.primary} />
+          <AppText style={styles.rowText}>{action.label}</AppText>
+        </Pressable>
+      ))}
+    </Card>
+  );
+}
+
+/* ---------- Interruttore ---------- */
+
+/** Un'opzione delle Impostazioni che vale subito (22/12/2026). Nei moduli resta la casella di spunta. */
+export function SwitchRow({
+  label,
+  subtitle,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  subtitle?: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      onPress={onToggle}
+      android_ripple={{ color: palette.surfaceAlt }}
+      style={styles.checkRow}>
+      <View style={styles.rowText}>
+        <AppText>{label}</AppText>
+        {subtitle ? <AppText variant="caption">{subtitle}</AppText> : null}
+      </View>
+      {/* Il tocco lo prende la riga intera: qui l'interruttore mostra solo lo stato. */}
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <Switch
+          value={checked}
+          trackColor={{ false: palette.fieldBorder, true: `${palette.primary}80` }}
+          thumbColor={checked ? palette.primary : palette.textSecondary}
+        />
+      </View>
     </Pressable>
   );
 }
@@ -395,6 +545,9 @@ const styles = StyleSheet.create({
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48, paddingVertical: SPACING.xs },
   checkBox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   screenPadding: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
+  saveBar: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  actions: { gap: 0, paddingVertical: SPACING.xs },
+  action: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 52 },
   card: { borderRadius: RADIUS.md, borderWidth: StyleSheet.hairlineWidth, padding: SPACING.lg, gap: SPACING.sm },
   button: {
     minHeight: 48,

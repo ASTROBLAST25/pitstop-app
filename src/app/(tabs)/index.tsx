@@ -7,8 +7,8 @@
  * Avvisi del backup (SPEC.md §9.4, S1): nessun backup da più di 30 giorni, backup automatico su
  * Drive che non riesce da 3 volte; mentre il backup automatico lavora, una riga discreta lo dice.
  * Dal 09/12/2026 (scelta dell'utente, REVISIONE-09-12-2026 punto 4) più pulita e uguale alle Scadenze:
- * - i due avvisi dei km (non aggiornati, media non disponibile) diventano una riga gialla sotto i km,
- *   sopra il pulsante «Aggiorna km»; la media si scrive solo quando c'è;
+ * - riga gialla sotto i km, sopra il pulsante «Aggiorna km», solo se i km sono vecchi (dal 22/12/2026
+ *   non più quando manca solo la media: aggiornarli subito non la toglieva); la media si scrive solo quando c'è;
  * - "N voci senza data · Completa" come in fondo alle Scadenze (components/undated-card.tsx);
  * - le prossime scadenze con le righe delle Scadenze (DueLine: pallino, "tra 12 mesi · 30/11/2027").
  */
@@ -131,12 +131,7 @@ export default function HomeScreen() {
   const others = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
   const noPlansYet = dues !== null && dues.plans.length + dues.inactivePlans.length === 0;
   const undated = dues && dues.incompleteCount > 0 ? undatedText(dues.undated) : null;
-  // Km vecchi o media non ancora calcolabile: una riga sola sotto i km (prima erano due riquadri).
   const kmStale = !!dues && dues.kmStale && dues.lastReadingDate !== null;
-  const kmHint = kmStale || !!dues?.needsRate;
-  // Km già aggiornati ma media non ancora calcolabile: si spiega il perché, se no la riga sembra
-  // un errore (scelta dell'utente del 09/12/2026).
-  const kmHintWhy = !kmStale && !!dues?.needsRate;
 
   return (
     <Screen>
@@ -174,17 +169,12 @@ export default function HomeScreen() {
           </View>
           <Icon name="chevron_right" color={palette.muted} />
         </Pressable>
-        {kmHint ? (
+        {kmStale ? (
           <View style={styles.kmHint}>
             <Icon name="warning" size={18} color={palette.warning} />
-            <View style={styles.flex}>
-              <AppText color={palette.warning} style={styles.bold}>
-                Aggiorna i km per stimare meglio le scadenze
-              </AppText>
-              {kmHintWhy ? (
-                <AppText variant="caption">Serve un&apos;altra lettura tra almeno 30 giorni dall&apos;ultima.</AppText>
-              ) : null}
-            </View>
+            <AppText color={palette.warning} style={[styles.bold, styles.flex]}>
+              Aggiorna i km per stimare meglio le scadenze
+            </AppText>
           </View>
         ) : null}
         {fuelLogEnabled(selectedVehicle.fuelType) ? (
@@ -274,7 +264,7 @@ export default function HomeScreen() {
         </View>
         {dues === null ? null : dues.next.length === 0 ? (
           <AppText color={palette.textSecondary}>
-            Nessuna scadenza con una data. Aggiungile dalla scheda Scadenze con «+ Nuova scadenza».
+            Nessuna scadenza con una data. Aggiungile dalla scheda Scadenze con il pulsante «+».
           </AppText>
         ) : (
           dues.next.map((due) => (

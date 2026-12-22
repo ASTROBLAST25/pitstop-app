@@ -26,7 +26,7 @@ export function SearchBox({
 }) {
   const palette = usePalette();
   return (
-    <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+    <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.fieldBorder }]}>
       <Icon name="search" size={22} color={palette.textSecondary} />
       <TextInput
         accessibilityLabel="Cerca"

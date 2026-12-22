@@ -13,7 +13,7 @@ import { View } from 'react-native';
 import { KmChart } from '@/components/km-chart';
 import { FilterChips } from '@/components/list-filters';
 import { ReadingRow, removeReading } from '@/components/readings';
-import { AppText, Button, Card, ListRow, Screen } from '@/components/ui';
+import { AppText, Button, Card, ChoiceField, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { listReadings, type StoredReading } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
@@ -24,7 +24,8 @@ import { MONTH_NAMES } from '@/domain/year-recap';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 
-const RANGES = [
+const RANGES: { value: ChartRange; label: string }[] = [
+  { value: 'tutto', label: 'Tutto' },
   { value: 'anno', label: '1 anno' },
   { value: 'sei_mesi', label: '6 mesi' },
 ];
@@ -96,13 +97,7 @@ export default function KmHistoryScreen() {
         </Card>
       ) : (
         <Card style={{ gap: SPACING.sm }}>
-          <FilterChips
-            label="Periodo del grafico"
-            allLabel="Tutto"
-            options={RANGES}
-            value={range === 'tutto' ? null : range}
-            onChange={(value) => setRange((value as ChartRange | null) ?? 'tutto')}
-          />
+          <ChoiceField<ChartRange> label="Periodo" options={RANGES} value={range} onChange={setRange} />
           {shown.length < 2 ? (
             <AppText variant="caption">Meno di due letture in questo periodo: scegli «Tutto».</AppText>
           ) : shown[0].date === shown[shown.length - 1].date ? (
@@ -119,7 +114,7 @@ export default function KmHistoryScreen() {
 
       {years.length > 0 ? (
         <View>
-          <AppText variant="subtitle">Km fatti per anno</AppText>
+          <SectionTitle>Km fatti per anno</SectionTitle>
           {years.map((y) => (
             <ListRow key={y.year} title={y.year} right={approxKm(y.km)} />
           ))}
@@ -138,7 +133,7 @@ export default function KmHistoryScreen() {
 
       {monthYears.length > 0 ? (
         <View>
-          <AppText variant="subtitle">Km fatti per mese</AppText>
+          <SectionTitle>Km fatti per mese</SectionTitle>
           {monthYears.map((y, i) => (
             <View key={y.year}>
               {activeYear === null && years.length > 1 ? (
@@ -158,7 +153,7 @@ export default function KmHistoryScreen() {
       ) : null}
 
       <View>
-        <AppText variant="subtitle">{activeYear ? `Letture del ${activeYear}` : 'Tutte le letture'}</AppText>
+        <SectionTitle>{activeYear ? `Letture del ${activeYear}` : 'Tutte le letture'}</SectionTitle>
         {list.length === 0 ? <AppText variant="caption">Nessuna lettura.</AppText> : null}
         {list.map((r) => (
           <ReadingRow key={r.id} reading={r} toCheck={toCheck.get(r.id)} onRemove={remove} />

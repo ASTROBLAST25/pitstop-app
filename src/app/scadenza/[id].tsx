@@ -13,7 +13,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { StatusBadge } from '@/components/due-row';
-import { AppText, Button, Card, Icon, Screen } from '@/components/ui';
+import { EditInHeader } from '@/components/header-buttons';
+import { ActionList, AppText, Button, Card, Icon, Screen } from '@/components/ui';
 import { AdminBubble } from '@/components/visuals';
 import { deleteDeadline, getDeadline, listDeadlineHistory, setDeadlineDueDate } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
@@ -141,6 +142,7 @@ export default function DeadlineScreen() {
 
   return (
     <Screen>
+      <EditInHeader href={{ pathname: isOpen ? '/scadenza/modifica/[id]' : '/scadenza/pagamento/[id]', params: { id: d.id } }} />
       <Card>
         <View style={styles.titleRow}>
           <AdminBubble type={d.type} size={48} />
@@ -201,14 +203,6 @@ export default function DeadlineScreen() {
           }
         />
       ) : null}
-      {calendarEvent ? (
-        <Button
-          label="Aggiungi al calendario"
-          icon="calendar_add_on"
-          variant="secondary"
-          onPress={() => addToCalendar(calendarEvent)}
-        />
-      ) : null}
 
       {history.length > 0 ? (
         <Card style={{ gap: SPACING.xs }}>
@@ -235,21 +229,11 @@ export default function DeadlineScreen() {
         </Card>
       ) : null}
 
-      {isOpen ? (
-        <Button
-          label="Modifica"
-          icon="edit"
-          variant="secondary"
-          onPress={() => router.push({ pathname: '/scadenza/modifica/[id]', params: { id: d.id } })}
+      {calendarEvent ? (
+        <ActionList
+          actions={[{ label: 'Aggiungi al calendario', icon: 'calendar_add_on', onPress: () => addToCalendar(calendarEvent) }]}
         />
-      ) : (
-        <Button
-          label="Modifica"
-          icon="edit"
-          variant="secondary"
-          onPress={() => router.push({ pathname: '/scadenza/pagamento/[id]', params: { id: d.id } })}
-        />
-      )}
+      ) : null}
       <Button label={isOpen ? 'Elimina la scadenza' : 'Elimina'} icon="delete" variant="danger" onPress={remove} />
     </Screen>
   );

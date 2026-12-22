@@ -72,6 +72,7 @@ export function ReadingRow({
       title={`${formatKm(reading.km)} · ${formatDate(reading.date)}`}
       subtitle={checkText ?? source}
       onPress={manual ? () => onRemove(reading) : undefined}
+      trailing="delete"
     />
   );
 }

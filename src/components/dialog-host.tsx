@@ -120,6 +120,17 @@ function Dialog({ request }: { request: DialogRequest }) {
           <View style={styles.buttons}>
             {isMessage ? (
               <PillButton label="OK" color={palette.primary} textColor={palette.onPrimary} filled onPress={() => answer(true)} />
+            ) : request.preferCancel ? (
+              <>
+                <PillButton label={request.confirmLabel as string} color={palette.primary} textColor={palette.primary} onPress={() => answer(true)} />
+                <PillButton
+                  label={request.cancelLabel ?? 'Annulla'}
+                  color={palette.primary}
+                  textColor={palette.onPrimary}
+                  filled
+                  onPress={() => answer(false)}
+                />
+              </>
             ) : (
               <>
                 <PillButton label={request.cancelLabel ?? 'Annulla'} color={palette.primary} textColor={palette.primary} onPress={() => answer(false)} />

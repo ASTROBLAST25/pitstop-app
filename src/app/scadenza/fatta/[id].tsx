@@ -17,7 +17,7 @@ import { View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
-import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
+import { AppText, Card, SaveButton, Screen, TextField } from '@/components/ui';
 import { getDeadline, markDeadlineDone } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
 import { checkServiceKm, markDoneWithService } from '@/db/services';
@@ -231,7 +231,7 @@ export default function MarkDoneScreen() {
           />
         </View>
       </Card>
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </Screen>
   );
 }

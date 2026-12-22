@@ -10,7 +10,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
-import { AppText, Button, Card, CheckRow, Icon, Screen } from '@/components/ui';
+import { AppText, Button, Card, Icon, Screen, SwitchRow } from '@/components/ui';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { useAppState } from '@/state/app-state';
@@ -251,13 +251,13 @@ export default function BackupScreen() {
             {onboardingDone ? (
               <>
                 <Button label="Backup su Drive ora" icon="cloud_upload" onPress={onDriveBackup} disabled={working} />
-                <CheckRow
+                <SwitchRow
                   label="Backup automatico"
                   subtitle="All'apertura dell'app, almeno ogni 7 giorni se i dati sono cambiati. Si tengono gli ultimi 10."
                   checked={drive.autoEnabled}
                   onToggle={() => toggle(SETTING_KEYS.driveAutoBackup, !drive.autoEnabled)}
                 />
-                <CheckRow
+                <SwitchRow
                   label="Solo con il Wi-Fi"
                   subtitle="Il backup automatico aspetta il Wi-Fi."
                   checked={drive.wifiOnly}

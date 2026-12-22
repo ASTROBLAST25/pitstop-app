@@ -9,7 +9,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { notify } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
-import { AppText, Button, Card, ChoiceField, Screen, TextField } from '@/components/ui';
+import { AppText, Card, ChoiceField, SaveButton, Screen, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { createDeadline } from '@/db/deadlines';
 import { listReadings } from '@/db/odometer';
@@ -168,7 +168,7 @@ export default function OtherDeadlineScreen() {
         </Card>
       ) : null}
 
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </Screen>
   );
 }

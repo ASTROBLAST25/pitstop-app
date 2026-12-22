@@ -5,7 +5,7 @@
  * per carburante (solo se ce n'è più d'uno) e, con ricerca o filtri, il totale dei risultati con
  * "Togli i filtri"; poi i rifornimenti raggruppati per anno. Ogni voce: data, km, carburante,
  * litri, importo, €/l, pieno o parziale, e il consumo del tratto che finisce lì.
- * Toccando una voce si apre il modulo di modifica (con "Elimina").
+ * Toccando una voce si apre la sua pagina (rifornimento/[id]).
  * Veicoli "altro" (metano, elettrico): registro disattivato, restano visibili eventuali vecchie voci.
  * v1.5 (P72): ogni anno è una tendina. Aprendo la scheda è aperto solo l'anno in corso; gli altri
  * mostrano solo il riepilogo e si aprono toccandoli. Non si ricorda: ogni volta si riparte così.
@@ -15,6 +15,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
+import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { FilterChips, ResultsBar, SearchBox } from '@/components/list-filters';
 import { AppText, Card, Icon } from '@/components/ui';
 import { FuelBubble } from '@/components/visuals';
@@ -48,6 +49,7 @@ export default function FuelScreen() {
   const { selectedVehicle, dataVersion } = useAppState();
   const [entries, setEntries] = useState<FuelEntry[] | null>(null);
   const [filters, setFilters] = useState<FuelFilters>(NO_FUEL_FILTERS);
+  const addButton = useAddButton(selectedVehicle?.id ?? null);
   // Anni aperti: a ogni ritorno sulla scheda (o cambio di veicolo) solo l'anno in corso.
   const [openYears, setOpenYears] = useState<ReadonlySet<string>>(() => new Set([today().slice(0, 4)]));
 
@@ -117,6 +119,7 @@ export default function FuelScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <SectionList
+        {...addButton.listProps}
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
@@ -203,13 +206,7 @@ export default function FuelScreen() {
         }
       />
       {enabled ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Nuovo rifornimento"
-          onPress={() => router.push('/rifornimento/nuovo')}
-          style={({ pressed }) => [styles.fab, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
-          <Icon name="add" size={30} color={palette.onPrimary} />
-        </Pressable>
+        <AddButton label="Nuovo rifornimento" href="/rifornimento/nuovo" hidden={addButton.hidden} />
       ) : null}
     </View>
   );
@@ -305,7 +302,7 @@ function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegme
 }
 
 const styles = StyleSheet.create({
-  list: { padding: SPACING.lg, paddingBottom: 96 },
+  list: { padding: SPACING.lg, paddingBottom: ADD_BUTTON_SPACE },
   headerCard: { gap: SPACING.md, marginBottom: SPACING.sm },
   priceLink: {
     flexDirection: 'row',
@@ -344,15 +341,4 @@ const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
   emptyList: { alignItems: 'center', gap: SPACING.md, paddingTop: SPACING.xxl, paddingHorizontal: SPACING.xl },
   center: { textAlign: 'center' },
-  fab: {
-    position: 'absolute',
-    right: SPACING.xl,
-    bottom: SPACING.xl,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-  },
 });

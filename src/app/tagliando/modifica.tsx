@@ -12,7 +12,7 @@ import { View } from 'react-native';
 
 import { notify } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
-import { AppText, Button, Card, CheckRow, Screen, SectionTitle, TextField } from '@/components/ui';
+import { AppText, Button, Card, CheckRow, SaveButton, Screen, SectionTitle, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { getCurrentKm, listReadings } from '@/db/odometer';
 import { listPlans, saveTagliando, type PlanWithLastService } from '@/db/plans';
@@ -197,7 +197,7 @@ export default function EditTagliandoScreen() {
         </View>
       ) : null}
 
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </Screen>
   );
 }

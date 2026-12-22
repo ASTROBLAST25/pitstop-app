@@ -54,7 +54,7 @@ export function DateField({
           onPress={open}
           style={[
             styles.input,
-            { backgroundColor: palette.surface, borderColor: error ? palette.danger : palette.border },
+            { backgroundColor: palette.surface, borderColor: error ? palette.danger : palette.fieldBorder },
           ]}>
           <AppText color={value ? palette.text : palette.muted}>{value ? formatDate(value) : 'Scegli la data'}</AppText>
           <Icon name="calendar_today" size={20} color={palette.textSecondary} />

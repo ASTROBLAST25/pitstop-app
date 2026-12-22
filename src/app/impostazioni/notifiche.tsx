@@ -10,7 +10,7 @@ import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { notify } from '@/components/confirm';
-import { AppText, Button, Card, CheckRow, Icon, Screen } from '@/components/ui';
+import { AppText, Button, Card, Icon, Screen, SwitchRow } from '@/components/ui';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { APP_NAME } from '@/domain/app-name';
@@ -165,7 +165,7 @@ export default function NotificationsScreen() {
       <Card style={{ gap: SPACING.sm }}>
         <AppText variant="subtitle">Promemoria dei km</AppText>
         {kmReminder !== null ? (
-          <CheckRow
+          <SwitchRow
             label="Ricordami di aggiornare i km"
             subtitle="Se non inserisci i km di un'auto da 30 giorni, un avviso; toccandolo si apre «Aggiorna km». Solo per le auto con lavori a km."
             checked={kmReminder}
@@ -177,7 +177,7 @@ export default function NotificationsScreen() {
       <Card style={{ gap: SPACING.sm }}>
         <AppText variant="subtitle">Controllo del mese</AppText>
         {monthlyCheck !== null ? (
-          <CheckRow
+          <SwitchRow
             label="Ricordami il controllo del mese"
             subtitle="Il primo sabato del mese, verso le 9:00, un avviso solo per tutte le auto: pressione delle gomme, livello dell'olio, liquido lavavetri e liquido refrigerante."
             checked={monthlyCheck}
@@ -194,7 +194,7 @@ export default function NotificationsScreen() {
       <Card style={{ gap: SPACING.sm }}>
         <AppText variant="subtitle">Il tuo anno</AppText>
         {yearRecap !== null ? (
-          <CheckRow
+          <SwitchRow
             label="Avvisami quando il mio anno è pronto"
             subtitle="Il 31 dicembre, verso le 9:00, un avviso con il riepilogo dell'anno: km, spese, rifornimenti. Lo trovi sempre anche nella scheda Costi."
             checked={yearRecap}

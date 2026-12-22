@@ -33,7 +33,7 @@ import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, ChoiceField, Icon, TextField, type IconName } from './ui';
+import { AppText, Button, Card, ChoiceField, Icon, SaveButton, TextField, type IconName } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 import { IconBubble } from './visuals';
 
@@ -430,7 +430,7 @@ export function PlanForm(props: Props) {
         ) : null}
       </Card>
 
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </View>
   );
 }

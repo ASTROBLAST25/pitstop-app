@@ -1,43 +1,59 @@
 /**
- * Rifornimento (SPEC.md §6.2, S10): si apre toccando una voce dell'elenco, direttamente nel modulo
- * di modifica, con "Elimina" in fondo.
+ * Rifornimento (SPEC.md §6.2, S10): si apre toccando una voce dell'elenco. Dal 22/12/2026 prima si
+ * leggono i dati, come per gli interventi (così non si cambia un numero per sbaglio); la matita in
+ * alto apre il modulo, «Elimina» è in fondo.
  */
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { FuelForm } from '@/components/fuel-form';
-import { AppText, Screen } from '@/components/ui';
-import { getFuelEntry } from '@/db/fuel';
+import { confirm, notify } from '@/components/confirm';
+import { EditInHeader } from '@/components/header-buttons';
+import { AppText, Button, Card, Screen } from '@/components/ui';
+import { FuelBubble } from '@/components/visuals';
+import { deleteFuelEntry, getFuelEntry, listFuelEntries } from '@/db/fuel';
 import { useDb } from '@/db/provider';
-import { getVehicle } from '@/db/vehicles';
-import type { FuelEntry } from '@/domain/fuel';
-import type { FuelType } from '@/domain/vehicle';
+import { formatDate, formatEuro, formatKm } from '@/domain/format';
+import {
+  consumptionSegments,
+  formatConsumption,
+  formatLiters,
+  formatPricePerLiter,
+  FUEL_KIND_LABELS,
+  type ConsumptionSegment,
+  type FuelEntry,
+} from '@/domain/fuel';
 import { useAppState } from '@/state/app-state';
-import { allowExit } from '@/components/unsaved';
+import { SPACING } from '@/theme/colors';
 
 export default function FuelEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
-  const { refresh } = useAppState();
-  const [loaded, setLoaded] = useState<{ entry: FuelEntry; vehicleFuel: FuelType; vehicleName: string } | null>(null);
+  const { refresh, dataVersion } = useAppState();
+  const [loaded, setLoaded] = useState<{ entry: FuelEntry; segment: ConsumptionSegment | null } | null>(null);
   const [missing, setMissing] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const entry = await getFuelEntry(db, id);
-      const vehicle = entry ? await getVehicle(db, entry.vehicleId) : null;
-      if (!active) return;
-      if (!entry || !vehicle) {
-        setMissing(true);
-        return;
-      }
-      setLoaded({ entry, vehicleFuel: vehicle.fuelType, vehicleName: vehicle.name });
-    })();
-    return () => {
-      active = false;
-    };
-  }, [db, id]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        const entry = await getFuelEntry(db, id);
+        // Il consumo dipende dai rifornimenti prima di questo, come nell'elenco.
+        const all = entry ? await listFuelEntries(db, entry.vehicleId) : [];
+        if (!active) return;
+        if (!entry) {
+          setMissing(true);
+          return;
+        }
+        setLoaded({ entry, segment: consumptionSegments(all).find((s) => s.toId === entry.id) ?? null });
+      })();
+      return () => {
+        active = false;
+      };
+      // dataVersion: ricarica dopo ogni modifica ai dati
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, id, dataVersion]),
+  );
 
   if (missing) {
     return (
@@ -47,17 +63,68 @@ export default function FuelEntryScreen() {
     );
   }
   if (!loaded) return <Screen>{null}</Screen>;
+  const { entry, segment } = loaded;
 
-  const done = async () => {
-    await refresh();
-    allowExit();
-    router.back();
+  const remove = async () => {
+    const ok = await confirm(
+      'Eliminare il rifornimento?',
+      `Il rifornimento del ${formatDate(entry.date)} verrà cancellato, insieme alla sua lettura dei km. L'operazione non si può annullare.`,
+      { confirmLabel: 'Elimina', destructive: true },
+    );
+    if (!ok) return;
+    try {
+      await deleteFuelEntry(db, entry.id);
+      await refresh();
+      router.back();
+    } catch (error) {
+      notify('Eliminazione non riuscita', error instanceof Error ? error.message : String(error));
+    }
   };
+
+  const rows: [string, string][] = [
+    ['Data', formatDate(entry.date)],
+    ['Km', formatKm(entry.km)],
+    ['Litri', formatLiters(entry.litersCl)],
+    ['Importo', formatEuro(entry.totalCents)],
+    ['Prezzo', formatPricePerLiter(entry.totalCents, entry.litersCl)],
+    ['Pieno', entry.isFull ? 'Sì' : 'No, parziale'],
+    ...(segment ? ([['Consumo', formatConsumption(segment)]] as [string, string][]) : []),
+    ['Distributore', entry.station ?? '—'],
+  ];
 
   return (
     <Screen>
-      <AppText variant="caption">{`Veicolo: ${loaded.vehicleName}. I campi con * sono obbligatori.`}</AppText>
-      <FuelForm mode="edit" entry={loaded.entry} vehicleFuel={loaded.vehicleFuel} onSaved={done} onDeleted={done} />
+      <EditInHeader href={{ pathname: '/rifornimento/modifica/[id]', params: { id: entry.id } }} />
+      <Card>
+        <View style={styles.titleRow}>
+          <FuelBubble fuel={entry.fuel} size={48} />
+          <AppText variant="title" style={styles.flex}>
+            {FUEL_KIND_LABELS[entry.fuel]}
+          </AppText>
+        </View>
+        {rows.map(([label, value]) => (
+          <View key={label} style={styles.dataRow}>
+            <AppText variant="label">{label}</AppText>
+            <AppText style={styles.value}>{value}</AppText>
+          </View>
+        ))}
+        {entry.missedPrevious ? <AppText variant="caption">Dopo un rifornimento saltato: il calcolo dei consumi riparte da qui.</AppText> : null}
+        {entry.notes ? (
+          <View style={styles.notes}>
+            <AppText variant="label">Note</AppText>
+            <AppText>{entry.notes}</AppText>
+          </View>
+        ) : null}
+      </Card>
+      <Button label="Elimina rifornimento" icon="delete" variant="danger" onPress={remove} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.sm },
+  flex: { flex: 1 },
+  dataRow: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: 2 },
+  value: { flex: 1, textAlign: 'right' },
+  notes: { gap: SPACING.xs, marginTop: SPACING.sm },
+});

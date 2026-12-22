@@ -61,11 +61,11 @@ export function FuelBubble({ fuel, size }: { fuel: FuelKind; size?: number }) {
 
 /**
  * Cerchio di una categoria dei costi: quello della categoria di intervento o del tipo di
- * scadenza; il carburante ha la pompa di benzina.
+ * scadenza; il carburante ha la pompa di benzina, verde come la benzina nei Rifornimenti.
  */
 export function CostBubble({ category, size }: { category: CostCategory; size?: number }) {
   const palette = usePalette();
-  if (category === 'carburante') return <IconBubble icon="local_gas_station" color={palette.accents.indigo} size={size} />;
+  if (category === 'carburante') return <IconBubble icon="local_gas_station" color={palette.accents[FUEL_ACCENTS.benzina]} size={size} />;
   if (category === 'assicurazione' || category === 'bollo' || category === 'revisione') {
     return <AdminBubble type={category} size={size} />;
   }

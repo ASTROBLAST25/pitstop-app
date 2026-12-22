@@ -9,6 +9,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
+import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { FilterChips, PeriodDialog, ResultsBar, SearchBox } from '@/components/list-filters';
 import { AppText, Icon } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
@@ -36,6 +37,7 @@ export default function InterventionsScreen() {
   const [records, setRecords] = useState<ServiceListItem[] | null>(null);
   const [filters, setFilters] = useState<ServiceFilters>(NO_SERVICE_FILTERS);
   const [periodOpen, setPeriodOpen] = useState(false);
+  const addButton = useAddButton(selectedVehicle?.id ?? null);
 
   const vehicleId = selectedVehicle?.id ?? null;
   useFocusEffect(
@@ -81,6 +83,7 @@ export default function InterventionsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <SectionList
+        {...addButton.listProps}
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
@@ -141,13 +144,7 @@ export default function InterventionsScreen() {
           </View>
         }
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Nuovo intervento"
-        onPress={() => router.push('/intervento/nuovo')}
-        style={({ pressed }) => [styles.fab, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
-        <Icon name="add" size={30} color={palette.onPrimary} />
-      </Pressable>
+      <AddButton label="Nuovo intervento" href="/intervento/nuovo" hidden={addButton.hidden} />
       <PeriodDialog
         visible={periodOpen}
         initial={active.period}
@@ -183,8 +180,14 @@ function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] })
       <View style={styles.rowText}>
         <AppText numberOfLines={1}>{item.title}</AppText>
         <AppText variant="caption" numberOfLines={1}>
-          {details}
+          {`${formatDate(item.date)} · ${formatKm(item.km)}`}
         </AppText>
+        {/* L'officina su una riga sua: accanto a data e km era quasi sempre tagliata (22/12/2026). */}
+        {item.workshop ? (
+          <AppText variant="caption" numberOfLines={2}>
+            {item.workshop}
+          </AppText>
+        ) : null}
         {foundText ? (
           <AppText variant="caption" color={palette.primary} numberOfLines={2}>
             {foundText}
@@ -205,7 +208,7 @@ function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] })
 }
 
 const styles = StyleSheet.create({
-  list: { padding: SPACING.lg, paddingBottom: 96 },
+  list: { padding: SPACING.lg, paddingBottom: ADD_BUTTON_SPACE },
   filters: { gap: SPACING.sm, marginBottom: SPACING.sm },
   sectionHeader: {
     flexDirection: 'row',
@@ -229,15 +232,4 @@ const styles = StyleSheet.create({
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.xl },
   emptyList: { alignItems: 'center', gap: SPACING.md, paddingTop: SPACING.xxl, paddingHorizontal: SPACING.xl },
   center: { textAlign: 'center' },
-  fab: {
-    position: 'absolute',
-    right: SPACING.xl,
-    bottom: SPACING.xl,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-  },
 });

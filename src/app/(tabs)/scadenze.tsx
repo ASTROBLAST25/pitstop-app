@@ -15,6 +15,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { confirm, notify } from '@/components/confirm';
 import { DueLine, NextDueCard, openDue } from '@/components/due-row';
 import { UndatedCard } from '@/components/undated-card';
@@ -42,6 +43,7 @@ export default function DeadlinesScreen() {
   const { dues, error } = useVehicleDues(vehicleId);
   const [creating, setCreating] = useState(false);
   const [overdueOpen, setOverdueOpen] = useState(false);
+  const addButton = useAddButton(selectedVehicle?.id ?? null);
   const { apri } = useLocalSearchParams<{ apri?: string }>();
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export default function DeadlinesScreen() {
     const ok = await confirm(
       'Creare le scadenze proposte?',
       `Creo le ${proposed.length} scadenze di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
-        "e quelle con una data che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le altre le aggiungi con «+ Nuova scadenza».",
+        "e quelle con una data che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le altre le aggiungi con il pulsante «+».",
       { confirmLabel: 'Crea' },
     );
     if (!ok) return;
@@ -105,102 +107,104 @@ export default function DeadlinesScreen() {
   };
 
   return (
-    <Screen>
-      {kmOld ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/km')}
-          style={[styles.strip, { backgroundColor: palette.surfaceAlt, borderColor: palette.warning }]}>
-          <Icon name="speed" size={20} color={palette.warning} />
-          <AppText style={styles.flex}>Aggiorna i km per stimare meglio</AppText>
-          <Icon name="chevron_right" color={palette.textSecondary} />
-        </Pressable>
-      ) : null}
+    <View style={styles.flex}>
+      <Screen listProps={addButton.listProps} bottomSpace={ADD_BUTTON_SPACE}>
+        {kmOld ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/km')}
+            style={[styles.strip, { backgroundColor: palette.surfaceAlt, borderColor: palette.warning }]}>
+            <Icon name="speed" size={20} color={palette.warning} />
+            <AppText style={styles.flex}>Aggiorna i km per stimare meglio</AppText>
+            <Icon name="chevron_right" color={palette.textSecondary} />
+          </Pressable>
+        ) : null}
 
-      {!hasPlans && proposed.length > 0 ? (
-        <Card>
-          <AppText variant="subtitle">Scadenze proposte</AppText>
-          <AppText color={palette.textSecondary}>
-            {`Questo veicolo non ha ancora scadenze. Posso creare quelle di base per un'auto ${fuelLabel}: il tagliando, quello che si fa ogni volta e, se c'è, la cinghia.`}
-          </AppText>
-          <Button
-            label={creating ? 'Creo…' : 'Crea le scadenze proposte'}
-            icon="playlist_add"
-            onPress={createProposed}
-            disabled={creating}
-          />
-        </Card>
-      ) : null}
-
-      {next ? (
-        <View>
-          {/* Il titolo più staccato dal riquadro sotto (scelta dell'utente del 13/12/2026). */}
-          <SectionTitle style={styles.nextTitle}>Prossima</SectionTitle>
-          <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
-            {overdue.length > 0 ? (
-              <View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: overdueOpen }}
-                  onPress={() => setOverdueOpen((o) => !o)}
-                  style={styles.more}>
-                  <AppText color={palette.danger} style={[styles.bold, styles.flex]}>
-                    {overdue.length === 1 ? "e un'altra scaduta" : `e altre ${overdue.length} scadute`}
-                  </AppText>
-                  <Icon name={overdueOpen ? 'expand_less' : 'expand_more'} color={palette.danger} />
-                </Pressable>
-                {overdueOpen
-                  ? overdue.map((due) => (
-                      <DueLine
-                        key={`${due.kind}-${due.id}`}
-                        due={due}
-                        today={dues.today}
-                        onPress={() => openDue(due, selectedVehicle.id)}
-                      />
-                    ))
-                  : null}
-              </View>
-            ) : null}
-          </NextDueCard>
-        </View>
-      ) : null}
-
-      {later.length > 0 ? (
-        <View>
-          <SectionTitle>Dopo</SectionTitle>
-          {later.map((due) => (
-            <DueLine key={`${due.kind}-${due.id}`} due={due} today={dues.today} onPress={() => openDue(due, selectedVehicle.id)} />
-          ))}
-        </View>
-      ) : null}
-
-      {!next && !undated ? (
-        <AppText color={palette.textSecondary}>
-          Nessuna scadenza. Aggiungine una con «+ Nuova scadenza»: a km o a tempo (per esempio il cambio dell&apos;olio
-          ogni 15.000 km) o con una data, come assicurazione, bollo e revisione.
-        </AppText>
-      ) : null}
-
-      {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="scadenze" /> : null}
-
-      {/* Un solo pulsante per tutto quello che si vuole ricordare (scelta dell'utente del 17/12/2026). */}
-      <Button label="Nuova scadenza" icon="add" variant="secondary" onPress={() => router.push('/piano/aggiungi')} />
-
-      {dues.inactivePlans.length > 0 ? (
-        <View>
-          <SectionTitle>In pausa</SectionTitle>
-          {dues.inactivePlans.map((plan) => (
-            <ListRow
-              key={plan.id}
-              icon={planIcon(plan, categoryOf)}
-              title={plan.name}
-              subtitle={`${describeInterval(plan)} · in pausa`}
-              onPress={() => router.push({ pathname: '/piano/[id]', params: { id: plan.id } })}
+        {!hasPlans && proposed.length > 0 ? (
+          <Card>
+            <AppText variant="subtitle">Scadenze proposte</AppText>
+            <AppText color={palette.textSecondary}>
+              {`Questo veicolo non ha ancora scadenze. Posso creare quelle di base per un'auto ${fuelLabel}: il tagliando, quello che si fa ogni volta e, se c'è, la cinghia.`}
+            </AppText>
+            <Button
+              label={creating ? 'Creo…' : 'Crea le scadenze proposte'}
+              icon="playlist_add"
+              onPress={createProposed}
+              disabled={creating}
             />
-          ))}
-        </View>
-      ) : null}
-    </Screen>
+          </Card>
+        ) : null}
+
+        {next ? (
+          <View>
+            {/* Il titolo più staccato dal riquadro sotto (scelta dell'utente del 13/12/2026). */}
+            <SectionTitle style={styles.nextTitle}>Prossima</SectionTitle>
+            <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
+              {overdue.length > 0 ? (
+                <View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: overdueOpen }}
+                    onPress={() => setOverdueOpen((o) => !o)}
+                    style={styles.more}>
+                    <AppText color={palette.danger} style={[styles.bold, styles.flex]}>
+                      {overdue.length === 1 ? "e un'altra scaduta" : `e altre ${overdue.length} scadute`}
+                    </AppText>
+                    <Icon name={overdueOpen ? 'expand_less' : 'expand_more'} color={palette.danger} />
+                  </Pressable>
+                  {overdueOpen
+                    ? overdue.map((due) => (
+                        <DueLine
+                          key={`${due.kind}-${due.id}`}
+                          due={due}
+                          today={dues.today}
+                          onPress={() => openDue(due, selectedVehicle.id)}
+                        />
+                      ))
+                    : null}
+                </View>
+              ) : null}
+            </NextDueCard>
+          </View>
+        ) : null}
+
+        {later.length > 0 ? (
+          <View>
+            <SectionTitle>Dopo</SectionTitle>
+            {later.map((due) => (
+              <DueLine key={`${due.kind}-${due.id}`} due={due} today={dues.today} onPress={() => openDue(due, selectedVehicle.id)} />
+            ))}
+          </View>
+        ) : null}
+
+        {!next && !undated ? (
+          <AppText color={palette.textSecondary}>
+            Nessuna scadenza. Tocca + per aggiungerne una: a km o a tempo (per esempio il cambio dell&apos;olio
+            ogni 15.000 km) o con una data, come assicurazione, bollo e revisione.
+          </AppText>
+        ) : null}
+
+        {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="scadenze" /> : null}
+
+        {dues.inactivePlans.length > 0 ? (
+          <View>
+            <SectionTitle>In pausa</SectionTitle>
+            {dues.inactivePlans.map((plan) => (
+              <ListRow
+                key={plan.id}
+                icon={planIcon(plan, categoryOf)}
+                title={plan.name}
+                subtitle={`${describeInterval(plan)} · in pausa`}
+                onPress={() => router.push({ pathname: '/piano/[id]', params: { id: plan.id } })}
+              />
+            ))}
+          </View>
+        ) : null}
+      </Screen>
+      {/* Un solo pulsante per tutto quello che si vuole ricordare (17/12/2026), tondo come nelle altre
+          schede (22/12/2026; prima «+ Nuova scadenza» in fondo all'elenco). */}
+      <AddButton label="Nuova scadenza" href="/piano/aggiungi" hidden={addButton.hidden} />
+    </View>
   );
 }
 

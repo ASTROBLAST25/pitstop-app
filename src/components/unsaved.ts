@@ -49,6 +49,7 @@ export function useUnsavedGuard(
       confirmLabel: 'Esci',
       cancelLabel: 'Resta',
       tone: 'warning',
+      preferCancel: true,
     }).then((leave) => {
       if (!leave) return;
       setReleased(true);

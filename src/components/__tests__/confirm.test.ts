@@ -21,6 +21,13 @@ describe('finestre di PitStop', () => {
     expect(getDialogState().dialogs).toEqual([]);
   });
 
+  it('«Resta» in evidenza: toccarlo vale come Annulla, «Esci» conferma', async () => {
+    const leave = confirm('Uscire senza salvare?', 'x', { confirmLabel: 'Esci', cancelLabel: 'Resta', tone: 'warning', preferCancel: true });
+    expect(top()).toMatchObject({ preferCancel: true, cancelLabel: 'Resta', confirmLabel: 'Esci' });
+    answerDialog(top().id, false);
+    await expect(leave).resolves.toBe(false);
+  });
+
   it('i messaggi vanno in coda, uno dopo l’altro, con l’icona del loro tono', () => {
     notify('Salvataggio non riuscito', 'x');
     notify('Controlla i dati', 'y', 'warning');

@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { DocumentRow } from '@/components/document-row';
+import { EditInHeader } from '@/components/header-buttons';
 import { PhotoThumb } from '@/components/photo-thumb';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
@@ -120,6 +121,7 @@ export default function ServiceDetailScreen() {
 
   return (
     <Screen>
+      <EditInHeader href={{ pathname: '/intervento/modifica/[id]', params: { id: record.id } }} />
       <Card>
         <View style={styles.titleRow}>
           <CategoryBubble category={record.category} size={48} />
@@ -164,7 +166,7 @@ export default function ServiceDetailScreen() {
             ))}
           </View>
         ) : (
-          <AppText variant="caption">Nessuna foto. Puoi aggiungerle con «Modifica».</AppText>
+          <AppText variant="caption">Nessuna foto. Puoi aggiungerle con la matita in alto.</AppText>
         )}
       </Card>
 
@@ -186,15 +188,7 @@ export default function ServiceDetailScreen() {
         </Card>
       ) : null}
 
-      <View style={{ gap: SPACING.sm }}>
-        <Button
-          label="Modifica"
-          icon="edit"
-          variant="secondary"
-          onPress={() => router.push({ pathname: '/intervento/modifica/[id]', params: { id: record.id } })}
-        />
-        <Button label="Elimina intervento" icon="delete" variant="danger" onPress={remove} />
-      </View>
+      <Button label="Elimina intervento" icon="delete" variant="danger" onPress={remove} />
     </Screen>
   );
 }

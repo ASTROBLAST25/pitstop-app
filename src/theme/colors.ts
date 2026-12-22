@@ -33,6 +33,8 @@ export interface Palette {
   surface: string;
   surfaceAlt: string;
   border: string;
+  /** Bordo dei campi da compilare: più scuro di `border`, contrasto almeno 3 a 1 (22/12/2026). */
+  fieldBorder: string;
   text: string;
   textSecondary: string;
   primary: string;
@@ -50,6 +52,7 @@ export const LIGHT: Palette = {
   surface: '#FFFFFF',
   surfaceAlt: '#E7ECF3',
   border: '#D3DAE4',
+  fieldBorder: '#7F8A9A',
   text: '#111827',
   textSecondary: '#4B5563',
   primary: '#1F5FAF',
@@ -77,6 +80,7 @@ export const DARK: Palette = {
   surface: '#1A1F27',
   surfaceAlt: '#252C36',
   border: '#343D4A',
+  fieldBorder: '#6B7686',
   text: '#F3F4F6',
   textSecondary: '#AEB6C2',
   primary: '#7FB2F0',

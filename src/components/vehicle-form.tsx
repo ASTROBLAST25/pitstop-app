@@ -39,7 +39,7 @@ import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
@@ -353,7 +353,7 @@ export function VehicleForm(props: Props) {
         />
       </Card>
 
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </View>
   );
 }

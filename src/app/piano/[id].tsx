@@ -1,8 +1,8 @@
 /**
  * Manutenzione: dettaglio (SPEC.md §6.2, S6).
- * Stato e spiegazione del calcolo ("Scade il 15/03/2027 o a 212.000 km; stima per i km: 18/08/2029"),
- * storico degli interventi collegati; in fondo Modifica, Disattiva/Attiva, Elimina.
- * Dal 09/12/2026 (scelte dell'utente): il modulo si apre a parte con «Modifica» (piano/modifica/[id]),
+ * Stato e spiegazione del calcolo ("Scade il 15/03/2027 o a 212.000 km"; con la stima dei km se arriva prima),
+ * storico degli interventi collegati; in fondo le azioni meno usate (tagliando, pausa) ed Elimina.
+ * Dal 09/12/2026 (scelte dell'utente): il modulo si apre a parte con la matita (piano/modifica/[id]),
  * come per gli interventi; niente più «Aggiungi al calendario» (la data di una manutenzione si sposta
  * con i km e il calendario manderebbe un secondo avviso: resta solo nelle scadenze).
  * Dal 09/12/2026, se l'auto ha il tagliando: "Metti nel tagliando" / "Togli dal tagliando".
@@ -13,7 +13,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
 import { StatusBadge } from '@/components/due-row';
-import { AppText, Button, Card, ListRow, Screen } from '@/components/ui';
+import { EditInHeader } from '@/components/header-buttons';
+import { ActionList, AppText, Button, Card, ListRow, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { loadVehicleDues, type PlanDue } from '@/db/dues';
 import {
@@ -163,6 +164,7 @@ export default function PlanScreen() {
 
   return (
     <Screen>
+      <EditInHeader href={{ pathname: '/piano/modifica/[id]', params: { id: plan.id } }} />
       <Card>
         <View style={styles.titleRow}>
           <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} icon={plan.icon} size={48} />
@@ -191,15 +193,6 @@ export default function PlanScreen() {
         />
       ) : null}
 
-      {loaded.tagliando && plan.serviceSlot !== 'tagliando' ? (
-        <Button
-          label={inTagliando ? 'Togli dal tagliando' : 'Metti nel tagliando'}
-          icon={inTagliando ? 'remove_circle_outline' : 'add_circle_outline'}
-          variant="secondary"
-          onPress={moveTagliando}
-        />
-      ) : null}
-
       <Card style={{ gap: SPACING.xs }}>
         <AppText variant="subtitle">{`Interventi collegati (${history.length})`}</AppText>
         {history.length === 0 ? (
@@ -219,17 +212,23 @@ export default function PlanScreen() {
         )}
       </Card>
 
-      <Button
-        label="Modifica"
-        icon="edit"
-        variant="secondary"
-        onPress={() => router.push({ pathname: '/piano/modifica/[id]', params: { id: plan.id } })}
-      />
-      <Button
-        label={plan.active ? 'Metti in pausa' : 'Riprendi'}
-        icon={plan.active ? 'pause_circle' : 'play_circle'}
-        variant="secondary"
-        onPress={toggleActive}
+      <ActionList
+        actions={[
+          ...(loaded.tagliando && plan.serviceSlot !== 'tagliando'
+            ? [
+                {
+                  label: inTagliando ? 'Togli dal tagliando' : 'Metti nel tagliando',
+                  icon: inTagliando ? ('remove_circle_outline' as const) : ('add_circle_outline' as const),
+                  onPress: moveTagliando,
+                },
+              ]
+            : []),
+          {
+            label: plan.active ? 'Metti in pausa' : 'Riprendi',
+            icon: plan.active ? 'pause_circle' : 'play_circle',
+            onPress: toggleActive,
+          },
+        ]}
       />
       <Button label="Elimina la scadenza" icon="delete" variant="danger" onPress={remove} />
     </Screen>

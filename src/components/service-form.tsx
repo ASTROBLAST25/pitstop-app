@@ -14,7 +14,7 @@
  *   file di Android; come le foto restano temporanei finché non si salva.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { listPlans, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
@@ -91,7 +91,7 @@ import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
 import { RepeatReminder } from './repeat-reminder';
 import { dueThisTime, type TagliandoContext } from './tagliando-plans';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Button, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
 /**
@@ -142,6 +142,7 @@ function errorMessage(error: unknown): string {
 export function ServiceForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const { categories, vehicles } = useAppState();
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
   const fuel = vehicles.find((v) => v.id === vehicleId)?.fuelType ?? null;
@@ -530,35 +531,42 @@ export function ServiceForm(props: Props) {
       />
 
       <Card style={{ gap: SPACING.lg }}>
-        <DateField
-          label="Data"
-          required
-          clearable={false}
-          value={draft.date}
-          onChange={changeDate}
-          maximumDate={today()}
-          error={errors.date}
-        />
-        <TextField
-          label="Km"
-          required
-          value={draft.kmText}
-          onChangeText={(t) => {
-            setKmTouched(true);
-            update('kmText', t);
-          }}
-          error={errors.kmText}
-          keyboardType="number-pad"
-          placeholder="Es. 193000"
-          hint={
-            isPastDate
+        {/* Data e km affiancati, costo subito sotto (scelta dell'utente del 22/12/2026): insieme si
+            vedono senza scorrere. Con i caratteri molto grandi vanno uno sotto l'altro. */}
+        <View style={{ gap: SPACING.xs }}>
+          <View style={styles.pair}>
+            <View style={[styles.half, { flexBasis: HALF_MIN_WIDTH * fontScale }]}>
+              <DateField
+                label="Data"
+                required
+                clearable={false}
+                value={draft.date}
+                onChange={changeDate}
+                maximumDate={today()}
+                error={errors.date}
+              />
+            </View>
+            <View style={[styles.half, { flexBasis: HALF_MIN_WIDTH * fontScale }]}>
+              <TextField
+                label="Km"
+                required
+                value={draft.kmText}
+                onChangeText={(t) => {
+                  setKmTouched(true);
+                  update('kmText', t);
+                }}
+                error={errors.kmText}
+                keyboardType="number-pad"
+                placeholder="Es. 193000"
+              />
+            </View>
+          </View>
+          <AppText variant="caption">
+            {isPastDate
               ? `Scrivi i km che segnava il contachilometri il ${formatDate(draft.date as string)}.`
-              : "I km segnati sul contachilometri il giorno dell'intervento."
-          }
-        />
-      </Card>
-
-      <Card style={{ gap: SPACING.lg }}>
+              : "I km segnati sul contachilometri il giorno dell'intervento."}
+          </AppText>
+        </View>
         <TextField
           label="Costo (€)"
           value={draft.costText}
@@ -568,6 +576,9 @@ export function ServiceForm(props: Props) {
           placeholder="Es. 280,00"
           hint="Facoltativo."
         />
+      </Card>
+
+      <Card style={{ gap: SPACING.lg }}>
         <View style={{ gap: SPACING.sm }}>
           <TextField
             label="Officina"
@@ -688,9 +699,8 @@ export function ServiceForm(props: Props) {
         )}
       </Card>
 
-      <Button
+      <SaveButton
         label={saving ? 'Salvataggio…' : processing ? 'Attendi la foto…' : 'Salva'}
-        icon="check"
         onPress={save}
         disabled={saving || processing || picking}
       />
@@ -698,7 +708,12 @@ export function ServiceForm(props: Props) {
   );
 }
 
+/** Larghezza minima di data e km affiancati: sotto questa vanno uno sotto l'altro. */
+const HALF_MIN_WIDTH = 125;
+
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  half: { flexGrow: 1, flexShrink: 1 },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   suggestion: {
     borderWidth: StyleSheet.hairlineWidth,

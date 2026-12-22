@@ -89,7 +89,6 @@ export default function CostsScreen() {
   const summary = yearCosts(entries, year);
   const compared = compareWithPreviousYear(entries, year, todayIso);
   const totals = yearTotals(entries, chartLastYear(year, range));
-  const scopeLabel = showAll ? 'tutti i veicoli' : selectedVehicle.name;
   const maxCategory = summary.categories[0]?.cents ?? 0;
 
   return (
@@ -123,7 +122,8 @@ export default function CostsScreen() {
           />
         ) : null}
         <View style={styles.total}>
-          <AppText variant="caption">{`Totale ${year} · ${scopeLabel}`}</AppText>
+          {/* Anno e auto sono già scritti sopra: qui non si ripetono (22/12/2026). */}
+          <AppText variant="caption">{selectedVehicle ? 'Totale' : 'Totale di tutti i veicoli'}</AppText>
           <AppText variant="big">{formatEuro(summary.totalCents)}</AppText>
           {summary.count > 0 ? (
             <AppText variant="caption">{`${summary.count} ${summary.count === 1 ? 'spesa' : 'spese'}`}</AppText>

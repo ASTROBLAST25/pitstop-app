@@ -103,8 +103,6 @@ export interface VehicleDues {
   undated: { plans: number; deadlines: number };
   /** Km non aggiornati da più di 30 giorni. */
   kmStale: boolean;
-  /** Ci sono piani a km attivi ma la media non è disponibile. */
-  needsRate: boolean;
 }
 
 export const URGENT: readonly DueStatus[] = ['scaduto', 'probabile', 'in_arrivo'];
@@ -196,7 +194,6 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
     grouped,
     undated: { plans: undatedPlans, deadlines: undatedDeadlines },
     kmStale: lastReadingDate !== null && daysBetween(lastReadingDate, today) > STALE_KM_DAYS,
-    needsRate: plans.some((p) => p.plan.intervalKm !== null) && (km.rate === null || km.rate.kmPerDay <= 0),
   };
 }
 

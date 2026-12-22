@@ -492,7 +492,10 @@ export function describePlan(schedule: PlanSchedule, today: IsoDate): string {
   }
 }
 
-/** Spiegazione del calcolo: "Scade il 15/03/2027 o a 212.000 km; stima km: 18/08/2029". */
+/**
+ * Spiegazione del calcolo: "Scade il 15/03/2027 o a 212.000 km; stima per i km: 18/01/2027".
+ * La stima dei km si scrive solo se arriva prima della data: dopo, non cambia quando scade (22/12/2026).
+ */
 export function explainPlan(schedule: PlanSchedule): string {
   if (schedule.status === 'da_completare') {
     return "Per calcolare la scadenza serve l'ultima esecuzione (data e, se il lavoro è a km, i km).";
@@ -503,7 +506,9 @@ export function explainPlan(schedule: PlanSchedule): string {
   let text = `Scade ${parts.join(' o ')}`;
   if (schedule.dueKm !== null) {
     text += schedule.estDueDate
-      ? `; stima per i km: ${formatDate(schedule.estDueDate)}`
+      ? schedule.dueDate === null || schedule.estDueDate < schedule.dueDate
+        ? `; stima per i km: ${formatDate(schedule.estDueDate)}`
+        : ''
       : schedule.kmLeft !== null && schedule.kmLeft <= 0
         ? '; km già raggiunti'
         : '. Aggiorna i km di tanto in tanto: così ti dirò anche quando ci arrivi';

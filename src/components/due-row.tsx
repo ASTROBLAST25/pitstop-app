@@ -60,8 +60,8 @@ export function openDue(due: NextDue, vehicleId: string): void {
 
 /**
  * Riga compatta della scheda Scadenze (v1.1, SPEC.md P43): icona piccola, nome, sotto quanto manca
- * e la data ("tra 23 giorni · 01/01/2027 o tra 8.000 km"), a destra il pallino dello stato.
- * Niente etichetta e niente barra. Il tagliando ha la freccia: apre la sua pagina.
+ * e la data ("tra 23 giorni · 01/01/2027 o tra 8.000 km"). Lo stato: pallino verde se è a posto,
+ * altrimenti scritto (prima era solo il colore del pallino, 22/12/2026). La freccia: si apre.
  */
 export function DueLine({
   due,
@@ -79,7 +79,8 @@ export function DueLine({
   const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
   const summary = subtitle ?? nextDueSummary(due, today);
   const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
-  const status = statusLabel(due.status, { feminine: due.kind === 'scadenza' && adminFeminine(due.deadline.type), dueToday });
+  const feminine = due.kind === 'scadenza' && adminFeminine(due.deadline.type);
+  const status = statusLabel(due.status, { feminine, dueToday });
   return (
     <Pressable
       accessibilityRole="button"
@@ -101,10 +102,15 @@ export function DueLine({
         <AppText style={styles.title} numberOfLines={2}>
           {title}
         </AppText>
+        {due.status === 'ok' ? null : (
+          <View style={styles.badgeRow}>
+            <StatusBadge status={due.status} feminine={feminine} dueToday={dueToday} />
+          </View>
+        )}
         <AppText variant="caption">{summary}</AppText>
       </View>
-      <StatusDot status={due.status} />
-      {due.kind === 'tagliando' ? <Icon name="chevron_right" color={palette.textSecondary} /> : null}
+      {due.status === 'ok' ? <StatusDot status={due.status} /> : null}
+      <Icon name="chevron_right" color={palette.textSecondary} />
     </Pressable>
   );
 }
@@ -199,6 +205,7 @@ const styles = StyleSheet.create({
   nextHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   flex: { flex: 1 },
   badge: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: SPACING.sm, paddingVertical: 1 },
+  badgeRow: { flexDirection: 'row' },
   badgeText: { fontWeight: '600' },
   text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },

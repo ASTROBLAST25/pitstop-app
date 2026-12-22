@@ -41,7 +41,7 @@ import { SPACING } from '@/theme/colors';
 import { notify } from './confirm';
 import { DateField } from './date-field';
 import { TYRE_DATE_HINTS, TYRE_NOTES_PLACEHOLDER, TyreSection } from './tyre-form';
-import { AppText, Button, Card, ChoiceField, TextField } from './ui';
+import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
@@ -307,7 +307,7 @@ export function DeadlineForm(props: Props) {
         </Card>
       ) : null}
 
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving || !type} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving || !type} />
     </View>
   );
 }

@@ -29,6 +29,8 @@ export interface DialogRequest {
   destructive: boolean;
   /** Il pulsante che annulla (di solito "Annulla"). */
   cancelLabel?: string;
+  /** In evidenza il pulsante che annulla (es. «Resta»): l'altro farebbe perdere qualcosa. */
+  preferCancel?: boolean;
   resolve: (confirmed: boolean) => void;
 }
 
@@ -96,7 +98,14 @@ function push(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> 
 export function confirm(
   title: string,
   message: string,
-  options: { confirmLabel?: string; cancelLabel?: string; destructive?: boolean; tone?: 'warning'; icon?: IconName } = {},
+  options: {
+    confirmLabel?: string;
+    cancelLabel?: string;
+    destructive?: boolean;
+    tone?: 'warning';
+    icon?: IconName;
+    preferCancel?: boolean;
+  } = {},
 ): Promise<boolean> {
   const destructive = options.destructive ?? false;
   const tone: DialogTone = destructive ? 'danger' : (options.tone ?? 'question');
@@ -108,6 +117,7 @@ export function confirm(
     icon,
     confirmLabel: options.confirmLabel ?? 'Conferma',
     cancelLabel: options.cancelLabel,
+    preferCancel: options.preferCancel,
     destructive,
   });
 }

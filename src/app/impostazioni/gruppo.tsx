@@ -19,7 +19,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { ColorPicker } from '@/components/icon-picker';
-import { AppText, Button, Card, Icon, Screen, TextField, type IconName } from '@/components/ui';
+import { AppText, Button, Card, Icon, SaveButton, Screen, TextField, type IconName } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { CategoryBubble, IconBubble } from '@/components/visuals';
 import {
@@ -327,7 +327,7 @@ export default function GroupScreen() {
       {editing && use ? (
         <AppText variant="caption" style={styles.center}>{`Usato da: ${describeCategoryUse(use.services, use.plans)}.`}</AppText>
       ) : null}
-      <Button label={groupKey ? 'Salva' : 'Aggiungi il gruppo'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={groupKey ? 'Salva' : 'Aggiungi il gruppo'} onPress={save} disabled={saving} />
       {builtInKey && defaults && changed ? (
         <Button
           label="Ripristina com'era"

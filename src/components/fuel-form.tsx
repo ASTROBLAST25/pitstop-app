@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { checkFuelKm, deleteFuelEntry, listStations, saveFuelEntry } from '@/db/fuel';
+import { checkFuelKm, listStations, saveFuelEntry } from '@/db/fuel';
 import { getCurrentKm } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
@@ -37,12 +37,12 @@ import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
-import { AppText, Button, Card, CheckRow, ChoiceField, TextField } from './ui';
+import { AppText, Card, CheckRow, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
 type Props =
   | { mode: 'create'; vehicleId: string; vehicleFuel: FuelType; onSaved: (id: string) => void }
-  | { mode: 'edit'; entry: FuelEntry; vehicleFuel: FuelType; onSaved: (id: string) => void; onDeleted: () => void };
+  | { mode: 'edit'; entry: FuelEntry; vehicleFuel: FuelType; onSaved: (id: string) => void };
 
 /** 3512 → "35,12"; 2850 → "28,50". */
 function decimalText(hundredths: number): string {
@@ -159,27 +159,6 @@ export function FuelForm(props: Props) {
       props.onSaved(id);
     } catch (error) {
       notify('Salvataggio non riuscito', errorMessage(error));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const remove = async () => {
-    if (props.mode !== 'edit' || saving) return;
-    const ok = await confirm(
-      'Eliminare il rifornimento?',
-      `Il rifornimento del ${formatDate(props.entry.date)} verrà cancellato, insieme alla sua lettura dei km. L'operazione non si può annullare.`,
-      { confirmLabel: 'Elimina', destructive: true },
-    );
-    if (!ok) return;
-    setSaving(true);
-    try {
-      await deleteFuelEntry(db, props.entry.id);
-      allowExit();
-      setDirty(false);
-      props.onDeleted();
-    } catch (error) {
-      notify('Eliminazione non riuscita', errorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -315,10 +294,7 @@ export function FuelForm(props: Props) {
         />
       </Card>
 
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
-      {props.mode === 'edit' ? (
-        <Button label="Elimina rifornimento" icon="delete" variant="danger" onPress={remove} disabled={saving} />
-      ) : null}
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </View>
   );
 }

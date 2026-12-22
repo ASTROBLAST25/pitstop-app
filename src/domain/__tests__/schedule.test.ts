@@ -106,7 +106,7 @@ describe('CA-03: piano esempio A (arriva prima la scadenza a tempo)', () => {
 
   it('spiegazione del calcolo come nella scheda del piano', () => {
     expect(explainPlan(computePlanSchedule(rule, base, km, '2026-12-01'))).toBe(
-      'Scade il 15/03/2027 o a 212.000 km; stima per i km: 18/08/2029.',
+      'Scade il 15/03/2027 o a 212.000 km.',
     );
   });
 
@@ -123,6 +123,12 @@ describe('CA-04: piano esempio B (arrivano prima i km)', () => {
   const base = manual('2026-06-10', 186_600);
   const readings = [r('2025-12-01', 175_100), r('2026-12-01', 197_000)];
   const km = kmContext(readings);
+
+  it('la spiegazione dice la stima dei km, perché arriva prima della data', () => {
+    expect(explainPlan(computePlanSchedule(rule, base, km, '2026-12-01'))).toBe(
+      'Scade il 10/06/2027 o a 201.600 km; stima per i km: 16/02/2027.',
+    );
+  });
 
   it('media 60 km/giorno; D_k, D_kpre e D_eff', () => {
     expect(km.kmPerDay).toBeCloseTo(60, 10);

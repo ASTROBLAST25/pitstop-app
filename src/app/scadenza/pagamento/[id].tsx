@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 
 import { confirm, notify, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
-import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
+import { AppText, Card, SaveButton, Screen, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { getDeadline, getNextOpenDeadline, updatePayment } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
@@ -168,7 +168,7 @@ export default function EditPaymentScreen() {
           />
         )}
       </Card>
-      <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
+      <SaveButton label={saving ? 'Salvataggio…' : 'Salva'} onPress={save} disabled={saving} />
     </Screen>
   );
 }

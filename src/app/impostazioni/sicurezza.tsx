@@ -5,7 +5,7 @@
 import { useState } from 'react';
 
 import { notify } from '@/components/confirm';
-import { AppText, Card, CheckRow, ChoiceField, Screen } from '@/components/ui';
+import { AppText, Card, ChoiceField, Screen, SwitchRow } from '@/components/ui';
 import { lockDelayLabel, LOCK_DELAYS } from '@/domain/lock';
 import { useLock } from '@/security/lock';
 import { SPACING } from '@/theme/colors';
@@ -46,7 +46,7 @@ export default function SecurityScreen() {
   return (
     <Screen>
       <Card style={{ gap: SPACING.md }}>
-        <CheckRow
+        <SwitchRow
           label="Blocco con impronta o PIN"
           subtitle={lock.enabled ? 'Attivo' : 'Disattivo'}
           checked={lock.enabled}
