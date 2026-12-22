@@ -45,7 +45,7 @@ export default function WhatsNewScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {afterUpdate ? (
           <View style={styles.intro}>
-            <AppText variant="title">{`PitStop è aggiornata alla versione ${shortVersion(current)}`}</AppText>
+            <AppText variant="title">{`PitStop è aggiornata alla versione\u00a0${shortVersion(current)}`}</AppText>
             <AppText color={palette.textSecondary}>Ecco cosa c&apos;è di nuovo.</AppText>
           </View>
         ) : null}
