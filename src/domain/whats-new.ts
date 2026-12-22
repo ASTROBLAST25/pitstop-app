@@ -32,6 +32,59 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.6.0',
+    items: [
+      {
+        icon: 'school',
+        accent: 'blue',
+        title: "Un giro nell'app",
+        text: "Il tutorial è nuovo: ti mostra le schermate una cosa alla volta, con un'auto di esempio. Lo rivedi da Impostazioni → Informazioni, «Rivedi il tutorial».",
+      },
+      {
+        icon: 'show_chart',
+        accent: 'teal',
+        title: 'Storico dei km',
+        text: 'Tocca i km in Home: vedi il grafico, i km fatti ogni anno e ogni mese e tutte le letture. Quelle che sembrano sbagliate sono segnate «Da controllare».',
+      },
+      {
+        icon: 'campaign',
+        accent: 'pink',
+        title: "Il tuo anno con l'auto",
+        text: "Nei Costi tocca «Il tuo 2026»: km, spese, rifornimenti e consumo, da condividere come immagine senza targa. Il 31 dicembre ti arriva un avviso. Sotto le spese vedi anche il confronto con l'anno prima.",
+      },
+      {
+        icon: 'event',
+        accent: 'indigo',
+        title: 'Scadenze più semplici',
+        text: "Per aggiungerne una c'è solo il pulsante «+». Con «Ricordamelo di nuovo», in un nuovo intervento, la prossima si crea da sola. Se un avviso non ti serve per un po', «Metti in pausa».",
+      },
+      {
+        icon: 'build',
+        accent: 'brown',
+        title: 'Revisione tra gli interventi',
+        text: 'La revisione e il collaudo del serbatoio GPL ora si registrano anche come interventi, con km e costo, e nei Costi contano una volta sola.',
+      },
+      {
+        icon: 'verified_user',
+        accent: 'purple',
+        title: 'Correggi una scadenza già fatta',
+        text: 'Hai sbagliato data o importo? Apri la scadenza, tocca la riga nello Storico e poi «Modifica».',
+      },
+      {
+        icon: 'touch_app',
+        accent: 'sky',
+        title: 'Schermate più comode',
+        text: "Per modificare c'è la matita in alto a destra. Nei moduli «Salva» resta sempre in basso, e i rifornimenti si aprono in una pagina da leggere.",
+      },
+      {
+        icon: 'warning',
+        accent: 'brown',
+        title: 'I backup della 1.6 vanno aperti con la 1.6',
+        text: 'Per ripristinarli su un altro telefono, installa lì PitStop 1.6 o più nuova. «Crea backup e condividi» non conta più come backup fatto: valgono «Salva sul telefono» e Google Drive.',
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     items: [
       {
