@@ -68,7 +68,7 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         icon: 'verified_user',
         accent: 'purple',
         title: 'Correggi una scadenza già fatta',
-        text: 'Hai sbagliato data o importo? Apri la scadenza, tocca la riga nello Storico e poi «Modifica».',
+        text: 'Hai sbagliato data o importo? Apri la scadenza, tocca la riga nello Storico e poi la matita in alto.',
       },
       {
         icon: 'touch_app',
