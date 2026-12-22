@@ -161,7 +161,7 @@ export default function FuelPriceScreen() {
 
       <SectionTitle>Distributori</SectionTitle>
       <AppText variant="caption">
-        {`Prezzo medio del ${fuelLabel} pagato negli ultimi 12 mesi, dal più conveniente. Ci sono i distributori dove hai fatto almeno ${STATION_MIN_ENTRIES} rifornimenti.`}
+        {`Prezzo medio ${fuel === 'benzina' ? 'della' : 'del'} ${fuelLabel} pagato negli ultimi 12 mesi, dal più conveniente. Qui trovi i distributori dove hai fatto almeno ${STATION_MIN_ENTRIES} rifornimenti.`}
       </AppText>
       {stations.length > 0 ? (
         <View>
