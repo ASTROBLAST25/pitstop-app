@@ -1,26 +1,59 @@
+<div align="center">
+
+<img src=".github/readme/icona.svg" width="96" height="96" alt="Icona di PitStop">
+
 # PitStop
 
 La manutenzione dell'auto, senza dimenticare niente.
 
-[![Scarica l'app (APK)](https://img.shields.io/badge/Scarica_l'app-APK_per_Android-1F5FAF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ASTROBLAST25/pitstop-app/releases/latest)
-[![Sito di PitStop](https://img.shields.io/badge/Sito_di-PitStop-555555?style=for-the-badge)](https://astroblast25.github.io/)
+<a href="https://github.com/ASTROBLAST25/pitstop-app/releases/latest"><img src=".github/readme/pulsante-scarica.svg" height="60" alt="Scarica l'app (APK per Android)"></a>&nbsp;&nbsp;<a href="https://astroblast25.github.io/"><img src=".github/readme/pulsante-sito.svg" height="60" alt="Visita il sito di PitStop"></a>
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="https://astroblast25.github.io/screenshot/home.png" width="230" alt="Home: chilometri dell'auto, pulsanti rapidi e prossime scadenze"><br>Home</td>
+    <td align="center" width="33%"><img src="https://astroblast25.github.io/screenshot/scadenze.png" width="230" alt="Scadenze: assicurazione, bollo, revisione e tagliando con data e chilometri"><br>Scadenze</td>
+    <td align="center" width="33%"><img src="https://astroblast25.github.io/screenshot/costi.png" width="230" alt="Costi dell'anno divisi per gruppo"><br>Costi</td>
+  </tr>
+</table>
+
+<sub>Auto e dati di esempio.</sub>
+
+</div>
 
 PitStop è un'app Android gratuita, senza pubblicità, per tenere sotto controllo la manutenzione dei propri veicoli. È un progetto personale: non è sul Play Store e si installa da un file APK.
 
-- Sito: https://astroblast25.github.io/
-- Norme sulla privacy: https://astroblast25.github.io/privacy.html
-
 ## Cosa fa
 
-- Interventi fatti (tagliandi, gomme, riparazioni), con foto e costi.
-- Piani di manutenzione a km o a tempo, con la prossima scadenza calcolata.
-- Scadenze come bollo, assicurazione e revisione, con promemoria sul telefono.
-- Rifornimenti e consumi, riepilogo dei costi per anno.
-- Backup su file o, se lo vuoi, sul tuo Google Drive. Esportazione in CSV e PDF.
+- **Più veicoli**, ognuno con il suo storico.
+- **Interventi** (tagliandi, gomme, riparazioni) con costi, foto e file allegati, come la fattura o il preventivo.
+- **Piani di manutenzione** a km o a tempo, con la prossima scadenza calcolata.
+- **Scadenze** come bollo, assicurazione e revisione, con promemoria sul telefono.
+- **Rifornimenti e consumi**, con il riepilogo dei costi per anno.
+- **Widget** «Prossime scadenze» per la schermata del telefono.
+- **Blocco** con impronta o PIN, se lo vuoi.
+- **Backup** su file o sul tuo Google Drive. Esportazione in CSV e PDF.
+- **Avviso** quando esce una versione nuova.
 
-Tutti i dati restano sul telefono: niente server, niente account, niente statistiche o tracciamento. Il backup su Google Drive è facoltativo e usa solo l'accesso `drive.file` (l'app vede soltanto i file che crea lei).
+## Come si installa
 
-## Per chi vuole compilarla
+Serve un telefono a 64 bit con Android 7.0 o successivo.
+
+1. Dal telefono, apri la [pagina dell'ultima versione](https://github.com/ASTROBLAST25/pitstop-app/releases/latest) e, sotto «Assets», tocca il file che finisce con `.apk`.
+2. Apri il file scaricato. Android chiede di consentire l'installazione da questa fonte: è normale per le app che non arrivano dal Play Store.
+3. Conferma l'installazione. Se avevi già PitStop, si aggiorna e i dati restano.
+
+## I tuoi dati
+
+Tutti i dati restano sul telefono: niente server, niente account, niente statistiche o tracciamento. Il backup su Google Drive è facoltativo e usa solo l'accesso `drive.file` (l'app vede soltanto i file che crea lei). Maggiori dettagli nelle [norme sulla privacy](https://astroblast25.github.io/privacy.html).
+
+## Licenza
+
+[MIT](LICENSE)
+
+<details>
+<summary><b>Per chi vuole compilarla</b></summary>
+
+<br>
 
 Fatta con [Expo](https://expo.dev) (React Native + TypeScript). Serve Node.js e, per l'APK, Android Studio con l'SDK Android.
 
@@ -39,6 +72,4 @@ npx expo run:android
 
 Il ramo di lavoro è `sviluppo`.
 
-## Licenza
-
-[MIT](LICENSE)
+</details>

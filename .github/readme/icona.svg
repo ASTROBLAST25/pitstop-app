@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="20 16 72 72" role="img" aria-label="Icona di PitStop">
+  <rect x="20" y="16" width="72" height="72" rx="16" fill="#1F5FAF"/>
+  <path d="M37 54 L43 41 Q44 39 46 39 H62 Q64 39 65 41 L71 54 Z" fill="#FFFFFF"/>
+  <path d="M42 53 L46.5 43.5 H61.5 L66 53 Z" fill="#1F5FAF"/>
+  <rect x="31" y="52" width="46" height="17" rx="5" fill="#FFFFFF"/>
+  <circle cx="39" cy="60" r="3.2" fill="#1F5FAF"/>
+  <circle cx="69" cy="60" r="3.2" fill="#1F5FAF"/>
+  <rect x="47" y="59" width="14" height="3" rx="1.5" fill="#1F5FAF"/>
+  <rect x="35" y="67" width="9" height="8" rx="2" fill="#FFFFFF"/>
+  <rect x="64" y="67" width="9" height="8" rx="2" fill="#FFFFFF"/>
+  <circle cx="71" cy="39" r="10" fill="#F2A33A" stroke="#1F5FAF" stroke-width="2.5"/>
+  <path d="M71 33.5 c-2.8 0 -4.6 2.1 -4.6 4.8 v3.2 l-1.6 1.8 h12.4 l-1.6 -1.8 v-3.2 c0 -2.7 -1.8 -4.8 -4.6 -4.8 z" fill="#FFFFFF"/>
+  <circle cx="71" cy="45" r="1.4" fill="#FFFFFF"/>
+</svg>
