@@ -21,9 +21,10 @@ export interface Db {
 
 export const DATABASE_NAME = 'garage.db';
 
-/** Adatta un database expo-sqlite all'interfaccia `Db`. */
-export function wrapExpoDatabase(database: SQLiteDatabase): Db {
-  const wrap = (target: Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getFirstAsync' | 'getAllAsync'>): Omit<Db, 'transaction'> => ({
+function wrap(
+  target: Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getFirstAsync' | 'getAllAsync'>,
+): Omit<Db, 'transaction'> {
+  return {
     execAsync: (sql) => target.execAsync(sql),
     runAsync: async (sql, params = []) => {
       const result = await target.runAsync(sql, params);
@@ -31,8 +32,11 @@ export function wrapExpoDatabase(database: SQLiteDatabase): Db {
     },
     getFirstAsync: <T,>(sql: string, params: BindValue[] = []) => target.getFirstAsync<T>(sql, params),
     getAllAsync: <T,>(sql: string, params: BindValue[] = []) => target.getAllAsync<T>(sql, params),
-  });
+  };
+}
 
+/** Adatta un database expo-sqlite all'interfaccia `Db`. */
+export function wrapExpoDatabase(database: SQLiteDatabase): Db {
   return {
     ...wrap(database),
     // Transazione esclusiva, su una connessione sua: nessun'altra scrittura può infilarsi a metà.
@@ -69,6 +73,29 @@ export function wrapExpoDatabase(database: SQLiteDatabase): Db {
       }
     },
   };
+}
+
+/**
+ * Un database vuoto che vive solo in memoria, per i dati di esempio del tutorial (P85): niente file,
+ * chiudendolo sparisce. Un database in memoria esiste solo nella sua connessione, quindi le
+ * transazioni stanno su quella: va riempito da un solo punto, una scrittura alla volta.
+ */
+export async function openMemoryDatabase(): Promise<{ db: Db; close: () => Promise<void> }> {
+  const connection = await openDatabaseAsync(':memory:', { useNewConnection: true });
+  const db: Db = {
+    ...wrap(connection),
+    transaction: async (task) => {
+      await connection.execAsync('BEGIN');
+      try {
+        await task(db);
+        await connection.execAsync('COMMIT');
+      } catch (error) {
+        await connection.execAsync('ROLLBACK').catch(() => undefined);
+        throw error;
+      }
+    },
+  };
+  return { db, close: () => connection.closeAsync() };
 }
 
 /** Versione attuale della struttura del database. */

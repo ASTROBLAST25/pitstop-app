@@ -1,143 +1,289 @@
 /**
- * Tutorial (v1.2, SPEC.md P60): 5 pagine da scorrere (Home, Interventi, Scadenze, Rifornimenti,
- * Costi), ognuna con icona colorata, titolo e testo, come la pagina "Novità".
- * - "Salta" in alto, "Avanti" in basso; all'ultima pagina "Inizia". Si può anche scorrere col dito.
+ * Tutorial (v1.6, SPEC.md P85): un giro nell'app in 8 passi (domain/tutorial.ts). Prima chiede
+ * «Facciamo un giro?», poi mostra le schede vere con un'auto di esempio (components/tour-example.tsx):
+ * tutto scurito tranne la cosa di cui parla il fumetto. Si toccano solo i pulsanti del fumetto.
  * - Si apre da solo una volta (dopo il primo avvio o dopo un aggiornamento, sotto le Novità) e da
- *   Impostazioni → Informazioni, "Rivedi il tutorial". Aprendolo conta già come visto: se si esce
- *   con Indietro non ricompare.
+ *   Impostazioni → Informazioni, "Rivedi il tutorial" (`subito`: senza la domanda).
+ * - Aprendolo conta già come visto: se si esce con Indietro non ricompare.
  */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button } from '@/components/ui';
-import { IconBubble } from '@/components/visuals';
-import { setSetting, SETTING_KEYS } from '@/db/settings';
+import CostsScreen from '@/app/(tabs)/costi';
+import HomeScreen from '@/app/(tabs)/index';
+import InterventionsScreen from '@/app/(tabs)/interventi';
+import FuelScreen from '@/app/(tabs)/rifornimenti';
+import DeadlinesScreen from '@/app/(tabs)/scadenze';
+import { SettingsButton, VehicleSelectorButton } from '@/components/header-buttons';
+import { ExampleProvider, useExample } from '@/components/tour-example';
+import { TourTarget, TourTargetContext, type NativeView } from '@/components/tour-target';
+import { AppText, Button, Icon, type IconName } from '@/components/ui';
 import { useDb } from '@/db/provider';
-import { TUTORIAL_PAGES, type TutorialPage } from '@/domain/tutorial';
+import { setSetting, SETTING_KEYS } from '@/db/settings';
+import { bubbleSide, TOUR_STEPS, visibleSpot, type Rect, type TourTab, type TourTargetName } from '@/domain/tutorial';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+
+const TABS: readonly { key: TourTab; title: string; icon: IconName; Screen: () => React.ReactNode }[] = [
+  { key: 'home', title: 'Home', icon: 'home', Screen: HomeScreen },
+  { key: 'interventi', title: 'Interventi', icon: 'build', Screen: InterventionsScreen },
+  { key: 'scadenze', title: 'Scadenze', icon: 'event', Screen: DeadlinesScreen },
+  { key: 'rifornimenti', title: 'Rifornimenti', icon: 'local_gas_station', Screen: FuelScreen },
+  { key: 'costi', title: 'Costi', icon: 'bar_chart', Screen: CostsScreen },
+];
+
+/** Ogni quanto si guarda dov'è la cosa da illuminare, e dopo quante volte il fumetto sta da solo. */
+const MEASURE_EVERY_MS = 120;
+const MAX_TRIES = 15;
+/** Spazio tra la cosa illuminata e il bordo della luce. */
+const HALO = 8;
+/** Il bordo della luce non esce dallo schermo (ingranaggio, in alto a destra). */
+const EDGE_GAP = 4;
+
+/** Dove sta la luce al passo `index`; `rect` null: il fumetto sta da solo, in mezzo. */
+interface Spot {
+  index: number;
+  rect: Rect | null;
+  /** Misure dello schermo del giro: servono a mettere il fumetto sopra o sotto e a non far uscire la luce. */
+  width: number;
+  height: number;
+}
+
+function measure(view: NativeView | null | undefined): Promise<Rect | null> {
+  return new Promise((resolve) => {
+    if (!view) resolve(null);
+    else view.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
+  });
+}
+
+function sameSpot(a: Spot | null, b: Spot): boolean {
+  if (!a || a.index !== b.index || a.width !== b.width || a.height !== b.height) return false;
+  if (!a.rect || !b.rect) return a.rect === b.rect;
+  return a.rect.x === b.rect.x && a.rect.y === b.rect.y && a.rect.width === b.rect.width && a.rect.height === b.rect.height;
+}
 
 export default function TutorialScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { width } = useWindowDimensions();
-  const list = useRef<FlatList<TutorialPage>>(null);
-  const [index, setIndex] = useState(0);
-  // Posizione dello scorrimento: i pallini la seguono in modo continuo (niente salti).
-  const [scrollX] = useState(() => new Animated.Value(0));
-  const last = index === TUTORIAL_PAGES.length - 1;
+  const { subito } = useLocalSearchParams<{ subito?: string }>();
+  const example = useExample();
+  /** -1: la domanda «Facciamo un giro?». */
+  const [index, setIndex] = useState(subito ? 0 : -1);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [targets] = useState(() => new Map<TourTargetName, NativeView>());
+  const root = useRef<NativeView>(null);
+  const body = useRef<NativeView>(null);
+  const ready = example !== null && example !== 'errore';
 
   useEffect(() => {
-    setSetting(db, SETTING_KEYS.tutorialSeen, true).catch(() => undefined);
+    setSetting(db, SETTING_KEYS.tourSeen, true).catch(() => undefined);
   }, [db]);
 
+  // Le schede caricano i dati dopo essersi aperte e si spostano: si rimisura finché dura il passo.
+  useEffect(() => {
+    if (!ready || index < 0) return;
+    let active = true;
+    let tries = 0;
+    let last: Spot | null = null;
+    const target = TOUR_STEPS[index].target;
+    const inHeader = target === 'auto' || target === 'impostazioni';
+    const timer = setInterval(async () => {
+      const [screen, area, found] = await Promise.all([measure(root.current), measure(body.current), measure(targets.get(target))]);
+      if (!active || !screen || !area) return;
+      tries += 1;
+      const visible = found ? visibleSpot(found, inHeader ? screen : area) : null;
+      const next: Spot = {
+        index,
+        rect: visible ? { ...visible, x: visible.x - screen.x, y: visible.y - screen.y } : null,
+        width: screen.width,
+        height: screen.height,
+      };
+      // Ferma da due misure, oppure cercata abbastanza.
+      if (sameSpot(last, next) && (next.rect !== null || tries >= MAX_TRIES)) setSpot((prev) => (sameSpot(prev, next) ? prev : next));
+      last = next;
+    }, MEASURE_EVERY_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [ready, index, targets]);
+
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const next = () => (index === TOUR_STEPS.length - 1 ? close() : setIndex(index + 1));
 
-  const next = () => {
-    if (last) {
-      close();
-      return;
-    }
-    // Il numero della pagina lo aggiorna lo scorrimento: aggiornarlo anche qui lo faceva
-    // tornare indietro per un attimo mentre la pagina scorreva (pallini che sfarfallavano).
-    list.current?.scrollToIndex({ index: index + 1, animated: true });
-  };
-
-  // Il numero della pagina segue lo scorrimento (anche quando si lascia il dito senza slancio):
-  // cambia a metà strada tra una pagina e l'altra, una volta sola.
-  const onScroll = Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-    useNativeDriver: false,
-    listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const page = Math.round(event.nativeEvent.contentOffset.x / width);
-      setIndex(Math.max(0, Math.min(TUTORIAL_PAGES.length - 1, page)));
-    },
-  });
+  const tab = index < 0 ? 'home' : TOUR_STEPS[index].tab;
+  const Screen = TABS.find((t) => t.key === tab)?.Screen ?? HomeScreen;
+  const current = spot?.index === index ? spot : null;
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: palette.background }]} edges={['top', 'bottom']}>
-      <View style={styles.top}>
-        <AppText variant="caption">{`${index + 1} di ${TUTORIAL_PAGES.length}`}</AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Salta il tutorial"
-          onPress={close}
-          hitSlop={12}
-          style={styles.skip}>
-          <AppText color={palette.primary} style={styles.skipText}>
-            Salta
-          </AppText>
-        </Pressable>
+    <SafeAreaView style={[styles.fill, { backgroundColor: palette.surface }]} edges={['top', 'bottom']}>
+      <View style={[styles.example, { backgroundColor: palette.surfaceAlt }]}>
+        <AppText variant="caption" style={styles.bold}>
+          ESEMPIO · questi non sono i tuoi dati
+        </AppText>
       </View>
-
-      <FlatList
-        ref={list}
-        data={TUTORIAL_PAGES}
-        keyExtractor={(page) => page.key}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={32}
-        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item }) => (
-          <View style={[styles.page, { width }]}>
-            <IconBubble icon={item.icon} color={palette.accents[item.accent]} size={112} />
-            <AppText variant="title" style={styles.center}>
-              {item.title}
-            </AppText>
-            <AppText color={palette.textSecondary} style={[styles.center, styles.text]}>
-              {item.text}
-            </AppText>
+      <View ref={root} collapsable={false} style={styles.fill}>
+        {/* Le schede sotto sono solo da guardare: né tocchi né TalkBack. */}
+        <View style={styles.fill} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+          {ready ? (
+            <TourTargetContext.Provider value={(name, view) => (view ? targets.set(name, view) : targets.delete(name))}>
+              <ExampleProvider example={example}>
+                <View style={styles.header}>
+                  <TourTarget name="auto">
+                    <VehicleSelectorButton />
+                  </TourTarget>
+                  <TourTarget name="impostazioni">
+                    <SettingsButton />
+                  </TourTarget>
+                </View>
+                <View ref={body} collapsable={false} style={[styles.fill, { backgroundColor: palette.background }]}>
+                  <Screen key={tab} />
+                </View>
+              </ExampleProvider>
+            </TourTargetContext.Provider>
+          ) : (
+            <View style={[styles.fill, { backgroundColor: palette.background }]} />
+          )}
+          <View style={[styles.tabs, { borderTopColor: palette.border }]}>
+            {TABS.map((t) => {
+              const color = t.key === tab ? palette.primary : palette.muted;
+              return (
+                <View key={t.key} style={styles.tab}>
+                  <Icon name={t.icon} color={color} />
+                  <AppText variant="caption" color={color} numberOfLines={1} style={styles.tabLabel}>
+                    {t.title}
+                  </AppText>
+                </View>
+              );
+            })}
           </View>
-        )}
-      />
+        </View>
 
-      <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {TUTORIAL_PAGES.map((page, i) => {
-          // Il pallino si allunga e si colora man mano che la sua pagina entra.
-          const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
-          return (
-            <Animated.View
-              key={page.key}
-              style={[
-                styles.dot,
-                {
-                  width: scrollX.interpolate({ inputRange, outputRange: [8, 24, 8], extrapolate: 'clamp' }),
-                  backgroundColor: scrollX.interpolate({
-                    inputRange,
-                    outputRange: [palette.border, palette.primary, palette.border],
-                    extrapolate: 'clamp',
-                  }),
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
-      <View style={styles.footer}>
-        <Button label={last ? 'Inizia' : 'Avanti'} icon={last ? 'check' : 'arrow_forward'} onPress={next} />
+        <Dark spot={current} round={index >= 0 && TOUR_STEPS[index].target === 'aggiungi'} />
+
+        {example === 'errore' ? (
+          <Bubble spot={null}>
+            <AppText variant="subtitle">Il giro non si è aperto</AppText>
+            <AppText>Riprova più tardi da Impostazioni → Informazioni, «Rivedi il tutorial».</AppText>
+            <Button label="Chiudi" onPress={close} />
+          </Bubble>
+        ) : index < 0 ? (
+          <Bubble spot={null}>
+            <AppText variant="subtitle">Facciamo un giro?</AppText>
+            <AppText>
+              In un minuto ti mostro dove si trovano le cose, con un&apos;auto di esempio. Puoi rivederlo dalle Impostazioni.
+            </AppText>
+            <View style={styles.actions}>
+              <Button label="No, grazie" variant="ghost" onPress={close} />
+              <Button label="Inizia" onPress={() => setIndex(0)} />
+            </View>
+          </Bubble>
+        ) : !current ? (
+          <View style={[styles.cover, styles.center]}>
+            <ActivityIndicator size="large" color={palette.primary} />
+          </View>
+        ) : (
+          <Bubble spot={current}>
+            <AppText>{TOUR_STEPS[index].text}</AppText>
+            <View style={styles.actions}>
+              <AppText variant="caption" style={styles.fill}>{`${index + 1} di ${TOUR_STEPS.length}`}</AppText>
+              {index < TOUR_STEPS.length - 1 ? <Button label="Salta" variant="ghost" onPress={close} /> : null}
+              <Button label={index === TOUR_STEPS.length - 1 ? 'Fine' : 'Avanti'} onPress={next} />
+            </View>
+          </Bubble>
+        )}
       </View>
     </SafeAreaView>
   );
 }
 
+/** Il buio sopra la scheda, con un buco arrotondato: un bordo larghissimo attorno alla cosa illuminata. */
+function Dark({ spot, round }: { spot: Spot | null; round: boolean }) {
+  const palette = usePalette();
+  const rect = spot?.rect;
+  if (!rect) return <View style={[styles.cover, styles.dark]} />;
+  // Vicino al bordo dello schermo si stringe da tutte e due le parti, così resta centrata.
+  const side = Math.min(HALO, rect.x - EDGE_GAP, spot.width - rect.x - rect.width - EDGE_GAP);
+  const box = { left: rect.x - side, top: rect.y - HALO, width: rect.width + 2 * side, height: rect.height + 2 * HALO };
+  const radius = round ? box.height / 2 : RADIUS.lg;
+  return (
+    <View style={[styles.cover, styles.clip]}>
+      <View
+        style={{
+          position: 'absolute',
+          left: box.left - EDGE,
+          top: box.top - EDGE,
+          width: box.width + 2 * EDGE,
+          height: box.height + 2 * EDGE,
+          borderWidth: EDGE,
+          borderRadius: EDGE + radius,
+          borderColor: DARK,
+        }}
+      />
+      <View style={[styles.ring, box, { borderRadius: radius, borderColor: palette.primary }]} />
+    </View>
+  );
+}
+
+/** Il fumetto, accanto alla cosa illuminata (bubbleSide), o in mezzo se non c'è. */
+function Bubble({ spot, children }: { spot: Spot | null; children: React.ReactNode }) {
+  const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const rect = spot?.rect ?? null;
+  const card = (
+    <View
+      accessibilityLiveRegion="polite"
+      style={[styles.bubble, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      {children}
+    </View>
+  );
+  if (!spot || !rect) return <View style={[styles.cover, styles.center, styles.side]}>{card}</View>;
+  const side = bubbleSide(rect, spot.height, fontScale);
+  if (side === 'fondo') return <View style={[styles.place, styles.side, { bottom: SPACING.lg }]}>{card}</View>;
+  const below = side === 'sotto';
+  // La freccia sta sotto (o sopra) la cosa illuminata, ma mai sugli angoli tondi del fumetto.
+  const corner = SPACING.lg + RADIUS.lg;
+  const arrowLeft = Math.min(Math.max(rect.x + rect.width / 2 - ARROW / 2, corner), spot.width - corner - ARROW);
+  const place = below ? { top: rect.y + rect.height + GAP } : { bottom: spot.height - rect.y + GAP };
+  return (
+    <View pointerEvents="box-none" style={[styles.place, styles.side, place]}>
+      {card}
+      <View
+        style={[
+          styles.arrow,
+          { left: arrowLeft, backgroundColor: palette.surface, borderColor: palette.border },
+          below ? styles.arrowUp : styles.arrowDown,
+        ]}
+      />
+    </View>
+  );
+}
+
+const DARK = 'rgba(0, 0, 0, 0.72)';
+const EDGE = 3000;
+const GAP = HALO + 14;
+const ARROW = 16;
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
-  },
-  skip: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.sm, minHeight: 48, justifyContent: 'center' },
-  skipText: { fontWeight: '600' },
-  page: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.lg, paddingHorizontal: SPACING.xl },
-  center: { textAlign: 'center' },
-  text: { fontSize: 17, lineHeight: 25 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm, paddingVertical: SPACING.md },
-  dot: { height: 8, borderRadius: RADIUS.pill },
-  footer: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.lg },
+  bold: { fontWeight: '600' },
+  example: { alignItems: 'center', paddingVertical: SPACING.xs, paddingHorizontal: SPACING.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 64, paddingLeft: SPACING.lg },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: SPACING.xs },
+  tab: { flex: 1, alignItems: 'center' },
+  tabLabel: { fontSize: 11 },
+  cover: { ...StyleSheet.absoluteFill },
+  clip: { overflow: 'hidden' },
+  dark: { backgroundColor: DARK },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', borderWidth: 2 },
+  place: { position: 'absolute', left: 0, right: 0 },
+  side: { paddingHorizontal: SPACING.lg },
+  bubble: { alignSelf: 'stretch', borderRadius: RADIUS.lg, borderWidth: 1, padding: SPACING.lg, gap: SPACING.md },
+  arrow: { position: 'absolute', width: ARROW, height: ARROW, transform: [{ rotate: '45deg' }] },
+  arrowUp: { top: -ARROW / 2, borderLeftWidth: 1, borderTopWidth: 1 },
+  arrowDown: { bottom: -ARROW / 2, borderRightWidth: 1, borderBottomWidth: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACING.sm },
 });

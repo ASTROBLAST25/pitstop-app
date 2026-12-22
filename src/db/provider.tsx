@@ -30,7 +30,8 @@ import { usePalette } from '@/theme/use-palette';
 import { DATABASE_NAME, prepareDatabase, wrapExpoDatabase, type Db } from './database';
 import { repairOrphans } from './integrity';
 
-const DbContext = createContext<Db | null>(null);
+/** Esportato solo per il tutorial, che mostra le schede con il database di esempio (components/tour-example.tsx). */
+export const DbContext = createContext<Db | null>(null);
 
 let startupNotice: string | null = null;
 

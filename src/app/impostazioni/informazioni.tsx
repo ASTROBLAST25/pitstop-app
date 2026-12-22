@@ -112,7 +112,7 @@ export default function AboutScreen() {
           subtitle="Scrivi a chi fa PitStop"
           onPress={() => router.push('/suggerimento')}
         />
-        <ListRow icon="school" title="Rivedi il tutorial" subtitle="Le schede dell'app spiegate in breve" onPress={() => router.push('/tutorial')} />
+        <ListRow icon="school" title="Rivedi il tutorial" subtitle="Un giro dell'app in 8 passi" onPress={() => router.push({ pathname: '/tutorial', params: { subito: '1' } })} />
         <ListRow
           icon="bug_report"
           title={`Errori registrati · ${errorCount === 0 ? 'nessuno' : errorCount}`}

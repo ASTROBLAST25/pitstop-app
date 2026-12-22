@@ -11,6 +11,7 @@ import { nextAddButtonHidden } from '@/domain/add-button';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+import { TourTarget } from './tour-target';
 import { Icon } from './ui';
 
 /** Spazio da lasciare in fondo all'elenco, perché l'ultima riga non resti sotto il pulsante. */
@@ -63,13 +64,15 @@ export function AddButton({ label, href, hidden }: { label: string; href: Href; 
         styles.position,
         { opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [SPACING.xxl, 0] }) }] },
       ]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={() => router.push(href)}
-        style={({ pressed }) => [styles.button, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
-        <Icon name="add" size={30} color={palette.onPrimary} />
-      </Pressable>
+      <TourTarget name="aggiungi">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => router.push(href)}
+          style={({ pressed }) => [styles.button, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
+          <Icon name="add" size={30} color={palette.onPrimary} />
+        </Pressable>
+      </TourTarget>
     </Animated.View>
   );
 }

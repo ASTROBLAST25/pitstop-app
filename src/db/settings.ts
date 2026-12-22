@@ -67,8 +67,10 @@ export const SETTING_KEYS = {
    */
   updateBackgroundCheck: 'update_background_check',
   updateNotified: 'update_notified',
-  /** Tutorial già visto (v1.2, SPEC.md P60). */
+  /** Tutorial a pagine già visto (v1.2, P60). Non più usato dalla v1.6: resta per i telefoni che ce l'hanno. */
   tutorialSeen: 'tutorial_seen',
+  /** Giro dell'app già visto (v1.6, SPEC.md P85): chiave nuova, così lo vede anche chi aggiorna. */
+  tourSeen: 'tour_seen',
 } as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS];
@@ -105,6 +107,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set<string>([
   SETTING_KEYS.updateBackgroundCheck,
   SETTING_KEYS.updateNotified,
   SETTING_KEYS.tutorialSeen,
+  SETTING_KEYS.tourSeen,
   SETTING_KEYS.lockDelaySeconds,
   SETTING_KEYS.themePreference,
   SETTING_KEYS.whatsNewSeenVersion,

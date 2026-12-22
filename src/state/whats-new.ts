@@ -40,7 +40,7 @@ export function useWhatsNewAtStartup(): void {
     checkedThisSession = true;
     (async () => {
       const seenVersion = await getSetting<string>(db, SETTING_KEYS.whatsNewSeenVersion);
-      const tutorialSeen = (await getSetting<boolean>(db, SETTING_KEYS.tutorialSeen)) === true;
+      const tourSeen = (await getSetting<boolean>(db, SETTING_KEYS.tourSeen)) === true;
       const decision = decideWhatsNew({
         onboardingDone,
         setupThisSession: wasSetupThisSession(),
@@ -50,7 +50,7 @@ export function useWhatsNewAtStartup(): void {
       if (decision.kind === 'mark-seen') {
         await setSetting(db, SETTING_KEYS.whatsNewSeenVersion, decision.version);
       }
-      for (const page of startupPages({ showWhatsNew: decision.kind === 'show', tutorialSeen })) {
+      for (const page of startupPages({ showWhatsNew: decision.kind === 'show', tourSeen })) {
         if (page === 'tutorial') {
           // La pagina segna il tutorial come visto.
           router.push('/tutorial');

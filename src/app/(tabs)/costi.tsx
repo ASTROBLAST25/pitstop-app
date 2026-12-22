@@ -17,6 +17,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppText, Button, Card, ChoiceField, Icon, Screen, type IconName } from '@/components/ui';
+import { TourTarget } from '@/components/tour-target';
 import { CostBubble } from '@/components/visuals';
 import { listCostEntries } from '@/db/costs';
 import { useDb } from '@/db/provider';
@@ -121,15 +122,17 @@ export default function CostsScreen() {
             hint={scope === 'tutti' ? 'Comprende anche i veicoli archiviati.' : undefined}
           />
         ) : null}
-        <View style={styles.total}>
-          {/* Anno e auto sono già scritti sopra: qui non si ripetono (22/12/2026). */}
-          <AppText variant="caption">{selectedVehicle ? 'Totale' : 'Totale di tutti i veicoli'}</AppText>
-          <AppText variant="big">{formatEuro(summary.totalCents)}</AppText>
-          {summary.count > 0 ? (
-            <AppText variant="caption">{`${summary.count} ${summary.count === 1 ? 'spesa' : 'spese'}`}</AppText>
-          ) : null}
-          {compared.total ? <ComparisonText comparison={compared.total} withBase /> : null}
-        </View>
+        <TourTarget name="totale">
+          <View style={styles.total}>
+            {/* Anno e auto sono già scritti sopra: qui non si ripetono (22/12/2026). */}
+            <AppText variant="caption">{selectedVehicle ? 'Totale' : 'Totale di tutti i veicoli'}</AppText>
+            <AppText variant="big">{formatEuro(summary.totalCents)}</AppText>
+            {summary.count > 0 ? (
+              <AppText variant="caption">{`${summary.count} ${summary.count === 1 ? 'spesa' : 'spese'}`}</AppText>
+            ) : null}
+            {compared.total ? <ComparisonText comparison={compared.total} withBase /> : null}
+          </View>
+        </TourTarget>
         <Button
           label={`Il tuo ${year}`}
           icon="star"

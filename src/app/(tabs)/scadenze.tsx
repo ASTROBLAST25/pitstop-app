@@ -18,6 +18,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { confirm, notify } from '@/components/confirm';
 import { DueLine, NextDueCard, openDue } from '@/components/due-row';
+import { TourTarget } from '@/components/tour-target';
 import { UndatedCard } from '@/components/undated-card';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { dueLayout, undatedText } from '@/db/dues';
@@ -139,32 +140,34 @@ export default function DeadlinesScreen() {
           <View>
             {/* Il titolo più staccato dal riquadro sotto (scelta dell'utente del 13/12/2026). */}
             <SectionTitle style={styles.nextTitle}>Prossima</SectionTitle>
-            <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
-              {overdue.length > 0 ? (
-                <View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: overdueOpen }}
-                    onPress={() => setOverdueOpen((o) => !o)}
-                    style={styles.more}>
-                    <AppText color={palette.danger} style={[styles.bold, styles.flex]}>
-                      {overdue.length === 1 ? "e un'altra scaduta" : `e altre ${overdue.length} scadute`}
-                    </AppText>
-                    <Icon name={overdueOpen ? 'expand_less' : 'expand_more'} color={palette.danger} />
-                  </Pressable>
-                  {overdueOpen
-                    ? overdue.map((due) => (
-                        <DueLine
-                          key={`${due.kind}-${due.id}`}
-                          due={due}
-                          today={dues.today}
-                          onPress={() => openDue(due, selectedVehicle.id)}
-                        />
-                      ))
-                    : null}
-                </View>
-              ) : null}
-            </NextDueCard>
+            <TourTarget name="prossima">
+              <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
+                {overdue.length > 0 ? (
+                  <View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: overdueOpen }}
+                      onPress={() => setOverdueOpen((o) => !o)}
+                      style={styles.more}>
+                      <AppText color={palette.danger} style={[styles.bold, styles.flex]}>
+                        {overdue.length === 1 ? "e un'altra scaduta" : `e altre ${overdue.length} scadute`}
+                      </AppText>
+                      <Icon name={overdueOpen ? 'expand_less' : 'expand_more'} color={palette.danger} />
+                    </Pressable>
+                    {overdueOpen
+                      ? overdue.map((due) => (
+                          <DueLine
+                            key={`${due.kind}-${due.id}`}
+                            due={due}
+                            today={dues.today}
+                            onPress={() => openDue(due, selectedVehicle.id)}
+                          />
+                        ))
+                      : null}
+                  </View>
+                ) : null}
+              </NextDueCard>
+            </TourTarget>
           </View>
         ) : null}
 

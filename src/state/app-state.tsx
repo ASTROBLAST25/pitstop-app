@@ -38,7 +38,8 @@ export interface AppState extends LoadedState {
   setOnboardingDone(done: boolean): Promise<void>;
 }
 
-const AppStateContext = createContext<AppState | null>(null);
+/** Esportato solo per il tutorial, che mostra le schede con l'auto di esempio (components/tour-example.tsx). */
+export const AppStateContext = createContext<AppState | null>(null);
 
 const INITIAL: LoadedState = {
   ready: false,

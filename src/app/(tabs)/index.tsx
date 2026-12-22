@@ -19,6 +19,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
 import { DueLine, openDue } from '@/components/due-row';
+import { TourTarget } from '@/components/tour-target';
 import { UndatedCard } from '@/components/undated-card';
 import { VehicleAvatar } from '@/components/vehicle-photo';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
@@ -77,13 +78,13 @@ export default function HomeScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [shown, current, tutorialSeen] = await Promise.all([
+        const [shown, current, tourSeen] = await Promise.all([
           getSetting<boolean>(db, SETTING_KEYS.notificationIntroShown),
           getPermission(),
-          getSetting<boolean>(db, SETTING_KEYS.tutorialSeen),
+          getSetting<boolean>(db, SETTING_KEYS.tourSeen),
         ]);
-        // Prima il tutorial (P60): la spiegazione delle notifiche arriva quando si torna alla Home.
-        if (active && tutorialSeen === true && shown !== true && current === 'da_chiedere') router.push('/notifiche-intro');
+        // Prima il tutorial (P85): la spiegazione delle notifiche arriva quando si torna alla Home.
+        if (active && tourSeen === true && shown !== true && current === 'da_chiedere') router.push('/notifiche-intro');
       })().catch(() => undefined);
       return () => {
         active = false;
@@ -179,7 +180,9 @@ export default function HomeScreen() {
         ) : null}
         {fuelLogEnabled(selectedVehicle.fuelType) ? (
           <>
-            <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
+            <TourTarget name="km">
+              <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
+            </TourTarget>
             <View style={styles.buttons}>
               <View style={styles.flex}>
                 <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
