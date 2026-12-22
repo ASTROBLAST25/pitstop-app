@@ -27,6 +27,14 @@ export function whenText(date: IsoDate, today: IsoDate, options: { feminine?: bo
   return `${relative} · ${formatDate(date)}`;
 }
 
+/**
+ * Accanto all'etichetta «Scaduta»/«Scaduto» il testo non la ripete: "scaduta da 3 giorni · …" → "da 3 giorni · …".
+ * Il resto resta com'è (anche "Filtro aria: scaduto da…", che parla del pezzo e non del tagliando).
+ */
+export function afterStatusLabel(text: string): string {
+  return text.replace(/^scadut[oa] (?=da )/, '');
+}
+
 /** Come describePlan della Home, ma con quanto manca e la data insieme. */
 export function planSummary(schedule: PlanSchedule, today: IsoDate): string {
   const kmLeft = schedule.kmLeft;

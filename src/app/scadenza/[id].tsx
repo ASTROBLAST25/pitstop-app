@@ -21,6 +21,7 @@ import { useDb } from '@/db/provider';
 import { deadlineCalendarEvent } from '@/domain/calendar';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
+import { afterStatusLabel } from '@/domain/due-text';
 import { formatDate, formatEuro } from '@/domain/format';
 import {
   adminFeminine,
@@ -155,7 +156,7 @@ export default function DeadlineScreen() {
             <View style={styles.statusRow}>
               <StatusBadge status={schedule.status} feminine={adminFeminine(d.type)} dueToday={schedule.dueToday} />
             </View>
-            <AppText>{describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated, d.type)}</AppText>
+            <AppText>{afterStatusLabel(describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated, d.type))}</AppText>
           </>
         ) : (
           <AppText color={palette.textSecondary}>{`${verb.past}: fa parte dello storico.`}</AppText>

@@ -9,7 +9,7 @@
  *   (`standard`) è già tutto compilato tranne l'ultima volta.
  * - Modifica: l'ultima volta si può lasciare vuota (il piano resta "da completare").
  * - Un lavoro "A ogni tagliando" segue l'intervallo del tagliando (P50): al posto dei due campi la
- *   scritta "Segue il tagliando: ogni …"; si cambia da «Modifica il tagliando».
+ *   scritta "Segue il tagliando: ogni …"; si cambia dalla matita del tagliando.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -295,7 +295,7 @@ export function PlanForm(props: Props) {
         {followsTagliando && tagliando ? (
           <View style={{ gap: SPACING.xs }}>
             <AppText style={styles.bold}>{`Segue il tagliando: ${describeInterval(tagliando)}.`}</AppText>
-            <AppText variant="caption">Per cambiarlo: pagina del tagliando, «Modifica il tagliando».</AppText>
+            <AppText variant="caption">Per cambiarlo: apri il tagliando e tocca la matita in alto.</AppText>
           </View>
         ) : (
           <>

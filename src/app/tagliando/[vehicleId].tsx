@@ -4,13 +4,14 @@
  * - In alto il tagliando con lo stato, ogni quanto si fa e quando scade.
  * - I suoi pezzi divisi in "Si fa ogni volta" (a ogni tagliando) e "Solo se serve".
  * - "Ho fatto il tagliando" apre il nuovo intervento con il Tagliando già spuntato.
- * - «Modifica il tagliando» (v1.1, P50) apre tagliando/modifica: ogni quanto, ultima volta e i lavori
+ * - La matita in alto («Modifica il tagliando», v1.1, P50) apre tagliando/modifica: ogni quanto, ultima volta e i lavori
  *   che si fanno ogni volta. "Sistema il tagliando" non c'è più.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { DueLine, StatusBadge } from '@/components/due-row';
+import { EditInHeader } from '@/components/header-buttons';
 import { AppText, Button, Card, Screen, SectionTitle } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { nextDueSummary, type PlanDue, type TagliandoDue } from '@/db/dues';
@@ -78,6 +79,7 @@ export default function TagliandoScreen() {
 
   return (
     <Screen>
+      <EditInHeader href={{ pathname: '/tagliando/modifica', params: { vehicleId: vehicle.id } }} />
       <Card>
         <View style={styles.titleRow}>
           <CategoryBubble
@@ -105,12 +107,6 @@ export default function TagliandoScreen() {
       {list('Si fa ogni volta', everyTime)}
       {list('Solo se serve', whenDue)}
 
-      <Button
-        label="Modifica il tagliando"
-        icon="tune"
-        variant="secondary"
-        onPress={() => router.push({ pathname: '/tagliando/modifica', params: { vehicleId: vehicle.id } })}
-      />
     </Screen>
   );
 }

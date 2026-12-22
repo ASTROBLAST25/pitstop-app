@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { isNear, nextDueSummary, type NextDue } from '@/db/dues';
 import type { IsoDate } from '@/domain/clock';
+import { afterStatusLabel } from '@/domain/due-text';
 import { deadlineTitle, doneVerb } from '@/domain/deadline';
 import { adminFeminine, isTyreType, statusLabel, type DueStatus } from '@/domain/schedule';
 import type { Palette } from '@/theme/colors';
@@ -77,7 +78,7 @@ export function DueLine({
 }) {
   const palette = usePalette();
   const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
-  const summary = subtitle ?? nextDueSummary(due, today);
+  const summary = subtitle ?? afterStatusLabel(nextDueSummary(due, today));
   const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
   const feminine = due.kind === 'scadenza' && adminFeminine(due.deadline.type);
   const status = statusLabel(due.status, { feminine, dueToday });
@@ -157,7 +158,7 @@ export function NextDueCard({
 }) {
   const palette = usePalette();
   const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
-  const summary = nextDueSummary(due, today);
+  const summary = afterStatusLabel(nextDueSummary(due, today));
   const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
   const feminine = due.kind === 'scadenza' && adminFeminine(due.deadline.type);
   const near = isNear(due);
