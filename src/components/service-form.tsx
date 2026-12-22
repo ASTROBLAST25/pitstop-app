@@ -451,6 +451,7 @@ export function ServiceForm(props: Props) {
           id: recordId,
           vehicleId,
           input,
+          kmConfirmed: check.suspicious !== null,
           addPhotos: added,
           removeAttachmentIds: removedIds,
           addDocuments: addedDocs,

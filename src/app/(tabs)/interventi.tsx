@@ -21,6 +21,7 @@ import {
   jobsFound,
   NO_SERVICE_FILTERS,
   periodLabel,
+  serviceFilterCategory,
   serviceFiltersActive,
   type ServiceFilters,
 } from '@/domain/search';
@@ -68,7 +69,7 @@ export default function InterventionsScreen() {
   if (records === null) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
 
   const years = [...new Set(records.map((r) => r.date.slice(0, 4)))];
-  const categories: string[] = [...new Set(records.map((r) => r.category))];
+  const categories: string[] = [...new Set(records.map((r) => serviceFilterCategory(r.category)))];
   // Un filtro che non corrisponde più a nessun intervento (cambio veicolo, eliminazione) non vale più.
   const active: ServiceFilters = {
     ...filters,

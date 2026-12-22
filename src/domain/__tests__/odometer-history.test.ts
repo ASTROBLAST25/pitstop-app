@@ -89,6 +89,14 @@ describe('kmByYear', () => {
 });
 
 describe('readingsToCheck', () => {
+  it("un salto confermato dall'utente non è da controllare e diventa il riferimento (P86)", () => {
+    const list = [r('a', '2026-01-01', 10000), { ...r('b', '2026-01-02', 14100), confirmed: true }, r('c', '2026-01-03', 14150)];
+    expect(readingsToCheck(list).size).toBe(0);
+    expect(kmByMonth(list)).toEqual([{ month: '2026-01', km: 4150 }]);
+    // La conferma vale per il salto, non per una lettura più bassa di una precedente.
+    expect([...readingsToCheck([r('a', '2026-01-01', 10000), { ...r('b', '2026-01-02', 9000), confirmed: true }]).keys()]).toEqual(['b']);
+  });
+
   it('le letture normali non sono da controllare', () => {
     expect(readingsToCheck([r('a', '2026-01-01', 1000), r('b', '2026-02-01', 2000)]).size).toBe(0);
   });

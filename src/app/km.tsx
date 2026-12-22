@@ -97,7 +97,7 @@ export default function UpdateKmScreen() {
         );
         if (!proceed) return;
       }
-      await addManualReading(db, selectedVehicle.id, { date, km: value });
+      await addManualReading(db, selectedVehicle.id, { date, km: value, confirmed: check.suspicious !== null });
       await refresh();
       allowExit();
       router.back();

@@ -7,7 +7,7 @@
  *   conto riparte dai km più alti già visti. Km per anno = somma dei suoi mesi.
  * - «Da controllare»: una lettura più bassa di una lettura precedente, oppure più di
  *   SUSPICIOUS_KM_PER_DAY km al giorno rispetto alla lettura più alta prima di lei (la stessa soglia
- *   di «Aggiorna km»).
+ *   di «Aggiorna km»), se l'utente non l'ha confermato con «Sì, sono giusti» (P86).
  * - Grafico: le letture di un periodo (tutto, ultimo anno, ultimi 6 mesi), al massimo
  *   MAX_CHART_POINTS punti (le letture «Da controllare» restano sempre).
  */
@@ -122,12 +122,12 @@ export function readingsToCheck(readings: readonly Reading[]): Map<string, strin
       const previous = highest;
       const days = Math.max(1, daysBetween(previous.date, r.date));
       const perDay = (r.km - previous.km) / days;
-      if (perDay > SUSPICIOUS_KM_PER_DAY) {
+      if (perDay > SUSPICIOUS_KM_PER_DAY && r.confirmed !== true) {
         flags.set(r.id, `${groupThousands(Math.round(perDay))} km al giorno dal ${formatDate(previous.date)}`);
         jump = true;
       }
     }
-    // Un salto non diventa il riferimento: altrimenti tutte le letture giuste dopo sembrerebbero più basse.
+    // Un salto non confermato non diventa il riferimento: altrimenti tutte le letture giuste dopo sembrerebbero più basse.
     if (!jump && (!highest || r.km >= highest.km)) highest = r;
   }
   return flags;

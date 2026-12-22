@@ -79,6 +79,14 @@ export function serviceFiltersActive(f: ServiceFilters): boolean {
   return searchWords(f.query).length > 0 || f.year !== null || f.period !== null || f.category !== null;
 }
 
+/**
+ * Gruppo di un intervento nel filtro: il collaudo del serbatoio GPL sta in «Impianto GPL», come nei
+ * Costi (22/12/2026, P86). Gli altri hanno il loro.
+ */
+export function serviceFilterCategory(category: string): string {
+  return category === 'serbatoio_gpl' ? 'impianto_gpl' : category;
+}
+
 type SearchableService = Pick<ServiceRecord, 'date' | 'category' | 'title' | 'workshop' | 'notes'> & {
   jobNames?: readonly string[];
 };
@@ -93,7 +101,7 @@ export function filterServices<T extends SearchableService>(
     (r) =>
       (f.year === null || r.date.startsWith(f.year)) &&
       (f.period === null || inPeriod(r.date, f.period)) &&
-      (f.category === null || r.category === f.category) &&
+      (f.category === null || serviceFilterCategory(r.category) === f.category) &&
       matchesSearch(words, [r.title, r.workshop, r.notes, categoryLabel(r.category), ...(r.jobNames ?? [])]),
   );
 }

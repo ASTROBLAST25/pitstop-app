@@ -13,6 +13,7 @@ import {
   normalizeSearch,
   periodLabel,
   searchWords,
+  serviceFilterCategory,
   serviceFiltersActive,
 } from '../search';
 
@@ -77,6 +78,16 @@ describe('filtri degli interventi', () => {
     expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, period: spring }, label))).toEqual(['b']);
     expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, period: { from: '2026-01-01', to: null } }, label))).toEqual(['b', 'c']);
     expect(ids(filterServices(records, { ...NO_SERVICE_FILTERS, query: 'rossi', category: 'freni' }, label))).toEqual(['c']);
+  });
+
+  it('il collaudo del serbatoio GPL sta nel filtro «Impianto GPL», come nei Costi (P86)', () => {
+    const gpl = [
+      { ...records[0], id: 'collaudo', category: 'serbatoio_gpl' as (typeof records)[number]['category'] },
+      { ...records[1], id: 'filtro', category: 'impianto_gpl' as (typeof records)[number]['category'] },
+      records[2],
+    ];
+    expect([...new Set(gpl.map((r) => serviceFilterCategory(r.category)))]).toEqual(['impianto_gpl', records[2].category]);
+    expect(ids(filterServices(gpl, { ...NO_SERVICE_FILTERS, category: 'impianto_gpl' }, label))).toEqual(['collaudo', 'filtro']);
   });
 
   it('trova anche i lavori spuntati (v1.1): "filtro aria" trova il tagliando', () => {

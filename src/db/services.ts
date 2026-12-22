@@ -203,6 +203,8 @@ export interface SaveServiceParams {
   id: string | null;
   vehicleId: string;
   input: ServiceInput;
+  /** L'utente ha confermato un salto grande dei km (P86). */
+  kmConfirmed?: boolean;
   addPhotos: readonly NewAttachment[];
   removeAttachmentIds: readonly string[];
   /** File allegati da aggiungere e da togliere (v1.5, P74). */
@@ -249,15 +251,15 @@ export async function saveServiceRecord(
 
     // Lettura dei km collegata: aggiornata se c'è, altrimenti creata.
     const updated = await tx.runAsync(
-      `UPDATE odometer_readings SET date = ?, km = ?, updated_at = ?
+      `UPDATE odometer_readings SET date = ?, km = ?, confirmed = ?, updated_at = ?
        WHERE source = 'intervento' AND source_id = ?`,
-      [input.date, input.km, stamp, id],
+      [input.date, input.km, params.kmConfirmed ? 1 : 0, stamp, id],
     );
     if (updated.changes === 0) {
       await tx.runAsync(
-        `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'intervento', ?, ?, ?)`,
-        [newId(), params.vehicleId, input.date, input.km, id, stamp, stamp],
+        `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, confirmed, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'intervento', ?, ?, ?, ?)`,
+        [newId(), params.vehicleId, input.date, input.km, id, params.kmConfirmed ? 1 : 0, stamp, stamp],
       );
     }
 
@@ -342,7 +344,7 @@ export async function saveServiceRecord(
 export async function markDoneWithService(
   db: Db,
   deadline: { id: string; vehicleId: string; type: 'revisione' | 'serbatoio_gpl' },
-  done: { doneDate: IsoDate; km: number; costCents: number | null; nextDueDate: IsoDate | null },
+  done: { doneDate: IsoDate; km: number; kmConfirmed?: boolean; costCents: number | null; nextDueDate: IsoDate | null },
 ): Promise<string | null> {
   let nextId: string | null = null;
   await db.transaction(async (tx) => {
@@ -355,9 +357,9 @@ export async function markDoneWithService(
       [id, deadline.vehicleId, done.doneDate, done.km, deadline.type, DEADLINE_JOB_LABELS[deadline.type], done.costCents, stamp, stamp],
     );
     await tx.runAsync(
-      `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'intervento', ?, ?, ?)`,
-      [newId(), deadline.vehicleId, done.doneDate, done.km, id, stamp, stamp],
+      `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, confirmed, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'intervento', ?, ?, ?, ?)`,
+      [newId(), deadline.vehicleId, done.doneDate, done.km, id, done.kmConfirmed ? 1 : 0, stamp, stamp],
     );
   });
   return nextId;

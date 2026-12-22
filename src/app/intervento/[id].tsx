@@ -86,7 +86,7 @@ export default function ServiceDetailScreen() {
     const photosText = extras.length > 0 ? ` e ${extras.join(' e ')}` : '';
     const ok = await confirm(
       "Eliminare l'intervento?",
-      `Verranno cancellati "${record.title}"${photosText}. I km registrati con questo intervento verranno tolti. L'operazione non si può annullare.`,
+      `${extras.length > 0 ? 'Verranno cancellati' : 'Verrà cancellato'} "${record.title}"${photosText}. I km registrati con questo intervento verranno tolti. L'operazione non si può annullare.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;

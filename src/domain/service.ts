@@ -215,8 +215,9 @@ export function visibleCategories(
 /**
  * Lavori che chiudono una scadenza (21/12/2026, P82): «Revisione» e «Collaudo serbatoio GPL» tra gli
  * altri lavori dell'intervento. Non sono gruppi da scegliere (non stanno nelle scelte dei moduli né in
- * «Gruppi»): sono solo la categoria degli interventi che li registrano, con il nome e il colore della
- * loro scadenza. Nei Costi: la revisione in «Revisione», il collaudo in «Impianto GPL» (domain/costs.ts).
+ * «Gruppi»): sono solo la categoria degli interventi che li registrano, con il colore della loro
+ * scadenza. Come nei Costi (domain/costs.ts), la revisione sta in «Revisione» e il collaudo in
+ * «Impianto GPL» (nome del gruppo dal 22/12/2026, P86; prima «Serbatoio GPL»).
  */
 export type DeadlineJobCategory = 'revisione' | 'serbatoio_gpl';
 
@@ -232,7 +233,7 @@ const DEADLINE_JOB_INFO: Record<DeadlineJobCategory, CategoryInfo> = {
   },
   serbatoio_gpl: {
     key: 'serbatoio_gpl' as ServiceCategory,
-    label: 'Serbatoio GPL',
+    label: 'Impianto GPL',
     icon: 'propane_tank',
     accent: 'sky',
     custom: false,

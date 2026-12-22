@@ -21,6 +21,7 @@ interface ReadingRow {
   km: number;
   source: ReadingSource;
   source_id: string | null;
+  confirmed: number;
 }
 
 function toReading(row: ReadingRow): StoredReading {
@@ -31,6 +32,7 @@ function toReading(row: ReadingRow): StoredReading {
     km: row.km,
     source: row.source,
     sourceId: row.source_id,
+    confirmed: row.confirmed === 1,
   };
 }
 
@@ -57,14 +59,18 @@ export async function checkNewReading(
   return checkReading(await listReadings(db, vehicleId), { id: '', ...candidate }, today);
 }
 
-/** "Aggiorna km": salva una lettura manuale. */
-export async function addManualReading(db: Db, vehicleId: string, reading: { date: IsoDate; km: number }): Promise<string> {
+/** "Aggiorna km": salva una lettura manuale. `confirmed`: l'utente ha confermato un salto grande (P86). */
+export async function addManualReading(
+  db: Db,
+  vehicleId: string,
+  reading: { date: IsoDate; km: number; confirmed?: boolean },
+): Promise<string> {
   const id = newId();
   const stamp = nowTimestamp();
   await db.runAsync(
-    `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'manuale', NULL, ?, ?)`,
-    [id, vehicleId, reading.date, reading.km, stamp, stamp],
+    `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, confirmed, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'manuale', NULL, ?, ?, ?)`,
+    [id, vehicleId, reading.date, reading.km, reading.confirmed ? 1 : 0, stamp, stamp],
   );
   return id;
 }

@@ -130,7 +130,7 @@ export default function YearRecapScreen() {
     rows.push({
       icon: 'place',
       text: `Il tuo distributore: ${recap.station.name}`,
-      detail: `${recap.station.count} ${recap.station.count === 1 ? 'volta' : 'volte'}`,
+      detail: `${recap.station.count} volte`,
     });
   }
   if (recap.topMonth) {

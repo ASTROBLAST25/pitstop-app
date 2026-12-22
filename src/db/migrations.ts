@@ -382,4 +382,14 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_service_documents_service_record ON service_documents (service_record_id);
     `,
   },
+  {
+    version: 15,
+    name: "Km confermati dall'utente",
+    // v1.6, SPEC.md P86 (scelta dell'utente del 22/12/2026): 1 = a «Sei sicuro dei km?» l'utente ha
+    // risposto «Sì, sono giusti». Lo Storico dei km non segna quel salto «Da controllare» e lo conta.
+    // Le letture già salvate restano a 0: la loro conferma non era stata registrata.
+    sql: `
+      ALTER TABLE odometer_readings ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0, 1));
+    `,
+  },
 ];

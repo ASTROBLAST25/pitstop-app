@@ -158,9 +158,23 @@ describe('yearRecap', () => {
   it('a parità di rifornimenti vince il distributore usato più di recente', () => {
     const r = yearRecap(
       input({
+        fuel: [
+          fuel({ date: '2026-01-01', km: 0, station: 'Eni' }),
+          fuel({ date: '2026-01-10', km: 50, station: 'Q8' }),
+          fuel({ date: '2026-02-01', km: 100, station: 'Eni' }),
+          fuel({ date: '2026-03-01', km: 200, station: 'Q8' }),
+        ],
+      }),
+    );
+    expect(r.station).toEqual({ name: 'Q8', count: 2 });
+  });
+
+  it('con una volta sola per distributore, nessuno è «il tuo distributore» (P86)', () => {
+    const r = yearRecap(
+      input({
         fuel: [fuel({ date: '2026-01-01', km: 0, station: 'Eni' }), fuel({ date: '2026-02-01', km: 100, station: 'Q8' })],
       }),
     );
-    expect(r.station?.name).toBe('Q8');
+    expect(r.station).toBeNull();
   });
 });

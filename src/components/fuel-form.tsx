@@ -153,7 +153,7 @@ export function FuelForm(props: Props) {
         );
         if (!proceed) return;
       }
-      const id = await saveFuelEntry(db, { id: entryId, vehicleId, input });
+      const id = await saveFuelEntry(db, { id: entryId, vehicleId, input, kmConfirmed: check.suspicious !== null });
       allowExit();
       setDirty(false);
       props.onSaved(id);

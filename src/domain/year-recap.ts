@@ -85,12 +85,16 @@ export interface YearRecap {
   topCategory: CategoryTotal | null;
   /** Vuoto per tutti i veicoli o senza tratti tra due pieni. */
   consumption: { fuel: FuelKind; consumption: Consumption; note: string | null }[];
+  /** Il distributore più usato, da MIN_STATION_VISITS volte in su. */
   station: { name: string; count: number } | null;
   serviceCount: number;
   comparison: YearComparison | null;
   /** false se nell'anno non c'è niente (né spese, né rifornimenti, né interventi, né km). */
   hasData: boolean;
 }
+
+/** Con una volta sola non è «il tuo distributore» (22/12/2026, P86). */
+export const MIN_STATION_VISITS = 2;
 
 const inYear = (date: IsoDate, year: number) => date.startsWith(`${year}-`);
 
@@ -117,7 +121,7 @@ function topStation(entries: readonly RecapFuelEntry[]): { name: string; count: 
       best = { name: (latest.station ?? '').trim(), count: list.length, latest };
     }
   }
-  return best ? { name: best.name, count: best.count } : null;
+  return best && best.count >= MIN_STATION_VISITS ? { name: best.name, count: best.count } : null;
 }
 
 export function yearRecap(input: YearRecapInput): YearRecap {

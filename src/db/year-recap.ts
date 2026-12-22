@@ -24,7 +24,7 @@ export async function loadYearRecapData(
     chosen.map(async (v) => ({
       id: v.id,
       fuelType: v.fuelType,
-      readings: (await listReadings(db, v.id)).map((r) => ({ id: r.id, date: r.date, km: r.km })),
+      readings: await listReadings(db, v.id),
     })),
   );
   const fuelRows = await db.getAllAsync<{

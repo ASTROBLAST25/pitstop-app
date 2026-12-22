@@ -19,6 +19,8 @@ export interface Reading {
   id: string;
   date: IsoDate;
   km: number;
+  /** true se l'utente ha confermato un salto grande con «Sì, sono giusti» (22/12/2026, P86). */
+  confirmed?: boolean;
 }
 
 export const SUSPICIOUS_KM_PER_DAY = 1500;

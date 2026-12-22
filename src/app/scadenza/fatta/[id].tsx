@@ -134,7 +134,13 @@ export default function MarkDoneScreen() {
         nextId = await markDoneWithService(
           db,
           { id: deadline.id, vehicleId: deadline.vehicleId, type: deadline.type },
-          { doneDate: result.value.doneDate, km: km.km, costCents: result.value.amountCents, nextDueDate: result.value.nextDueDate },
+          {
+            doneDate: result.value.doneDate,
+            km: km.km,
+            kmConfirmed: check.suspicious !== null,
+            costCents: result.value.amountCents,
+            nextDueDate: result.value.nextDueDate,
+          },
         );
       } else {
         nextId = await markDeadlineDone(db, deadline.id, result.value);

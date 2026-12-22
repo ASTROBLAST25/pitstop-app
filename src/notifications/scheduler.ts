@@ -1,9 +1,14 @@
 /**
  * Riprogrammazione completa delle notifiche delle scadenze (SPEC.md §7.5, regola 6).
  *
- * Si cancellano le notifiche dell'app e si programmano di nuovo, calcolate da zero:
- * all'avvio, a ogni ritorno in primo piano, dopo ogni modifica dei dati e quando
- * l'utente concede il permesso. Con gli stessi dati e la stessa data il risultato è identico.
+ * Gli avvisi si calcolano da zero all'avvio, a ogni ritorno in primo piano, dopo ogni modifica dei
+ * dati e quando l'utente concede il permesso. Con gli stessi dati e la stessa data il risultato è
+ * identico. Si cancellano solo quelli che non servono più; gli altri si riprogrammano con lo stesso
+ * identificativo, che sostituisce il vecchio sul posto: così, se Android chiude l'app a metà, gli
+ * avvisi già programmati restano (22/12/2026, P86).
+ *
+ * Si riprogrammano TUTTI, anche quelli uguali a prima: dopo un arresto forzato Android perde gli
+ * allarmi, ma getAllScheduledNotificationsAsync li elenca ancora. Saltarli vorrebbe dire non riaverli.
  *
  * Una sola riprogrammazione alla volta: se ne arriva una richiesta mentre un'altra è in corso,
  * se ne fa ancora UNA alla fine, con i dati più recenti.
@@ -42,20 +47,22 @@ function triggerDate(n: PlannedNotification): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), n.hour, 0, 0, 0);
 }
 
-/** Cancella le notifiche delle scadenze già programmate (la notifica di prova resta). */
-async function cancelDueNotifications(): Promise<void> {
+/** Cancella le notifiche delle scadenze già programmate, tranne quelle in `keep` (la notifica di prova resta). */
+async function cancelDueNotifications(keep: ReadonlySet<string> = new Set()): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     scheduled
-      .filter((s) => s.identifier !== TEST_NOTIFICATION_ID)
+      .filter((s) => s.identifier !== TEST_NOTIFICATION_ID && !keep.has(s.identifier))
       .map((s) => Notifications.cancelScheduledNotificationAsync(s.identifier)),
   );
 }
 
 async function rescheduleNow(db: Db): Promise<RescheduleResult> {
   await ensureChannel();
-  await cancelDueNotifications();
-  if ((await getPermission()) !== 'concesso') return { permitted: false, scheduled: 0 };
+  if ((await getPermission()) !== 'concesso') {
+    await cancelDueNotifications();
+    return { permitted: false, scheduled: 0 };
+  }
 
   const instant = now();
   const backup = {
@@ -72,11 +79,12 @@ async function rescheduleNow(db: Db): Promise<RescheduleResult> {
     monthlyCheck,
     kmReminders,
     yearRecap,
-  );
-  let scheduled = 0;
-  for (const n of planned) {
-    const date = triggerDate(n);
-    if (date.getTime() <= instant.getTime()) continue; // sicurezza: mai nel passato
+  )
+    .map((n) => ({ n, date: triggerDate(n) }))
+    .filter(({ date }) => date.getTime() > instant.getTime()); // sicurezza: mai nel passato
+  // Prima quelli superati (per esempio una scadenza appena segnata come pagata), poi gli altri dal più vicino.
+  await cancelDueNotifications(new Set(planned.map(({ n }) => n.id)));
+  for (const { n, date } of planned) {
     const data: DueNotificationData = { kind: n.kind, vehicleId: n.vehicleId };
     if (n.kind === 'anno') data.year = Number(n.date.slice(0, 4));
     await Notifications.scheduleNotificationAsync({
@@ -84,9 +92,8 @@ async function rescheduleNow(db: Db): Promise<RescheduleResult> {
       content: { title: n.title, body: n.body, data: { ...data } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL_ID },
     });
-    scheduled += 1;
   }
-  return { permitted: true, scheduled };
+  return { permitted: true, scheduled: planned.length };
 }
 
 let running: Promise<RescheduleResult> | null = null;

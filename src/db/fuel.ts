@@ -93,7 +93,8 @@ export async function checkFuelKm(
 /** Salva il rifornimento e la sua lettura dei km, in una transazione. Restituisce l'id. */
 export async function saveFuelEntry(
   db: Db,
-  params: { id: string | null; vehicleId: string; input: FuelInput },
+  /** kmConfirmed: l'utente ha confermato un salto grande dei km (P86). */
+  params: { id: string | null; vehicleId: string; input: FuelInput; kmConfirmed?: boolean },
 ): Promise<string> {
   const { input } = params;
   const id = params.id ?? newId();
@@ -130,15 +131,15 @@ export async function saveFuelEntry(
 
     // Lettura dei km collegata: aggiornata se c'è, altrimenti creata.
     const updated = await tx.runAsync(
-      `UPDATE odometer_readings SET date = ?, km = ?, updated_at = ?
+      `UPDATE odometer_readings SET date = ?, km = ?, confirmed = ?, updated_at = ?
        WHERE source = 'rifornimento' AND source_id = ?`,
-      [input.date, input.km, stamp, id],
+      [input.date, input.km, params.kmConfirmed ? 1 : 0, stamp, id],
     );
     if (updated.changes === 0) {
       await tx.runAsync(
-        `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'rifornimento', ?, ?, ?)`,
-        [newId(), params.vehicleId, input.date, input.km, id, stamp, stamp],
+        `INSERT INTO odometer_readings (id, vehicle_id, date, km, source, source_id, confirmed, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'rifornimento', ?, ?, ?, ?)`,
+        [newId(), params.vehicleId, input.date, input.km, id, params.kmConfirmed ? 1 : 0, stamp, stamp],
       );
     }
   });

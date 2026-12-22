@@ -2,9 +2,9 @@ import { validateDoneKm } from '../deadline';
 import { categoryInfo, isDeadlineJobCategory } from '../service';
 
 describe('Revisione e collaudo del serbatoio come interventi (P82)', () => {
-  test('nome, icona e colore della loro scadenza', () => {
+  test('icona e colore della loro scadenza; il collaudo nel gruppo «Impianto GPL», come nei Costi (P86)', () => {
     expect(categoryInfo('revisione')).toMatchObject({ label: 'Revisione', icon: 'fact_check', accent: 'purple' });
-    expect(categoryInfo('serbatoio_gpl')).toMatchObject({ label: 'Serbatoio GPL', icon: 'propane_tank', accent: 'sky' });
+    expect(categoryInfo('serbatoio_gpl')).toMatchObject({ label: 'Impianto GPL', icon: 'propane_tank', accent: 'sky' });
     expect(categoryInfo('chiave-sconosciuta').label).toBe('Altro');
   });
 
