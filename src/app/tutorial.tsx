@@ -1,7 +1,8 @@
 /**
  * Tutorial (v1.6, SPEC.md P85): un giro nell'app in 8 passi (domain/tutorial.ts). Prima chiede
  * «Facciamo un giro?», poi mostra le schede vere con un'auto di esempio (components/tour-example.tsx):
- * tutto scurito tranne la cosa di cui parla il fumetto. Si toccano solo i pulsanti del fumetto.
+ * tutto scurito tranne la cosa di cui parla il fumetto e, nella barra in basso, la sezione in cui ci
+ * si trova (scelta dell'utente del 23/12/2026). Si toccano solo i pulsanti del fumetto.
  * - Si apre da solo una volta (dopo il primo avvio o dopo un aggiornamento, sotto le Novità) e da
  *   Impostazioni → Informazioni, "Rivedi il tutorial" (`subito`: senza la domanda).
  * - Aprendolo conta già come visto: se si esce con Indietro non ricompare.
@@ -73,6 +74,8 @@ export default function TutorialScreen() {
   const [index, setIndex] = useState(subito ? 0 : -1);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [targets] = useState(() => new Map<TourTargetName, NativeView>());
+  /** Altezza della barra in basso: il fumetto non la copre, così si vede in che sezione si è. */
+  const [barHeight, setBarHeight] = useState(0);
   const root = useRef<NativeView>(null);
   const body = useRef<NativeView>(null);
   const ready = example !== null && example !== 'errore';
@@ -146,22 +149,18 @@ export default function TutorialScreen() {
           ) : (
             <View style={[styles.fill, { backgroundColor: palette.background }]} />
           )}
-          <View style={[styles.tabs, { borderTopColor: palette.border }]}>
-            {TABS.map((t) => {
-              const color = t.key === tab ? palette.primary : palette.muted;
-              return (
-                <View key={t.key} style={styles.tab}>
-                  <Icon name={t.icon} color={color} />
-                  <AppText variant="caption" color={color} numberOfLines={1} style={styles.tabLabel}>
-                    {t.title}
-                  </AppText>
-                </View>
-              );
-            })}
+          <View onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}>
+            <TabBar tab={tab} />
           </View>
         </View>
 
         <Dark spot={current} round={index >= 0 && TOUR_STEPS[index].target === 'aggiungi'} />
+        {/* La sezione in cui ci si trova, ridisegnata sopra il buio. */}
+        {ready && index >= 0 ? (
+          <View style={styles.litBar} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+            <TabBar tab={tab} lit />
+          </View>
+        ) : null}
 
         {example === 'errore' ? (
           <Bubble spot={null}>
@@ -185,7 +184,7 @@ export default function TutorialScreen() {
             <ActivityIndicator size="large" color={palette.primary} />
           </View>
         ) : (
-          <Bubble spot={current}>
+          <Bubble spot={current} barHeight={barHeight}>
             <AppText>{TOUR_STEPS[index].text}</AppText>
             <View style={styles.actions}>
               <AppText variant="caption" style={styles.fill}>{`${index + 1} di ${TOUR_STEPS.length}`}</AppText>
@@ -196,6 +195,28 @@ export default function TutorialScreen() {
         )}
       </View>
     </SafeAreaView>
+  );
+}
+
+/** La barra in basso. `lit`: solo la sezione aperta, in chiaro e con il bordo della luce. */
+function TabBar({ tab, lit = false }: { tab: TourTab; lit?: boolean }) {
+  const palette = usePalette();
+  return (
+    <View style={[styles.tabs, { borderTopColor: lit ? 'transparent' : palette.border }]}>
+      {TABS.map((t) => {
+        const active = t.key === tab;
+        const color = active ? palette.primary : palette.muted;
+        return (
+          <View key={t.key} style={[styles.tab, lit && (active ? { backgroundColor: palette.surface } : styles.hidden)]}>
+            <Icon name={t.icon} color={color} />
+            <AppText variant="caption" color={color} numberOfLines={1} style={styles.tabLabel}>
+              {t.title}
+            </AppText>
+            {lit && active ? <View style={[styles.tabRing, { borderColor: palette.primary }]} /> : null}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -228,7 +249,7 @@ function Dark({ spot, round }: { spot: Spot | null; round: boolean }) {
 }
 
 /** Il fumetto, accanto alla cosa illuminata (bubbleSide), o in mezzo se non c'è. */
-function Bubble({ spot, children }: { spot: Spot | null; children: React.ReactNode }) {
+function Bubble({ spot, barHeight = 0, children }: { spot: Spot | null; barHeight?: number; children: React.ReactNode }) {
   const palette = usePalette();
   const { fontScale } = useWindowDimensions();
   const rect = spot?.rect ?? null;
@@ -240,8 +261,8 @@ function Bubble({ spot, children }: { spot: Spot | null; children: React.ReactNo
     </View>
   );
   if (!spot || !rect) return <View style={[styles.cover, styles.center, styles.side]}>{card}</View>;
-  const side = bubbleSide(rect, spot.height, fontScale);
-  if (side === 'fondo') return <View style={[styles.place, styles.side, { bottom: SPACING.lg }]}>{card}</View>;
+  const side = bubbleSide(rect, spot.height - barHeight, fontScale);
+  if (side === 'fondo') return <View style={[styles.place, styles.side, { bottom: barHeight + SPACING.lg }]}>{card}</View>;
   const below = side === 'sotto';
   // La freccia sta sotto (o sopra) la cosa illuminata, ma mai sugli angoli tondi del fumetto.
   const corner = SPACING.lg + RADIUS.lg;
@@ -271,8 +292,11 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '600' },
   example: { alignItems: 'center', paddingVertical: SPACING.xs, paddingHorizontal: SPACING.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 64, paddingLeft: SPACING.lg },
-  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: SPACING.xs },
-  tab: { flex: 1, alignItems: 'center' },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, padding: SPACING.xs },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: SPACING.xs, borderRadius: RADIUS.sm },
+  tabRing: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: RADIUS.sm },
+  litBar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  hidden: { opacity: 0 },
   tabLabel: { fontSize: 11 },
   cover: { ...StyleSheet.absoluteFill },
   clip: { overflow: 'hidden' },
