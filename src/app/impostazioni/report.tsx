@@ -16,9 +16,9 @@ import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 const CONTENTS = [
-  'Dati del veicolo e km attuali',
+  "Dati dell'auto e km attuali",
   'Interventi, dal più recente',
-  'Manutenzione programmata',
+  'Lavori programmati',
   'Scadenze e pagamenti',
   'Riepilogo di rifornimenti e consumi',
   'Costi per anno e per gruppo',
@@ -42,7 +42,7 @@ export default function ReportScreen() {
   );
 
   const vehicle = vehicles.find((v) => v.id === chosenId) ?? selectedVehicle ?? vehicles[0] ?? null;
-  const options = vehicles.map((v) => ({ value: v.id, label: v.archived ? `${v.name} (archiviato)` : v.name }));
+  const options = vehicles.map((v) => ({ value: v.id, label: v.archived ? `${v.name} (archiviata)` : v.name }));
 
   const share = async () => {
     if (busy || !vehicle) return;
@@ -62,8 +62,8 @@ export default function ReportScreen() {
     if (mustChoose) {
       const ok = await confirm(
         'Scegli la cartella',
-        'Si apre la scelta della cartella di Android. Consiglio: apri "Documents", entra nella cartella "PitStop" ' +
-          '(se non c\'è, creala), tocca "Usa questa cartella", poi "Consenti". Da lì in poi i report si salvano sempre lì.',
+        'Si apre la scelta della cartella di Android. Consiglio: apri «Documents», entra nella cartella «PitStop» ' +
+          '(se non c\'è, creala), tocca «Usa questa cartella», poi «Consenti». Da lì in poi i report si salvano sempre lì.',
         { confirmLabel: 'Scegli cartella' },
       );
       if (!ok) return;
@@ -90,7 +90,7 @@ export default function ReportScreen() {
     return (
       <Screen>
         <Card>
-          <AppText>Aggiungi prima un veicolo: il report riassume la sua storia.</AppText>
+          <AppText>Aggiungi prima un&apos;auto: il report riassume la sua storia.</AppText>
         </Card>
       </Screen>
     );
@@ -99,7 +99,7 @@ export default function ReportScreen() {
   return (
     <Screen>
       <Card style={{ gap: SPACING.md }}>
-        <ChoiceField<string> label="Veicolo" options={options} value={vehicle.id} onChange={setChosenId} />
+        <ChoiceField<string> label="Auto" options={options} value={vehicle.id} onChange={setChosenId} />
         <View style={{ gap: 2 }}>
           <AppText variant="label">Nel PDF</AppText>
           {CONTENTS.map((line) => (

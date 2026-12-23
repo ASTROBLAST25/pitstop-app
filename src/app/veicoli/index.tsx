@@ -31,11 +31,11 @@ export default function VehiclesScreen() {
 
   return (
     <Screen>
-      <Button label="Aggiungi veicolo" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
+      <Button label="Aggiungi auto" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
 
       <View>
         <SectionTitle>Attivi</SectionTitle>
-        {active.length === 0 ? <AppText variant="caption">Nessun veicolo attivo.</AppText> : null}
+        {active.length === 0 ? <AppText variant="caption">Nessuna auto attiva.</AppText> : null}
         {active.map((v) => (
           <VehicleRow key={v.id} vehicle={v} />
         ))}
@@ -43,7 +43,7 @@ export default function VehiclesScreen() {
 
       {archived.length > 0 ? (
         <View>
-          <SectionTitle>Archiviati</SectionTitle>
+          <SectionTitle>Archiviate</SectionTitle>
           <AppText variant="caption">Storico conservato; non compaiono nel selettore e non danno avvisi.</AppText>
           {archived.map((v) => (
             <VehicleRow key={v.id} vehicle={v} />

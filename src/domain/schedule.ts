@@ -9,7 +9,7 @@
 import { addDays, addMonths, differenceInCalendarDays, endOfMonth, subDays } from 'date-fns';
 
 import { fromIsoDate, toIsoDate, type IsoDate } from './clock';
-import { formatDate, groupThousands } from './format';
+import { formatDate, groupThousands, withArticle } from './format';
 import { sortReadings, type Reading } from './odometer';
 
 /** Preavviso in km (SPEC.md §5.3, impostazioni). */
@@ -458,7 +458,7 @@ export function describeDate(dueDate: IsoDate, today: IsoDate, feminine = false)
   if (days === 0) return 'scade oggi';
   if (days < 0) return `${feminine ? 'scaduta' : 'scaduto'} da ${daysText(-days)}`;
   if (days <= 60) return `tra ${daysText(days)}`;
-  return `il ${formatDate(dueDate)}`;
+  return withArticle('il', dueDate);
 }
 
 /** Le gomme non "scadono": "da montare entro 12 giorni", "da montare entro oggi", "in ritardo di 3 giorni". */
@@ -467,7 +467,7 @@ export function describeTyreDate(dueDate: IsoDate, today: IsoDate): string {
   if (days === 0) return 'da montare entro oggi';
   if (days < 0) return `da montare, in ritardo di ${daysText(-days)}`;
   if (days <= 60) return `da montare entro ${daysText(days)}`;
-  return `da montare entro il ${formatDate(dueDate)}`;
+  return `da montare entro ${withArticle('il', dueDate)}`;
 }
 
 /** Testo breve sullo stato di un piano, per gli elenchi. */
@@ -475,12 +475,12 @@ export function describePlan(schedule: PlanSchedule, today: IsoDate): string {
   const kmLeft = schedule.kmLeft;
   switch (schedule.status) {
     case 'da_completare':
-      return "Da completare: inserisci l'ultima esecuzione";
+      return "Da completare: indica l'ultima volta";
     case 'scaduto':
       if (schedule.dueDate !== null && today > schedule.dueDate) return describeDate(schedule.dueDate, today);
       return kmLeft !== null ? `km superati di ${groupThousands(-kmLeft)}` : 'scaduto';
     case 'probabile':
-      return 'Probabilmente raggiunto: aggiorna i km';
+      return 'Forse hai già raggiunto i km: aggiornali';
     case 'in_arrivo':
     case 'ok': {
       if (schedule.dueToday) return 'scade oggi';
@@ -498,10 +498,10 @@ export function describePlan(schedule: PlanSchedule, today: IsoDate): string {
  */
 export function explainPlan(schedule: PlanSchedule): string {
   if (schedule.status === 'da_completare') {
-    return "Per calcolare la scadenza serve l'ultima esecuzione (data e, se il lavoro è a km, i km).";
+    return "Per calcolare la scadenza serve sapere quando l'hai fatto l'ultima volta (la data e, se il lavoro è a km, i km).";
   }
   const parts: string[] = [];
-  if (schedule.dueDate !== null) parts.push(`il ${formatDate(schedule.dueDate)}`);
+  if (schedule.dueDate !== null) parts.push(withArticle('il', schedule.dueDate));
   if (schedule.dueKm !== null) parts.push(`a ${groupThousands(schedule.dueKm)} km`);
   let text = `Scade ${parts.join(' o ')}`;
   if (schedule.dueKm !== null) {
@@ -551,7 +551,7 @@ export function statusLabel(status: DueStatus, options: { feminine?: boolean; du
     case 'scaduto':
       return f ? 'Scaduta' : 'Scaduto';
     case 'probabile':
-      return f ? 'Probabilmente raggiunta' : 'Probabilmente raggiunto';
+      return f ? 'Forse già raggiunta' : 'Forse già raggiunto';
     case 'in_arrivo':
       return options.dueToday ? 'Scade oggi' : 'In arrivo';
     case 'da_completare':
@@ -577,5 +577,5 @@ export function describeAdmin(
 /** "Media: 19 km al giorno (dal 01/12/2025 al 01/12/2026)." */
 export function describeRate(rate: KmRate | null): string {
   if (!rate) return 'Media non disponibile: servono due letture dei km distanti almeno 30 giorni.';
-  return `Media: ${groupThousands(Math.round(rate.kmPerDay))} km al giorno (dal ${formatDate(rate.from.date)} al ${formatDate(rate.to.date)}).`;
+  return `Media: ${groupThousands(Math.round(rate.kmPerDay))} km al giorno (${withArticle('dal', rate.from.date)} ${withArticle('al', rate.to.date)}).`;
 }

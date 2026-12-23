@@ -49,7 +49,7 @@ export default function NewDeadlineChoiceScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </Screen>
     );
   }

@@ -96,39 +96,39 @@ describe('esportazione CSV', () => {
   it('cinque file, con intestazioni e valori nel formato di Excel', async () => {
     const db = await setup();
     const files = await buildCsvFiles(db, '2026-12-08');
-    expect(files.map((f) => f.name)).toEqual(['veicoli.csv', 'interventi.csv', 'manutenzioni.csv', 'scadenze.csv', 'rifornimenti.csv']);
+    expect(files.map((f) => f.name)).toEqual(['auto.csv', 'interventi.csv', 'lavori.csv', 'scadenze.csv', 'rifornimenti.csv']);
     for (const file of files) expect(file.text.startsWith('﻿')).toBe(true);
     const byName = Object.fromEntries(files.map((f) => [f.name, lines(f.text)]));
 
     // Veicoli: anche quelli archiviati.
-    expect(byName['veicoli.csv']).toEqual([
-      'Nome;Marca;Modello;Anno;Alimentazione;Targa;Immatricolazione;Km attuali;Archiviato;Note',
+    expect(byName['auto.csv']).toEqual([
+      'Nome;Marca;Modello;Anno;Alimentazione;Targa;Immatricolazione;Km attuali;Archiviata;Note',
       'Punto;Fiat;Grande Punto 1.4 8V GPL;2011;Benzina + GPL;;15/03/2011;194000;no;',
       'Vecchia;Fiat;Grande Punto 1.4 8V GPL;2011;Diesel;;;50000;sì;',
     ]);
 
     // Interventi: testo con ; e virgolette tra virgolette, costo senza punto delle migliaia.
     expect(byName['interventi.csv']).toEqual([
-      'Veicolo;Data;Km;Categoria;Descrizione;Officina;Costo (€);Scadenze aggiornate;Foto;Note',
+      'Auto;Data;Km;Gruppo;Descrizione;Officina;Costo (€);Scadenze aggiornate;Foto;Note',
       'Punto;20/06/2026;193500;Motore;"Olio; filtro ""originale""";Officina Rossi;1234,50;Olio motore;0;',
     ]);
 
     // Piani: ultima esecuzione dall'intervento collegato, scadenza calcolata a oggi.
-    expect(byName['manutenzioni.csv'][0]).toBe(
-      'Veicolo;Manutenzione;Categoria;Ogni km;Ogni mesi;Ultima esecuzione;Km ultima esecuzione;Scade il;Scade a km;Data stimata dei km;Stato al 08/12/2026;Note',
+    expect(byName['lavori.csv'][0]).toBe(
+      'Auto;Lavoro;Gruppo;Ogni km;Ogni mesi;Ultima volta;Km ultima volta;Scade il;Scade a km;Data stimata dei km;Stato all\'08/12/2026;Note',
     );
-    expect(byName['manutenzioni.csv'][1]).toMatch(/^Punto;Olio motore;Motore;15000;12;20\/06\/2026;193500;20\/06\/2027;208500;[^;]*;OK;$/);
+    expect(byName['lavori.csv'][1]).toMatch(/^Punto;Olio motore;Motore;15000;12;20\/06\/2026;193500;20\/06\/2027;208500;[^;]*;OK;$/);
 
     // Scadenze: quella pagata e la successiva aperta.
     expect(byName['scadenze.csv']).toEqual([
-      'Veicolo;Tipo;Descrizione;Scadenza;Data stimata;Si ripete;Stato;Pagata o fatta il;Importo (€);Note',
+      'Auto;Tipo;Descrizione;Scadenza;Data stimata;Si ripete;Stato;Pagata o fatta il;Importo (€);Note',
       'Punto;Assicurazione;Assicurazione;30/11/2026;no;ogni anno;Pagata;28/11/2026;410,00;',
       'Punto;Assicurazione;Assicurazione;30/11/2027;no;ogni anno;OK;;;',
     ]);
 
     // Rifornimenti: litri e prezzo al litro con la virgola.
     expect(byName['rifornimenti.csv']).toEqual([
-      'Veicolo;Data;Km;Carburante;Litri;Importo (€);Prezzo al litro (€);Pieno;Rifornimento saltato prima;Distributore;Note',
+      'Auto;Data;Km;Carburante;Litri;Importo (€);Prezzo al litro (€);Pieno;Rifornimento saltato prima;Distributore;Note',
       'Punto;01/12/2026;194000;GPL;35,12;28,50;0,812;sì;no;Q8;',
     ]);
   });

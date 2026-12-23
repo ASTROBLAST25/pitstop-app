@@ -62,7 +62,7 @@ export default function InterventionsScreen() {
   if (!selectedVehicle) {
     return (
       <View style={[styles.empty, { backgroundColor: palette.background }]}>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </View>
     );
   }
@@ -114,7 +114,7 @@ export default function InterventionsScreen() {
                 options={categories.map((c) => ({ value: c, label: categoryOf(c).label }))}
                 value={active.category}
                 onChange={(category) => set({ category })}
-                allLabel="Tutte"
+                allLabel="Tutti"
               />
               {filtering ? (
                 <ResultsBar

@@ -61,7 +61,7 @@ export default function EditVehicleScreen() {
   if (missing) {
     return (
       <Screen>
-        <AppText>Questo veicolo non esiste più.</AppText>
+        <AppText>Quest&apos;auto non esiste più.</AppText>
       </Screen>
     );
   }
@@ -72,10 +72,10 @@ export default function EditVehicleScreen() {
   const toggleArchived = async () => {
     const archiving = !vehicle.archived;
     const ok = await confirm(
-      archiving ? 'Archiviare il veicolo?' : 'Ripristinare il veicolo?',
+      archiving ? "Archiviare l'auto?" : "Ripristinare l'auto?",
       archiving
-        ? `"${vehicle.name}" sparirà dal selettore e non darà più avvisi. Lo storico resta e puoi ripristinarlo quando vuoi.`
-        : `"${vehicle.name}" tornerà nel selettore.`,
+        ? `«${vehicle.name}» sparirà dal selettore e non darà più avvisi. Lo storico resta e puoi ripristinarla quando vuoi.`
+        : `«${vehicle.name}» tornerà nel selettore.`,
       { confirmLabel: archiving ? 'Archivia' : 'Ripristina' },
     );
     if (!ok) return;
@@ -100,8 +100,8 @@ export default function EditVehicleScreen() {
         `${summary.plans + summary.deadlines} ${summary.plans + summary.deadlines === 1 ? 'scadenza' : 'scadenze'}`,
       ];
       const ok = await confirm(
-        'Eliminare il veicolo?',
-        `Verranno cancellati "${vehicle.name}" e tutti i suoi dati: ${parts.join(', ')}. L'operazione non si può annullare.\n\nSe l'hai venduto, puoi invece archiviarlo e conservare lo storico.`,
+        "Eliminare l'auto?",
+        `Verrà eliminata «${vehicle.name}» con tutti i suoi dati: ${parts.join(', ')}. L'operazione non si può annullare.\n\nSe l'hai venduta, puoi invece archiviarla e conservare lo storico.`,
         { confirmLabel: 'Elimina', destructive: true },
       );
       if (!ok) return;
@@ -119,7 +119,7 @@ export default function EditVehicleScreen() {
     <Screen>
       {vehicle.archived ? (
         <Card style={{ borderColor: palette.warning }}>
-          <AppText variant="label">Veicolo archiviato</AppText>
+          <AppText variant="label">Auto archiviata</AppText>
           <AppText variant="caption">Non compare nel selettore e non dà avvisi.</AppText>
         </Card>
       ) : null}
@@ -137,12 +137,12 @@ export default function EditVehicleScreen() {
       />
       <View style={{ gap: SPACING.sm, marginTop: SPACING.lg }}>
         <Button
-          label={vehicle.archived ? 'Ripristina veicolo' : 'Archivia veicolo (es. venduto)'}
+          label={vehicle.archived ? 'Ripristina auto' : 'Archivia auto (es. venduta)'}
           icon={vehicle.archived ? 'unarchive' : 'archive'}
           variant="secondary"
           onPress={toggleArchived}
         />
-        <Button label="Elimina veicolo" icon="delete" variant="danger" onPress={remove} />
+        <Button label="Elimina auto" icon="delete" variant="danger" onPress={remove} />
       </View>
     </Screen>
   );

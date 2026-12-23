@@ -67,7 +67,7 @@ export default function DriveBackupsScreen() {
 
   return (
     <Screen>
-      <AppText variant="caption">{`Backup nella cartella "${driveFolderName()}" del tuo Google Drive, dal più recente.`}</AppText>
+      <AppText variant="caption">{`Backup nella cartella «${driveFolderName()}» del tuo Google Drive, dal più recente.`}</AppText>
       {error ? (
         <Card>
           <AppText color={palette.warning}>{error}</AppText>

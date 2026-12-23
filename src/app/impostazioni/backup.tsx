@@ -75,8 +75,8 @@ export default function BackupScreen() {
     if (mustChoose) {
       const ok = await confirm(
         'Scegli la cartella',
-        'Si apre la scelta della cartella di Android. Consiglio: apri "Documents", crea una cartella "PitStop", ' +
-          'entraci e tocca "Usa questa cartella", poi "Consenti". Da lì in poi i backup si salvano sempre lì.',
+        'Si apre la scelta della cartella di Android. Consiglio: apri «Documents», crea una cartella «PitStop», ' +
+          'entraci e tocca «Usa questa cartella», poi «Consenti». Da lì in poi i backup si salvano sempre lì.',
         { confirmLabel: 'Scegli cartella' },
       );
       if (!ok) return;
@@ -142,7 +142,7 @@ export default function BackupScreen() {
     run('Carico il backup su Drive…', async () => {
       try {
         await backupToDriveNow(db);
-        toast(`Backup salvato su Google Drive, nella cartella "${driveFolderName()}".`);
+        toast(`Backup salvato su Google Drive, nella cartella «${driveFolderName()}».`);
       } catch (error) {
         notify('Backup su Drive non riuscito', errorMessage(error));
       }
@@ -184,7 +184,7 @@ export default function BackupScreen() {
           <AppText>{lastText}</AppText>
           <AppText variant="caption">
             Un unico file ZIP con tutti i dati e le foto. Puoi salvarlo nella memoria del telefono oppure inviarlo:
-            su Drive, su WhatsApp o per email. Disinstallando l&apos;app i dati sul telefono si cancellano: tieni sempre
+            su Drive, su WhatsApp o per email. Disinstallando l&apos;app i dati sul telefono vengono eliminati: tieni sempre
             un backup.
           </AppText>
           <Button label="Salva sul telefono" icon="save" onPress={() => onSaveToPhone(false)} disabled={working} />
@@ -232,7 +232,7 @@ export default function BackupScreen() {
         ) : drive.email === null ? (
           <>
             <AppText variant="caption">
-              Facoltativo. L&apos;app salva i backup nella cartella &quot;{driveFolderName()}&quot; del tuo Drive e vede solo
+              Facoltativo. L&apos;app salva i backup nella cartella «{driveFolderName()}» del tuo Drive e vede solo
               i file creati da lei, non il resto del Drive.
             </AppText>
             <Button label="Collega Google Drive" icon="add_link" onPress={onConnect} disabled={working} />
@@ -253,7 +253,7 @@ export default function BackupScreen() {
                 <Button label="Backup su Drive ora" icon="cloud_upload" onPress={onDriveBackup} disabled={working} />
                 <SwitchRow
                   label="Backup automatico"
-                  subtitle="All'apertura dell'app, almeno ogni 7 giorni se i dati sono cambiati. Si tengono gli ultimi 10."
+                  subtitle="Almeno ogni 7 giorni se i dati sono cambiati, anche ad app chiusa. Si tengono gli ultimi 10."
                   checked={drive.autoEnabled}
                   onToggle={() => toggle(SETTING_KEYS.driveAutoBackup, !drive.autoEnabled)}
                 />

@@ -28,7 +28,7 @@ import {
 } from '@/db/services';
 import { today } from '@/domain/clock';
 import { DOCUMENT_MIME, MAX_DOCUMENTS, storedDocumentKind } from '@/domain/documents';
-import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
+import { formatKm, groupThousands, parseIntegerInput, withArticle } from '@/domain/format';
 import {
   buildJobList,
   selectionForPlan,
@@ -436,7 +436,7 @@ export function ServiceForm(props: Props) {
         const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+          `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
           { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
         );
         if (!proceed) return;
@@ -564,7 +564,7 @@ export function ServiceForm(props: Props) {
           </View>
           <AppText variant="caption">
             {isPastDate
-              ? `Scrivi i km che segnava il contachilometri il ${formatDate(draft.date as string)}.`
+              ? `Scrivi i km che segnava il contachilometri ${withArticle('il', draft.date as string)}.`
               : "I km segnati sul contachilometri il giorno dell'intervento."}
           </AppText>
         </View>
@@ -625,7 +625,7 @@ export function ServiceForm(props: Props) {
       </Card>
 
       <Card style={{ gap: SPACING.md }}>
-        <AppText variant="subtitle">{`Foto della fattura (${photoCount}/${MAX_PHOTOS})`}</AppText>
+        <AppText variant="subtitle">{`Foto (${photoCount}/${MAX_PHOTOS})`}</AppText>
         {photoCount > 0 ? (
           <View style={styles.photos}>
             {kept.map((a, i) => (

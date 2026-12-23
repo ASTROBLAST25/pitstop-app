@@ -15,11 +15,11 @@ import { VehicleAvatar } from './vehicle-photo';
 export function VehicleSelectorButton() {
   const { selectedVehicle } = useAppState();
   const palette = usePalette();
-  const label = selectedVehicle ? selectedVehicle.name : 'Nessun veicolo';
+  const label = selectedVehicle ? selectedVehicle.name : 'Nessuna auto';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Veicolo selezionato: ${label}. Tocca per cambiare.`}
+      accessibilityLabel={`Auto selezionata: ${label}. Tocca per cambiare.`}
       onPress={() => router.push('/selettore-veicolo')}
       style={styles.selector}>
       {selectedVehicle ? <VehicleAvatar photoFile={selectedVehicle.photoFile} size={32} /> : null}

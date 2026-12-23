@@ -28,7 +28,7 @@ import {
 } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
-import { formatDate, formatKm } from '@/domain/format';
+import { formatDate, formatKm, withArticle } from '@/domain/format';
 import { describeInterval } from '@/domain/plan';
 import { explainPlan, type PlanBase } from '@/domain/schedule';
 import { inferServiceSlot, SERVICE_SLOT_LABELS } from '@/domain/standard-plans';
@@ -48,10 +48,10 @@ interface Loaded {
 }
 
 function describeBase(base: PlanBase | null): string {
-  if (!base) return 'Ultima esecuzione: non indicata.';
+  if (!base) return 'Ultima volta: non indicata.';
   const km = base.km !== null ? ` a ${formatKm(base.km)}` : '';
   return base.source === 'intervento'
-    ? `Ultima volta: intervento del ${formatDate(base.date)}${km}.`
+    ? `Ultima volta: intervento ${withArticle('del', base.date)}${km}.`
     : `Ultima volta: ${formatDate(base.date)}${km} (inserita a mano).`;
 }
 
@@ -101,7 +101,7 @@ export default function PlanScreen() {
     if (plan.active) {
       const ok = await confirm(
         'Mettere in pausa?',
-        'Una scadenza in pausa non ha stato e non manda avvisi. Gli interventi fatti restano e puoi riprenderla quando vuoi.',
+        'Finché è in pausa non ti avvisa. Gli interventi fatti restano e puoi riprenderla quando vuoi.',
         { confirmLabel: 'Metti in pausa' },
       );
       if (!ok) return;
@@ -110,7 +110,7 @@ export default function PlanScreen() {
       await setPlanActive(db, plan.id, !plan.active);
       await refresh();
     } catch (e) {
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -139,16 +139,16 @@ export default function PlanScreen() {
       // Si torna alle Scadenze, dove il piano si vede nel suo nuovo posto (restando qui il modulo
       // si ricreerebbe e la pagina salterebbe).
       router.back();
-      toast(`Messo nel tagliando: "${SERVICE_SLOT_LABELS[slot]}"`);
+      toast(`Messo nel tagliando: «${SERVICE_SLOT_LABELS[slot]}»`);
     } catch (e) {
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
   const remove = async () => {
     const ok = await confirm(
       'Eliminare la scadenza?',
-      `La scadenza "${plan.name}" verrà eliminata. Gli interventi restano, perdono solo il collegamento a questa scadenza. L'operazione non si può annullare.`,
+      `La scadenza «${plan.name}» verrà eliminata. Gli interventi restano, perdono solo il collegamento a questa scadenza. L'operazione non si può annullare.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
@@ -182,7 +182,7 @@ export default function PlanScreen() {
             <AppText variant="caption">{describeBase(due.schedule.base)}</AppText>
           </>
         ) : (
-          <AppText color={palette.textSecondary}>In pausa: nessuno stato e nessun avviso.</AppText>
+          <AppText color={palette.textSecondary}>In pausa: nessun avviso.</AppText>
         )}
       </Card>
       {plan.active && plan.vehicleId === selectedVehicle?.id ? (
@@ -197,7 +197,7 @@ export default function PlanScreen() {
         <AppText variant="subtitle">{`Interventi collegati (${history.length})`}</AppText>
         {history.length === 0 ? (
           <AppText variant="caption">
-            Nessuno. Quando registri un intervento, spunta questa voce in &quot;Cosa hai fatto?&quot;: la scadenza ripartirà da lì.
+            Nessuno. Quando registri un intervento, spunta questo lavoro in «Cosa hai fatto?»: la scadenza ripartirà da lì.
           </AppText>
         ) : (
           history.map((s) => (

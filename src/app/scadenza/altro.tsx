@@ -37,7 +37,7 @@ export default function OtherDeadlineScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </Screen>
     );
   }
@@ -75,7 +75,7 @@ export default function OtherDeadlineScreen() {
 
   return (
     <Screen>
-      <AppText variant="caption">{`Veicolo: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
+      <AppText variant="caption">{`Auto: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
       <Card style={{ gap: SPACING.lg }}>
         <TextField
           label="Che cos'è"
@@ -103,7 +103,7 @@ export default function OtherDeadlineScreen() {
             value={draft.date}
             onChange={(v) => update('date', v)}
             error={errors.date}
-            hint='Se non la sai ancora, lascia vuoto: resta "da completare".'
+            hint='Se non la sai ancora, lascia vuoto: resta «da completare».'
           />
           <TextField
             label="Si ripete ogni quanti mesi"

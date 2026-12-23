@@ -8,12 +8,12 @@ import { confirm, notify } from '@/components/confirm';
 import { Icon, ListRow, type IconName } from '@/components/ui';
 import type { Db } from '@/db/database';
 import { deleteManualReading, type StoredReading } from '@/db/odometer';
-import { formatDate, formatKm } from '@/domain/format';
+import { formatDate, formatKm, withArticle } from '@/domain/format';
 import type { ReadingSource } from '@/domain/odometer';
 import { usePalette } from '@/theme/use-palette';
 
 export const SOURCE_LABELS: Record<ReadingSource, string> = {
-  iniziale: 'Km iniziali del veicolo',
+  iniziale: "Km iniziali dell'auto",
   manuale: 'Aggiornamento manuale',
   intervento: 'Da un intervento',
   rifornimento: 'Da un rifornimento',
@@ -28,7 +28,7 @@ const SOURCE_ICONS: Record<ReadingSource, IconName> = {
 
 /** Come si corregge una lettura «Da controllare», secondo da dove viene. */
 const FIX_HINTS: Record<ReadingSource, string> = {
-  iniziale: 'Sono i km iniziali del veicolo.',
+  iniziale: "Sono i km iniziali dell'auto.",
   manuale: 'Tocca per eliminarla.',
   intervento: "Correggila dall'intervento.",
   rifornimento: 'Correggila dal rifornimento.',
@@ -38,7 +38,7 @@ const FIX_HINTS: Record<ReadingSource, string> = {
 export async function removeReading(db: Db, reading: StoredReading, refresh: () => Promise<void>): Promise<void> {
   const ok = await confirm(
     'Eliminare la lettura?',
-    `La lettura del ${formatDate(reading.date)} (${formatKm(reading.km)}) verrà eliminata.`,
+    `La lettura ${withArticle('del', reading.date)} (${formatKm(reading.km)}) verrà eliminata.`,
     { confirmLabel: 'Elimina', destructive: true },
   );
   if (!ok) return;

@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { keepUnits } from '@/domain/format';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -73,9 +74,18 @@ export function AppText({
   const defaultColor = variant === 'caption' || variant === 'label' ? palette.textSecondary : palette.text;
   return (
     <Text numberOfLines={numberOfLines} style={[textStyles[variant], { color: color ?? defaultColor }, style]}>
-      {children}
+      {unbrokenUnits(children)}
     </Text>
   );
+}
+
+/** Numero e unità restano sulla stessa riga; i pezzi di testo semplice si uniscono prima. */
+function unbrokenUnits(children: ReactNode): ReactNode {
+  if (typeof children === 'string') return keepUnits(children);
+  if (!Array.isArray(children)) return children;
+  const plain = children.every((c) => c === null || typeof c !== 'object');
+  if (!plain) return children.map((c) => (typeof c === 'string' ? keepUnits(c) : c));
+  return keepUnits(children.filter((c) => typeof c === 'string' || typeof c === 'number').join(''));
 }
 
 const textStyles = StyleSheet.create({

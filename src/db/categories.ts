@@ -133,7 +133,7 @@ export async function setBuiltInCategoryLook(
 
 /** Mostra o nasconde una categoria pronta nei moduli. "Altro" non si nasconde. */
 export async function setBuiltInCategoryHidden(db: Db, key: BuiltInCategory, hidden: boolean): Promise<void> {
-  if (key === 'altro' && hidden) throw new Error('La categoria «Altro» non si può nascondere.');
+  if (key === 'altro' && hidden) throw new Error('Il gruppo «Altro» non si può nascondere.');
   const current = await currentBuiltInRow(db, key);
   await saveBuiltInRow(db, key, { ...current, hidden });
 }

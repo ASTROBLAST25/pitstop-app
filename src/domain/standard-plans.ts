@@ -171,7 +171,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   },
   {
     key: 'gpl-fase-liquida',
-    name: 'Filtro GPL fase liquida e controllo del riduttore',
+    name: 'Filtro GPL (fase liquida) e controllo del riduttore',
     category: 'impianto_gpl',
     intervalKm: 30_000,
     intervalMonths: 24,

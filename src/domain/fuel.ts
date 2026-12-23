@@ -172,7 +172,7 @@ export function validateFuelDraft(
   else if (km === null || km > MAX_KM) errors.kmText = 'Km non validi: scrivi solo numeri, es. 193000.';
 
   if (!draft.fuel) errors.fuel = 'Scegli il carburante.';
-  else if (!options.allowedFuels.includes(draft.fuel)) errors.fuel = 'Carburante non previsto per questo veicolo.';
+  else if (!options.allowedFuels.includes(draft.fuel)) errors.fuel = "Carburante non previsto per quest'auto.";
 
   const litersCl = parseLitersInput(draft.litersText);
   if (!draft.litersText.trim()) errors.litersText = 'Inserisci i litri.';

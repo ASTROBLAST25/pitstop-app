@@ -32,7 +32,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     tab: 'home',
     target: 'impostazioni',
-    text: "I dati sono solo su questo telefono: attiva qui il backup su Drive. C'è anche un widget per la schermata del telefono.",
+    text: "I dati restano sul telefono, a meno che sia tu a mandarli fuori. Qui puoi attivare il backup su Drive. C'è anche un widget per la schermata del telefono.",
   },
 ];
 

@@ -5,6 +5,7 @@
  * Lo ZIP e la condivisione sono in src/export/csv.ts.
  */
 import type { IsoDate } from '@/domain/clock';
+import { withArticle } from '@/domain/format';
 import { csvBool, csvDate, csvEuro, csvInt, csvScaled, csvText, toCsv } from '@/domain/csv';
 import { deadlineTitle, doneVerb } from '@/domain/deadline';
 import { FUEL_KIND_LABELS, pricePerLiterMilli, type FuelKind } from '@/domain/fuel';
@@ -43,7 +44,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
 
   // ------------------------------------------------------------ veicoli
   const veicoli = toCsv(
-    ['Nome', 'Marca', 'Modello', 'Anno', 'Alimentazione', 'Targa', 'Immatricolazione', 'Km attuali', 'Archiviato', 'Note'],
+    ['Nome', 'Marca', 'Modello', 'Anno', 'Alimentazione', 'Targa', 'Immatricolazione', 'Km attuali', 'Archiviata', 'Note'],
     vehicles.map((v) => [
       csvText(v.name),
       csvText(v.make),
@@ -79,7 +80,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
      FROM service_records s ORDER BY s.date, s.km, s.created_at`,
   );
   const interventi = toCsv(
-    ['Veicolo', 'Data', 'Km', 'Categoria', 'Descrizione', 'Officina', 'Costo (€)', 'Scadenze aggiornate', 'Foto', 'Note'],
+    ['Auto', 'Data', 'Km', 'Gruppo', 'Descrizione', 'Officina', 'Costo (€)', 'Scadenze aggiornate', 'Foto', 'Note'],
     byVehicle(services).map((s) => [
       vehicleName(s.vehicle_id),
       csvDate(s.date),
@@ -113,24 +114,24 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
         csvDate(schedule?.dueDate),
         csvInt(schedule?.dueKm),
         csvDate(schedule?.estDueDate),
-        schedule ? statusLabel(schedule.status, { dueToday: schedule.dueToday }) : 'Disattivata',
+        schedule ? statusLabel(schedule.status, { dueToday: schedule.dueToday }) : 'In pausa',
         csvText(plan.notes),
       ]);
     }
   }
   const piani = toCsv(
     [
-      'Veicolo',
-      'Manutenzione',
-      'Categoria',
+      'Auto',
+      'Lavoro',
+      'Gruppo',
       'Ogni km',
       'Ogni mesi',
-      'Ultima esecuzione',
-      'Km ultima esecuzione',
+      'Ultima volta',
+      'Km ultima volta',
       'Scade il',
       'Scade a km',
       'Data stimata dei km',
-      `Stato al ${csvDate(today)}`,
+      `Stato ${withArticle('al', today)}`,
       'Note',
     ],
     planRows,
@@ -153,7 +154,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
      FROM admin_deadlines ORDER BY type, COALESCE(done_date, due_date), created_at`,
   );
   const scadenze = toCsv(
-    ['Veicolo', 'Tipo', 'Descrizione', 'Scadenza', 'Data stimata', 'Si ripete', 'Stato', 'Pagata o fatta il', 'Importo (€)', 'Note'],
+    ['Auto', 'Tipo', 'Descrizione', 'Scadenza', 'Data stimata', 'Si ripete', 'Stato', 'Pagata o fatta il', 'Importo (€)', 'Note'],
     byVehicle(deadlines).map((d) => {
       let state: string;
       if (d.status === 'fatta') state = doneVerb(d.type).past;
@@ -194,7 +195,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
   );
   const rifornimenti = toCsv(
     [
-      'Veicolo',
+      'Auto',
       'Data',
       'Km',
       'Carburante',
@@ -222,9 +223,9 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
   );
 
   return [
-    { name: 'veicoli.csv', text: veicoli },
+    { name: 'auto.csv', text: veicoli },
     { name: 'interventi.csv', text: interventi },
-    { name: 'manutenzioni.csv', text: piani },
+    { name: 'lavori.csv', text: piani },
     { name: 'scadenze.csv', text: scadenze },
     { name: 'rifornimenti.csv', text: rifornimenti },
   ];

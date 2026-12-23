@@ -12,7 +12,7 @@
  *   MAX_CHART_POINTS punti (le letture «Da controllare» restano sempre).
  */
 import type { IsoDate } from './clock';
-import { formatDate, groupThousands } from './format';
+import { groupThousands, withArticle } from './format';
 import { sortReadings, SUSPICIOUS_KM_PER_DAY, type Reading } from './odometer';
 import { daysBetween, lastDayOfMonth, plusDays, plusMonths } from './schedule';
 
@@ -115,7 +115,7 @@ export function readingsToCheck(readings: readonly Reading[]): Map<string, strin
   for (const r of sorted) {
     let jump = false;
     if (highest && r.km < highest.km) {
-      flags.set(r.id, `più bassa della lettura del ${formatDate(highest.date)}`);
+      flags.set(r.id, `più bassa della lettura ${withArticle('del', highest.date)}`);
     } else if (highest) {
       // Il salto si misura dalla lettura più alta vista finora: dopo una lettura troppo bassa,
       // quella giusta che segue non deve sembrare un salto.
@@ -123,7 +123,7 @@ export function readingsToCheck(readings: readonly Reading[]): Map<string, strin
       const days = Math.max(1, daysBetween(previous.date, r.date));
       const perDay = (r.km - previous.km) / days;
       if (perDay > SUSPICIOUS_KM_PER_DAY && r.confirmed !== true) {
-        flags.set(r.id, `${groupThousands(Math.round(perDay))} km al giorno dal ${formatDate(previous.date)}`);
+        flags.set(r.id, `${groupThousands(Math.round(perDay))} km al giorno ${withArticle('dal', previous.date)}`);
         jump = true;
       }
     }

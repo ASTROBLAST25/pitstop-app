@@ -18,7 +18,7 @@ import { getCurrentKm, listReadings } from '@/db/odometer';
 import { listPlans, saveTagliando, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
-import { formatDate, formatKm } from '@/domain/format';
+import { formatKm, withArticle } from '@/domain/format';
 import { describeInterval, validatePlanDraft, type PlanDraft, type PlanField } from '@/domain/plan';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
@@ -66,7 +66,7 @@ export default function EditTagliandoScreen() {
         });
         setTicked(new Set(others.filter((p) => p.serviceSlot === 'ogni').map((p) => p.id)));
       })
-      .catch((e) => notify('Non riuscito', e instanceof Error ? e.message : String(e)));
+      .catch((e) => notify('Operazione non riuscita', e instanceof Error ? e.message : String(e)));
     return () => {
       active = false;
     };
@@ -157,7 +157,7 @@ export default function EditTagliandoScreen() {
         <AppText variant="subtitle">Ultima volta</AppText>
         {tagliando.lastService ? (
           <AppText variant="caption">
-            {`C'è un tagliando registrato il ${formatDate(tagliando.lastService.date)} a ${formatKm(tagliando.lastService.km)}: se è più recente, conta quello.`}
+            {`C'è un tagliando registrato ${withArticle('il', tagliando.lastService.date)} a ${formatKm(tagliando.lastService.km)}: se è più recente, conta quello.`}
           </AppText>
         ) : null}
         <DateField

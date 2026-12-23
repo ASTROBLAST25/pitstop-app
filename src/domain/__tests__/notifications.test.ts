@@ -125,9 +125,9 @@ describe('CA-11: notifiche esempio B (prima la scadenza a km)', () => {
   it('testi dei piani a km', () => {
     expect(lineOn(list, '2027-01-14', 'Tagliando')).toBe('Punto · Tagliando: mancano circa 2.000 km');
     expect(lineOn(list, '2027-02-16', 'Tagliando')).toBe(
-      'Punto · Tagliando: probabilmente hai raggiunto i km previsti, aggiorna i km',
+      'Punto · Tagliando: forse hai raggiunto i km previsti: aggiornali',
     );
-    expect(lineOn(list, '2027-02-23', 'Tagliando')).toBe('Punto · Tagliando: probabilmente raggiunto da 7 giorni, aggiorna i km');
+    expect(lineOn(list, '2027-02-23', 'Tagliando')).toBe('Punto · Tagliando: forse hai raggiunto i km da 7 giorni: aggiornali');
   });
 
   it('se una lettura reale raggiunge i km, i promemoria contano da quel giorno e dicono "scaduto"', () => {

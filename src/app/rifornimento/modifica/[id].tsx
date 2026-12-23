@@ -53,7 +53,7 @@ export default function FuelEntryScreen() {
 
   return (
     <Screen>
-      <AppText variant="caption">{`Veicolo: ${loaded.vehicleName}. I campi con * sono obbligatori.`}</AppText>
+      <AppText variant="caption">{`Auto: ${loaded.vehicleName}. I campi con * sono obbligatori.`}</AppText>
       <FuelForm mode="edit" entry={loaded.entry} vehicleFuel={loaded.vehicleFuel} onSaved={done} />
     </Screen>
   );

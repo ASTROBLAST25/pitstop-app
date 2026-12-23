@@ -49,7 +49,7 @@ const MESSAGES = {
   auth: 'Ricollega Google Drive: l\'accesso è scaduto o è stato revocato.',
   config: 'Google Drive non è configurato in questa versione dell\'app.',
   developer:
-    'Google ha rifiutato l\'accesso: la configurazione del progetto Google Cloud non corrisponde a questa app (SPEC.md §14.6).',
+    'Google ha rifiutato l\'accesso a questa app. Segnalalo con «Invia un feedback».',
 };
 
 // ---------------------------------------------------------------- configurazione

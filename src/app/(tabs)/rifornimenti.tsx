@@ -76,7 +76,7 @@ export default function FuelScreen() {
   if (!selectedVehicle) {
     return (
       <View style={[styles.empty, { backgroundColor: palette.background }]}>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </View>
     );
   }
@@ -129,7 +129,7 @@ export default function FuelScreen() {
             <Card style={styles.headerCard}>
               <AppText variant="subtitle">Registro non disponibile</AppText>
               <AppText color={palette.textSecondary}>
-                {`I rifornimenti e i consumi si registrano per i veicoli a benzina, diesel o GPL. Per usarli con "${selectedVehicle.name}", cambia il carburante dalla scheda del veicolo.`}
+                {`I rifornimenti e i consumi si registrano per le auto a benzina, diesel o GPL. Per usarli con «${selectedVehicle.name}», cambia l'alimentazione in «Modifica auto».`}
               </AppText>
             </Card>
           ) : entries.length > 0 ? (
@@ -179,7 +179,7 @@ export default function FuelScreen() {
               </View>
               {averages.map(({ fuel, consumption }) => (
                 <AppText key={fuel} variant="caption">
-                  {`Media ${FUEL_KIND_LABELS[fuel]}: ${formatConsumption(consumption)}`}
+                  {`Media ${fuel === 'gpl' ? 'GPL' : FUEL_KIND_LABELS[fuel].toLowerCase()}: ${formatConsumption(consumption)}`}
                 </AppText>
               ))}
             </Pressable>

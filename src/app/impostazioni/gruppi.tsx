@@ -75,7 +75,7 @@ export default function GroupsScreen() {
               <AppText style={styles.flex} numberOfLines={2}>
                 {plan.name}
               </AppText>
-              {plan.active ? null : <AppText variant="caption">disattivato</AppText>}
+              {plan.active ? null : <AppText variant="caption">in pausa</AppText>}
             </Pressable>
           ))}
         </Card>

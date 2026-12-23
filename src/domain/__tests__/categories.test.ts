@@ -87,7 +87,7 @@ describe('modulo della categoria', () => {
     const result = validateCategoryDraft({ name: '   ', icon: 'non_esiste', color: 'rosso' as 'blue' });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.errors.name).toBe('Scrivi il nome della categoria.');
+      expect(result.errors.name).toBe('Scrivi il nome del gruppo.');
       expect(result.errors.icon).toBe("Scegli un'icona.");
       expect(result.errors.color).toBe('Scegli un colore.');
     }
@@ -98,9 +98,9 @@ describe('modulo della categoria', () => {
   test('niente doppioni, senza badare a maiuscole e accenti, nemmeno con quelle già pronte', () => {
     setCustomCategories([custom('c_1', 'Lavaggio')]);
     const twin = validateCategoryDraft({ name: 'LAVAGGIO', icon: 'label', color: null });
-    expect(twin.ok ? null : twin.errors.name).toBe('Hai già una categoria con questo nome.');
+    expect(twin.ok ? null : twin.errors.name).toBe('Hai già un gruppo con questo nome.');
     const builtIn = validateCategoryDraft({ name: 'gomme', icon: 'label', color: null });
-    expect(builtIn.ok ? null : builtIn.errors.name).toBe('"Gomme" c\'è già tra le categorie pronte.');
+    expect(builtIn.ok ? null : builtIn.errors.name).toBe('«Gomme» c\'è già tra i gruppi pronti.');
     const accent = validateCategoryDraft({ name: 'Altrò', icon: 'label', color: null });
     expect(accent.ok).toBe(false);
     // Rinominare la stessa categoria (anche solo le maiuscole) va bene.

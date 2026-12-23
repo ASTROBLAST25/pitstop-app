@@ -234,11 +234,11 @@ describe('backup: andata e ritorno (CA-21)', () => {
     expect(manifest.counts.service_records).toBe(1);
     expect(manifest.counts.fuel_entries).toBe(1);
     expect(describeBackup(manifest)).toMatch(
-      /^Backup del 01\/12\/2026 \d\d:30: 1 veicolo, 1 intervento, 1 rifornimento, 30 foto\.$/,
+      /^Backup del 01\/12\/2026 \d\d:30: 1 auto, 1 intervento, 1 rifornimento, 30 foto\.$/,
     );
     // Backup di prima dei rifornimenti: niente "0 rifornimenti".
     const old = { ...manifest, counts: { ...manifest.counts, fuel_entries: 0 } };
-    expect(describeBackup(old)).toMatch(/: 1 veicolo, 1 intervento, 30 foto\.$/);
+    expect(describeBackup(old)).toMatch(/: 1 auto, 1 intervento, 30 foto\.$/);
   });
 });
 

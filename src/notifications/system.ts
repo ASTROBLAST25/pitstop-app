@@ -31,7 +31,7 @@ export async function ensureChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Scadenze',
-    description: 'Scadenze, manutenzioni e promemoria dei km',
+    description: 'Scadenze, lavori e promemoria dei km',
     importance: AndroidImportance.HIGH,
   });
 }

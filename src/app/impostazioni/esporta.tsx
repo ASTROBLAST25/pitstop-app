@@ -12,7 +12,7 @@ import { shareCsvExport } from '@/export/csv';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-const FILES = ['veicoli.csv', 'interventi.csv', 'manutenzioni.csv', 'scadenze.csv', 'rifornimenti.csv'];
+const FILES = ['auto.csv', 'interventi.csv', 'lavori.csv', 'scadenze.csv', 'rifornimenti.csv'];
 
 export default function ExportScreen() {
   const db = useDb();
@@ -36,7 +36,7 @@ export default function ExportScreen() {
       <Card style={{ gap: SPACING.md }}>
         <AppText variant="subtitle">Tabelle per Excel</AppText>
         <AppText>
-          Crea un file ZIP con i dati di tutti i veicoli, anche quelli archiviati, in cinque tabelle da aprire con Excel:
+          Crea un file ZIP con i dati di tutte le auto, anche quelle archiviate, in cinque tabelle da aprire con Excel:
         </AppText>
         <View style={{ gap: 2 }}>
           {FILES.map((name) => (

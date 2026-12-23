@@ -265,7 +265,7 @@ export async function setVehiclePhoto(db: Db, id: string, fileName: string | nul
   let previous: string | null = null;
   await db.transaction(async (tx) => {
     const row = await tx.getFirstAsync<{ photo_file: string | null }>('SELECT photo_file FROM vehicles WHERE id = ?', [id]);
-    if (!row) throw new Error('Veicolo non trovato.');
+    if (!row) throw new Error('Auto non trovata.');
     previous = row.photo_file;
     await tx.runAsync('UPDATE vehicles SET photo_file = ?, updated_at = ? WHERE id = ?', [fileName, nowTimestamp(), id]);
   });

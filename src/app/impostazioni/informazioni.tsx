@@ -86,7 +86,7 @@ export default function AboutScreen() {
   ];
   const rows: [string, string][] = info
     ? [
-        ['Veicoli', groupThousands(info.vehicles)],
+        ['Auto', groupThousands(info.vehicles)],
         ['Interventi', groupThousands(info.services)],
         ['Foto', groupThousands(info.photos)],
         ['Rifornimenti', groupThousands(info.fuel)],
@@ -157,8 +157,9 @@ export default function AboutScreen() {
       <Card>
         <AppText variant="subtitle">I tuoi dati</AppText>
         <AppText color={palette.textSecondary}>
-          Tutti i dati sono salvati solo su questo telefono. Nessun account e nessun server. Se disinstalli l&apos;app i
-          dati vengono cancellati: per questo fai spesso un backup (Impostazioni → Backup).
+          PitStop non ha server e non ti chiede di registrarti. I dati restano sul telefono, a meno che sia tu a mandarli
+          fuori (per esempio con un backup o con Google Drive). Se disinstalli l&apos;app i dati vengono eliminati: per
+          questo fai spesso un backup (Impostazioni → Backup e ripristino).
         </AppText>
       </Card>
     </Screen>

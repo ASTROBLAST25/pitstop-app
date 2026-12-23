@@ -93,6 +93,8 @@ export default function FuelPriceScreen() {
   const selected = points.find((p) => p.id === chosenId) ?? points[points.length - 1] ?? null;
   const stations = stationPrices(entries, fuel, day);
   const fuelLabel = FUEL_KIND_LABELS[fuel];
+  /** Dentro una frase: "benzina", "diesel", "GPL". */
+  const fuelWord = fuel === 'gpl' ? fuelLabel : fuelLabel.toLowerCase();
   const periodText = period === 'anno' ? 'negli ultimi 12 mesi' : 'in tutto';
 
   return (
@@ -154,14 +156,14 @@ export default function FuelPriceScreen() {
           </>
         ) : (
           <AppText color={palette.textSecondary}>
-            {`Nessun rifornimento di ${fuelLabel} negli ultimi 12 mesi. Scegli «Tutto» per vedere quelli più vecchi.`}
+            {`Nessun rifornimento di ${fuelWord} negli ultimi 12 mesi. Scegli «Tutto» per vedere quelli più vecchi.`}
           </AppText>
         )}
       </Card>
 
       <SectionTitle>Distributori</SectionTitle>
       <AppText variant="caption">
-        {`Prezzo medio ${fuel === 'benzina' ? 'della' : 'del'} ${fuelLabel} pagato negli ultimi 12 mesi, dal più conveniente. Qui trovi i distributori dove hai fatto almeno ${STATION_MIN_ENTRIES} rifornimenti.`}
+        {`Prezzo medio ${fuel === 'benzina' ? 'della' : 'del'} ${fuelWord} pagato negli ultimi 12 mesi, dal più conveniente. Qui trovi i distributori dove hai fatto almeno ${STATION_MIN_ENTRIES} rifornimenti.`}
       </AppText>
       {stations.length > 0 ? (
         <View>

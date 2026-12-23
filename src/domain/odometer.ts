@@ -11,7 +11,7 @@
 import { differenceInCalendarDays } from 'date-fns';
 
 import { fromIsoDate, type IsoDate } from './clock';
-import { formatDate, groupThousands } from './format';
+import { groupThousands, withArticle } from './format';
 
 export type ReadingSource = 'iniziale' | 'manuale' | 'intervento' | 'rifornimento';
 
@@ -64,7 +64,7 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
       reason: 'troppo-bassa',
       conflict: highestBefore,
       message:
-        `Il ${formatDate(highestBefore.date)} risultano ${groupThousands(highestBefore.km)} km: ` +
+        `${withArticle('Il', highestBefore.date)} risultano ${groupThousands(highestBefore.km)} km: ` +
         `una lettura successiva non può avere ${groupThousands(candidate.km)} km.`,
     };
   }
@@ -76,7 +76,7 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
       reason: 'troppo-alta',
       conflict: lowestAfter,
       message:
-        `Il ${formatDate(lowestAfter.date)} risultano ${groupThousands(lowestAfter.km)} km: ` +
+        `${withArticle('Il', lowestAfter.date)} risultano ${groupThousands(lowestAfter.km)} km: ` +
         `una lettura precedente non può averne ${groupThousands(candidate.km)}.`,
     };
   }

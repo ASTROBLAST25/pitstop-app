@@ -27,7 +27,7 @@ import { addStandardPlansToVehicle } from '@/db/vehicles';
 import { today } from '@/domain/clock';
 import { describeInterval } from '@/domain/plan';
 import { basePlans } from '@/domain/standard-plans';
-import { FUEL_LABELS } from '@/domain/vehicle';
+import { forCarText } from '@/domain/vehicle';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
 import { planIcon } from '@/theme/accents';
@@ -60,7 +60,7 @@ export default function DeadlinesScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </Screen>
     );
   }
@@ -76,7 +76,7 @@ export default function DeadlinesScreen() {
 
   const hasPlans = dues.plans.length + dues.inactivePlans.length > 0;
   const proposed = basePlans(selectedVehicle.fuelType, selectedVehicle);
-  const fuelLabel = FUEL_LABELS[selectedVehicle.fuelType].toLowerCase().replace('gpl', 'GPL');
+  const forCar = forCarText(selectedVehicle.fuelType);
   const { next, overdue, later } = dueLayout(dues.grouped);
   const undated = undatedText(dues.undated);
   const kmOld = dues.kmStale && dues.plans.some((p) => p.plan.intervalKm !== null);
@@ -85,8 +85,8 @@ export default function DeadlinesScreen() {
     if (creating || proposed.length === 0) return;
     const ok = await confirm(
       'Creare le scadenze proposte?',
-      `Creo le ${proposed.length} scadenze di base per un'auto ${fuelLabel} (${proposed.map((p) => p.name).join(', ')}) ` +
-        "e quelle con una data che mancano. Poi ti chiedo quando sono state fatte l'ultima volta. Le altre le aggiungi con il pulsante «+».",
+      `Creo le ${proposed.length} scadenze di base per ${forCar} (${proposed.map((p) => p.name).join(', ')}). ` +
+        "Aggiungo anche, se mancano, quelle con una data (come bollo e assicurazione). Poi ti chiedo quando hai fatto l'ultima volta i lavori. Le altre le aggiungi con il pulsante «+».",
       { confirmLabel: 'Crea' },
     );
     if (!ok) return;
@@ -101,7 +101,7 @@ export default function DeadlinesScreen() {
       await refresh();
       router.push({ pathname: '/configura/[vehicleId]', params: { vehicleId: selectedVehicle.id, da: 'scadenze' } });
     } catch (e) {
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     } finally {
       setCreating(false);
     }
@@ -125,7 +125,7 @@ export default function DeadlinesScreen() {
           <Card>
             <AppText variant="subtitle">Scadenze proposte</AppText>
             <AppText color={palette.textSecondary}>
-              {`Questo veicolo non ha ancora scadenze. Posso creare quelle di base per un'auto ${fuelLabel}: il tagliando, quello che si fa ogni volta e, se c'è, la cinghia.`}
+              {`Quest'auto non ha ancora scadenze. Posso creare quelle di base per ${forCar}: il tagliando, i lavori di ogni tagliando e, se c'è, la cinghia.`}
             </AppText>
             <Button
               label={creating ? 'Creo…' : 'Crea le scadenze proposte'}

@@ -21,7 +21,7 @@ import {
   type DeadlineDraft,
   type DeadlineField,
 } from '@/domain/deadline';
-import { formatDate } from '@/domain/format';
+import { withArticle } from '@/domain/format';
 import type { FuelType } from '@/domain/vehicle';
 import {
   ADMIN_DEFAULT_RECURRENCE,
@@ -255,12 +255,12 @@ export function DeadlineForm(props: Props) {
               proposed
                 ? "Data calcolata dall'immatricolazione: controllala sul libretto."
                 : isGpl && draft.date
-                  ? `Il serbatoio scade il ${formatDate(gplTankDue(draft.date))}. ${DATE_HINTS.serbatoio_gpl}`
+                  ? `Il serbatoio scade ${withArticle('il', gplTankDue(draft.date))}. ${DATE_HINTS.serbatoio_gpl}`
                   : isTyreType(type)
                     ? DATE_HINTS[type]
                     : type === 'altro'
-                      ? 'Se non la sai ancora, lascia vuoto: resta "da completare".'
-                      : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta "da completare".`
+                      ? 'Se non la sai ancora, lascia vuoto: resta «da completare».'
+                      : `${DATE_HINTS[type]} Se non la sai, lascia vuoto: resta «da completare».`
             }
           />
         ) : null}
@@ -273,7 +273,7 @@ export function DeadlineForm(props: Props) {
             error={errors.recurrenceText}
             hint={
               Number(draft.recurrenceText) > 0 && Number(draft.recurrenceText) <= SHORT_RECURRENCE_MAX_MONTHS
-                ? `A rate: l'avviso arriva ${SHORT_DAYS_WARNING} giorni prima di ogni rata. Quando la paghi, segnala come pagata e l'app propone la data della rata dopo.`
+                ? `A rate: l'avviso arriva ${SHORT_DAYS_WARNING} giorni prima di ogni rata. Quando la paghi, tocca «Segna come pagata» e l'app propone la data della rata dopo.`
                 : 'Di solito ogni anno; alcune polizze si pagano a rate.'
             }
           />

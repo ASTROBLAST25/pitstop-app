@@ -77,7 +77,7 @@ export default function CostsScreen() {
   if (vehicles.length === 0) {
     return (
       <View style={[styles.empty, { backgroundColor: palette.background }]}>
-        <AppText>Nessun veicolo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto: aggiungine una dalla Home.</AppText>
       </View>
     );
   }
@@ -115,17 +115,17 @@ export default function CostsScreen() {
             label="Spese di"
             options={[
               { value: 'veicolo', label: selectedVehicle.name },
-              { value: 'tutti', label: 'Tutti i veicoli' },
+              { value: 'tutti', label: 'Tutte le auto' },
             ]}
             value={scope}
             onChange={setScope}
-            hint={scope === 'tutti' ? 'Comprende anche i veicoli archiviati.' : undefined}
+            hint={scope === 'tutti' ? 'Comprende anche le auto archiviate.' : undefined}
           />
         ) : null}
         <TourTarget name="totale">
           <View style={styles.total}>
             {/* Anno e auto sono già scritti sopra: qui non si ripetono (22/12/2026). */}
-            <AppText variant="caption">{selectedVehicle ? 'Totale' : 'Totale di tutti i veicoli'}</AppText>
+            <AppText variant="caption">{selectedVehicle ? 'Totale' : 'Totale di tutte le auto'}</AppText>
             <AppText variant="big">{formatEuro(summary.totalCents)}</AppText>
             {summary.count > 0 ? (
               <AppText variant="caption">{`${summary.count} ${summary.count === 1 ? 'spesa' : 'spese'}`}</AppText>

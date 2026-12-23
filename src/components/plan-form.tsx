@@ -19,7 +19,7 @@ import { getCurrentKm, listReadings } from '@/db/odometer';
 import { createPlan, listPlans, updatePlan } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
-import { formatDate, formatKm, parseIntegerInput } from '@/domain/format';
+import { formatKm, parseIntegerInput, withArticle } from '@/domain/format';
 import { canCountFromRegistration, describeInterval, validatePlanDraft, type MaintenancePlan, type PlanDraft, type PlanField } from '@/domain/plan';
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
@@ -39,7 +39,7 @@ import { IconBubble } from './visuals';
 
 
 const SLOT_HINTS: Record<ServiceSlot, string> = {
-  tagliando: 'È il tagliando stesso: raccoglie le voci che si fanno al tagliando, con un avviso solo.',
+  tagliando: 'È il tagliando stesso: raccoglie i lavori che si fanno al tagliando, con un solo avviso.',
   ogni: 'Sta nel tagliando e, registrando un tagliando, è già spuntato. Ti avvisa il tagliando.',
   alterno: 'Si fa al tagliando, ma non ogni volta: solo quando è il momento.',
   parte: 'Una scadenza a parte, con il suo avviso.',
@@ -239,7 +239,7 @@ export function PlanForm(props: Props) {
     if (!editedPlan) return;
     const ok = await confirm(
       'Lasciare le modifiche?',
-      'Le modifiche a questa scadenza non si salvano. Si apre «Nuovo intervento» con questa voce già scelta: la data la metti lì.',
+      'Le modifiche a questa scadenza non si salvano. Si apre «Nuovo intervento» con questo lavoro già scelto: la data la metti lì.',
       { confirmLabel: 'Registra intervento', cancelLabel: 'Resta', tone: 'warning' },
     );
     if (!ok) return;
@@ -321,7 +321,7 @@ export function PlanForm(props: Props) {
       </Card>
 
       <Card style={{ gap: SPACING.lg }}>
-        <AppText variant="subtitle">{isCreate ? "Quando l'hai fatta l'ultima volta?" : 'Ultima esecuzione'}</AppText>
+        <AppText variant="subtitle">{isCreate ? "Quando l'hai fatta l'ultima volta?" : 'Ultima volta'}</AppText>
         {isCreate ? null : (
           <AppText variant="caption">
             Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la scadenza resta senza data.
@@ -329,7 +329,7 @@ export function PlanForm(props: Props) {
         )}
         {lastService ? (
           <AppText variant="caption">
-            {`C'è un intervento collegato del ${formatDate(lastService.date)} a ${formatKm(lastService.km)}: se è più recente, conta quello.`}
+            {`C'è un intervento collegato ${withArticle('del', lastService.date)} a ${formatKm(lastService.km)}: se è più recente, conta quello.`}
           </AppText>
         ) : null}
         <DateField

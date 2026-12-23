@@ -13,7 +13,7 @@ import { AppText, Button, Card, Screen } from '@/components/ui';
 import { FuelBubble } from '@/components/visuals';
 import { deleteFuelEntry, getFuelEntry, listFuelEntries } from '@/db/fuel';
 import { useDb } from '@/db/provider';
-import { formatDate, formatEuro, formatKm } from '@/domain/format';
+import { formatDate, formatEuro, formatKm, withArticle } from '@/domain/format';
 import {
   consumptionSegments,
   formatConsumption,
@@ -68,7 +68,7 @@ export default function FuelEntryScreen() {
   const remove = async () => {
     const ok = await confirm(
       'Eliminare il rifornimento?',
-      `Il rifornimento del ${formatDate(entry.date)} verrà cancellato, insieme alla sua lettura dei km. L'operazione non si può annullare.`,
+      `Il rifornimento ${withArticle('del', entry.date)} verrà eliminato, insieme alla sua lettura dei km. L'operazione non si può annullare.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;

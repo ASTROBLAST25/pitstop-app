@@ -18,7 +18,7 @@ import { getVehicle } from './vehicles';
 
 export async function loadReportData(db: Db, vehicleId: string, today: IsoDate): Promise<ReportData> {
   const vehicle = await getVehicle(db, vehicleId);
-  if (!vehicle) throw new Error('Veicolo non trovato: forse è stato cancellato.');
+  if (!vehicle) throw new Error('Auto non trovata: forse è stata eliminata.');
 
   const [currentKm, services, dues, payments, fuelEntries, costEntries] = await Promise.all([
     getCurrentKm(db, vehicleId),

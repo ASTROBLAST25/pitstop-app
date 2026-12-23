@@ -201,9 +201,9 @@ describe('file nel backup', () => {
     const data = await exportData(db);
     // 5 file in allegati/: 3 foto e 2 file allegati.
     const manifest = buildManifest(data, LATEST_SCHEMA_VERSION, '1.5.0', '2026-12-15T18:30:00.000Z', 5);
-    expect(describeBackup(manifest)).toMatch(/: 1 veicolo, 1 intervento, 3 foto, 2 file\.$/);
+    expect(describeBackup(manifest)).toMatch(/: 1 auto, 1 intervento, 3 foto, 2 file\.$/);
     // Un backup di prima (niente tabella dei file): come prima.
     const old = { ...manifest, counts: { vehicles: 1, service_records: 1 } };
-    expect(describeBackup(old)).toMatch(/: 1 veicolo, 1 intervento, 5 foto\.$/);
+    expect(describeBackup(old)).toMatch(/: 1 auto, 1 intervento, 5 foto\.$/);
   });
 });

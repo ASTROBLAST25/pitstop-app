@@ -102,7 +102,7 @@ export default function FeedbackScreen() {
         return;
       }
       setHandedOff(snapshot);
-      toast("Fatto: se l'hai inviato, ci arriverà");
+      toast("Se l'hai inviato, arriverà a chi fa PitStop.");
       allowExit();
       if (router.canGoBack()) router.back();
       else router.replace('/');

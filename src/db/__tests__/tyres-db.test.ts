@@ -131,7 +131,7 @@ describe('promemoria del cambio gomme', () => {
     const db = await freshDb();
     const vehicleId = await createVehicle(db, VEHICLE, { initialKm: 193_000, today: '2026-12-08', planKeys: null });
     await createDeadline(db, vehicleId, WINTER);
-    await expect(createDeadlines(db, vehicleId, [SUMMER, WINTER])).rejects.toThrow('C\'è già una scadenza "Gomme invernali" aperta');
+    await expect(createDeadlines(db, vehicleId, [SUMMER, WINTER])).rejects.toThrow('C\'è già una scadenza «Gomme invernali» aperta');
     expect((await listOpenDeadlines(db, vehicleId)).map((d) => d.type)).toEqual(['gomme_invernali']);
   });
 

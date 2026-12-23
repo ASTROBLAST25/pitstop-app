@@ -15,7 +15,7 @@ export default function VehiclePhotoScreen() {
   if (!vehicle) {
     return (
       <Screen>
-        <AppText>Questo veicolo non esiste più.</AppText>
+        <AppText>Quest&apos;auto non esiste più.</AppText>
       </Screen>
     );
   }

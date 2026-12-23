@@ -29,7 +29,7 @@ import { useDb } from '@/db/provider';
 import { getVehicle } from '@/db/vehicles';
 import { today, type IsoDate } from '@/domain/clock';
 import type { AdminDeadline } from '@/domain/deadline';
-import { formatDate } from '@/domain/format';
+import { withArticle } from '@/domain/format';
 import { describeInterval, validatePlanDraft } from '@/domain/plan';
 import {
   ADMIN_LABELS,
@@ -135,7 +135,7 @@ export default function SetupWizardScreen() {
   if (missing) {
     return (
       <Screen>
-        <AppText>Questo veicolo non esiste più.</AppText>
+        <AppText>Quest&apos;auto non esiste più.</AppText>
         <Button label="Vai alla Home" onPress={() => router.dismissTo('/')} />
       </Screen>
     );
@@ -402,7 +402,7 @@ function introTopics(steps: readonly Step[]): string {
     s.plan.serviceSlot === 'tagliando' ? "fatto l'ultimo tagliando" : s.plan.templateItemKey === 'distribuzione' ? 'cambiato la cinghia' : null,
   );
   if (plans.length > 0 && named.every((n) => n !== null)) parts.push(`quando hai ${named.join(' e ')}`);
-  else if (plans.length > 0) parts.push("quando sono state fatte l'ultima volta le scadenze a km o a tempo");
+  else if (plans.length > 0) parts.push("quando hai fatto l'ultima volta i lavori a km o a tempo");
   if (unique.length > 0) {
     const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(', ')} e ${unique[unique.length - 1]}`;
     parts.push(`quando ${unique.length === 1 ? 'scade' : 'scadono'} ${list}`);
@@ -497,7 +497,7 @@ function DeadlineStep({
           <>
             {deadline.isEstimated && deadline.dueDate ? (
               <AppText>
-                {`Dalla data di immatricolazione, la prossima revisione dovrebbe essere entro il ${formatDate(deadline.dueDate)}. Controlla sul libretto: se è giusta, tocca «Avanti».`}
+                {`Dalla data di immatricolazione, la prossima revisione dovrebbe essere entro ${withArticle('il', deadline.dueDate)}. Controlla sul libretto: se è giusta, tocca «Avanti».`}
               </AppText>
             ) : (
               <AppText>Inserisci la data dell&apos;ultima revisione fatta oppure quella della prossima.</AppText>
@@ -512,7 +512,7 @@ function DeadlineStep({
               maximumDate={today()}
               hint={
                 lastRevision
-                  ? `La prossima sarà entro il ${formatDate(nextRevisionAfter(lastRevision))}.`
+                  ? `La prossima sarà entro ${withArticle('il', nextRevisionAfter(lastRevision))}.`
                   : 'La trovi sul libretto di circolazione (timbro o etichetta).'
               }
             />
@@ -543,7 +543,7 @@ function DeadlineStep({
               hint={
                 isGpl
                   ? date
-                    ? `Il serbatoio scade il ${formatDate(gplTankDue(date))} (vale 10 anni).`
+                    ? `Il serbatoio scade ${withArticle('il', gplTankDue(date))} (vale 10 anni).`
                     : 'La trovi sul libretto o sulla targhetta del serbatoio. Il serbatoio vale 10 anni.'
                   : type === 'bollo'
                     ? 'La data «entro il» indicata dalla tua Regione.'

@@ -163,6 +163,6 @@ describe('report PDF: dati dal database', () => {
   it('veicolo che non c\'è più', async () => {
     const db = createTestDb();
     await prepareDatabase(db);
-    await expect(loadReportData(db, 'nessuno', TODAY)).rejects.toThrow('Veicolo non trovato');
+    await expect(loadReportData(db, 'nessuno', TODAY)).rejects.toThrow('Auto non trovata');
   });
 });

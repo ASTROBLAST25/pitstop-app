@@ -160,7 +160,7 @@ describe('CA-04: piano esempio B (arrivano prima i km)', () => {
 
   it('testo per "probabilmente raggiunto"', () => {
     const s = computePlanSchedule(rule, base, km, '2027-02-16');
-    expect(describePlan(s, '2027-02-16')).toBe('Probabilmente raggiunto: aggiorna i km');
+    expect(describePlan(s, '2027-02-16')).toBe('Forse hai già raggiunto i km: aggiornali');
   });
 });
 

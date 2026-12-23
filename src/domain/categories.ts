@@ -203,12 +203,12 @@ export function categoryNameKey(name: string): string {
 export function validateCategoryDraft(draft: CategoryDraft, editingKey: string | null = null): CategoryValidation {
   const errors: Partial<Record<keyof CategoryDraft, string>> = {};
   const name = draft.name.replace(/\s+/g, ' ').trim();
-  if (!name) errors.name = 'Scrivi il nome della categoria.';
+  if (!name) errors.name = 'Scrivi il nome del gruppo.';
   else if (name.length > MAX_CATEGORY_NAME) errors.name = `Al massimo ${MAX_CATEGORY_NAME} caratteri.`;
   else {
     const key = categoryNameKey(name);
     const same = allCategories().find((c) => c.key !== editingKey && categoryNameKey(c.label) === key);
-    if (same) errors.name = same.custom ? 'Hai già una categoria con questo nome.' : `"${same.label}" c'è già tra le categorie pronte.`;
+    if (same) errors.name = same.custom ? 'Hai già un gruppo con questo nome.' : `«${same.label}» c'è già tra i gruppi pronti.`;
   }
   if (!isCustomCategoryIcon(draft.icon)) errors.icon = "Scegli un'icona.";
   if (draft.color !== null && !isAccentName(draft.color)) errors.color = 'Scegli un colore.';

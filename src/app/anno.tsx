@@ -41,7 +41,7 @@ export default function YearRecapScreen() {
   const validYear = Number.isInteger(year) && year > 1900 && year < 3000;
   const vehicleId = !params.veicolo || params.veicolo === 'tutti' ? null : params.veicolo;
   const vehicle = vehicleId ? vehicles.find((v) => v.id === vehicleId) : null;
-  const scopeLabel = vehicleId ? (vehicle?.name ?? '') : 'tutti i veicoli';
+  const scopeLabel = vehicleId ? (vehicle?.name ?? '') : 'tutte le auto';
   const title = validYear ? `Il tuo ${year}` : 'Il tuo anno';
 
   useFocusEffect(

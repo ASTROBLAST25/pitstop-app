@@ -78,7 +78,7 @@ export default function CostCategoryScreen() {
   const list = categoryEntries(entries, year, category);
   const total = yearCosts(entries, year).categories.find((c) => c.category === category);
   const names = new Map(vehicles.map((v) => [v.id, v.name]));
-  const scopeLabel = vehicleId ? (names.get(vehicleId) ?? '') : 'tutti i veicoli';
+  const scopeLabel = vehicleId ? (names.get(vehicleId) ?? '') : 'tutte le auto';
 
   return (
     <Screen>

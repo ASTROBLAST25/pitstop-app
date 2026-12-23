@@ -155,7 +155,7 @@ describe('veicoli', () => {
     expect((await getVehicle(db, id))?.photoFile).toBeNull();
     await setVehiclePhoto(db, id, 'auto-3.jpg');
     expect(await deleteVehicle(db, id)).toEqual(['auto-3.jpg']);
-    await expect(setVehiclePhoto(db, id, 'x.jpg')).rejects.toThrow('Veicolo non trovato.');
+    await expect(setVehiclePhoto(db, id, 'x.jpg')).rejects.toThrow('Auto non trovata.');
   });
 
   it('trova altri veicoli con la stessa targa, escluso sé stesso', async () => {

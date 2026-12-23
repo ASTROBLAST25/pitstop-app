@@ -21,14 +21,14 @@ export default function ErrorsScreen() {
   useFocusEffect(useCallback(() => setEntries(readErrors()), []));
 
   const clear = async () => {
-    const ok = await confirm('Cancellare gli errori?', entries.length === 1 ? 'Si toglie l\'errore registrato.' : `Si tolgono tutti i ${entries.length} errori registrati.`, {
-      confirmLabel: 'Cancella',
+    const ok = await confirm('Eliminare gli errori?', entries.length === 1 ? 'Si toglie l\'errore registrato.' : `Si tolgono tutti i ${entries.length} errori registrati.`, {
+      confirmLabel: 'Elimina',
       destructive: true,
     });
     if (!ok) return;
     clearErrors();
     setEntries([]);
-    toast('Errori cancellati');
+    toast('Errori eliminati');
   };
 
   if (entries.length === 0) {
@@ -60,7 +60,7 @@ export default function ErrorsScreen() {
           </View>
         </Card>
       ))}
-      <Button label="Cancella" icon="delete" variant="secondary" onPress={clear} />
+      <Button label="Elimina" icon="delete" variant="secondary" onPress={clear} />
     </Screen>
   );
 }

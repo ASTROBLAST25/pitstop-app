@@ -76,7 +76,7 @@ export async function saveVehicleReportToPhone(
   } catch {
     // Cartella spostata, cancellata o permesso tolto: la prossima volta si sceglie di nuovo.
     await deleteSetting(db, SETTING_KEYS.reportFolderUri);
-    throw new Error("Non riesco a salvare nella cartella scelta: forse è stata spostata o cancellata. Riprova e scegline un'altra.");
+    throw new Error("Non riesco a salvare nella cartella scelta: forse è stata spostata o eliminata. Riprova e scegline un'altra.");
   }
   return { fileName: pdf.name, folder: folderLabel(folder.uri) };
 }

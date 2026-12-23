@@ -112,11 +112,11 @@ function RootNavigator() {
         <Stack screenOptions={{ contentStyle: { backgroundColor: palette.background } }}>
           <Stack.Protected guard={!onboardingDone}>
             <Stack.Screen name="benvenuto" options={{ headerShown: false }} />
-            <Stack.Screen name="primo-veicolo" options={{ title: 'Il tuo veicolo' }} />
+            <Stack.Screen name="primo-veicolo" options={{ title: 'La tua auto' }} />
           </Stack.Protected>
           <Stack.Protected guard={onboardingDone}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="selettore-veicolo" options={{ title: 'Scegli il veicolo', presentation: 'modal' }} />
+            <Stack.Screen name="selettore-veicolo" options={{ title: "Scegli l'auto", presentation: 'modal' }} />
             <Stack.Screen name="impostazioni/index" options={{ title: 'Impostazioni' }} />
             <Stack.Screen name="impostazioni/informazioni" options={{ title: 'Informazioni' }} />
             <Stack.Screen name="novita" options={{ title: 'Novità' }} />
@@ -138,9 +138,9 @@ function RootNavigator() {
             <Stack.Screen name="impostazioni/sposta" options={{ title: 'Sposta il lavoro' }} />
             <Stack.Screen name="notifiche-intro" options={{ title: 'Notifiche', presentation: 'modal' }} />
             {/* presentation esplicita: si aprono anche sopra il selettore dei veicoli, che è una finestra modale. */}
-            <Stack.Screen name="veicoli/index" options={{ title: 'Veicoli', presentation: 'card' }} />
-            <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuovo veicolo', presentation: 'card' }} />
-            <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica veicolo', presentation: 'card' }} />
+            <Stack.Screen name="veicoli/index" options={{ title: 'Auto', presentation: 'card' }} />
+            <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuova auto', presentation: 'card' }} />
+            <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica auto', presentation: 'card' }} />
             <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
             <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
             <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />
@@ -172,7 +172,7 @@ function RootNavigator() {
             />
           </Stack.Protected>
           {/* Procedura guidata: fuori dai due gruppi, si usa sia al primo avvio sia dopo. */}
-          <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultime esecuzioni e scadenze', presentation: 'card' }} />
+          <Stack.Screen name="configura/[vehicleId]" options={{ title: 'Ultima volta e scadenze', presentation: 'card' }} />
           {/* Backup: fuori dai due gruppi, si usa sia dal benvenuto sia dalle Impostazioni. */}
           <Stack.Screen name="impostazioni/backup" options={{ title: 'Backup e ripristino' }} />
           <Stack.Screen name="impostazioni/backup-drive" options={{ title: 'Ripristina da Drive' }} />

@@ -33,7 +33,7 @@
  */
 import { APP_NAME } from './app-name';
 import { toIsoDate, type IsoDate } from './clock';
-import { formatDate, groupThousands } from './format';
+import { formatDate, groupThousands, withArticle } from './format';
 import { sortReadings, type Reading } from './odometer';
 import {
   adminWarningDays,
@@ -330,7 +330,7 @@ function vehicleEvents(
       push(s.estWarnDate, `${prefix}: mancano circa ${groupThousands(KM_WARNING)} km`, itemOrder);
     }
     if (s.estDueDate !== null && s.estDueDate <= effective && s.estDueDate !== s.dueDate) {
-      push(s.estDueDate, `${prefix}: probabilmente hai raggiunto i km previsti, aggiorna i km`, itemOrder);
+      push(s.estDueDate, `${prefix}: forse hai raggiunto i km previsti: aggiornali`, itemOrder);
     }
 
     // Promemoria dopo D_eff, finché il piano non viene fatto.
@@ -339,7 +339,7 @@ function vehicleEvents(
     const fromEstimate = reached === null && anchor === s.estDueDate && anchor !== s.dueDate;
     for (const date of periodic(anchor, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
       if (fromEstimate && (s.dueDate === null || date <= s.dueDate)) {
-        push(date, `${prefix}: probabilmente raggiunto da ${daysText(daysBetween(anchor, date))}, aggiorna i km`, itemOrder);
+        push(date, `${prefix}: forse hai raggiunto i km da ${daysText(daysBetween(anchor, date))}: aggiornali`, itemOrder);
       } else {
         const since = fromEstimate ? (s.dueDate as IsoDate) : anchor;
         push(date, `${prefix} scaduto da ${daysText(daysBetween(since, date))}`, itemOrder);
@@ -359,7 +359,7 @@ function vehicleEvents(
         const text =
           before === 0
             ? `${prefix}: da montare entro oggi (${formatDate(dueDate)})`
-            : `${prefix}: da montare entro il ${formatDate(dueDate)}`;
+            : `${prefix}: da montare entro ${withArticle('il', dueDate)}`;
         push(minusDays(dueDate, before), text, itemOrder);
       }
       for (const date of periodic(dueDate, OVERDUE_EVERY_DAYS, OVERDUE_REMINDERS, from)) {
@@ -376,7 +376,7 @@ function vehicleEvents(
   // Km non aggiornati: solo se il veicolo ha piani a km attivi e completi (e il promemoria è acceso).
   if (kmReminders && hasKmPlans && km.last) {
     const itemOrder = order++;
-    const text = `${vehicle.name} · Aggiorna i km: ultimo dato del ${formatDate(km.last.date)}`;
+    const text = `${vehicle.name} · Aggiorna i km: ultimo dato ${withArticle('del', km.last.date)}`;
     for (const date of periodic(km.last.date, KM_REMINDER_EVERY_DAYS, KM_REMINDERS, from)) {
       events.push({ date, vehicleIndex, order: itemOrder, text, vehicleId: vehicle.id, kind: 'km' });
     }

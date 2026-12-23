@@ -13,9 +13,9 @@ import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 const POINTS: { icon: IconName; text: string }[] = [
-  { icon: 'build', text: 'Registra interventi, scadenze, rifornimenti e costi dei tuoi veicoli.' },
+  { icon: 'build', text: 'Registra interventi, scadenze, rifornimenti e costi delle tue auto.' },
   { icon: 'event', text: 'Ricevi un avviso prima di tagliandi, revisione, bollo e assicurazione.' },
-  { icon: 'lock', text: 'I dati restano solo su questo telefono: nessun account, nessun server.' },
+  { icon: 'lock', text: 'PitStop non ha server e non ti chiede di registrarti. I dati restano sul telefono, a meno che sia tu a mandarli fuori (per esempio con un backup o con Google Drive).' },
 ];
 
 export default function WelcomeScreen() {
@@ -37,7 +37,7 @@ export default function WelcomeScreen() {
         ))}
       </View>
       <View style={styles.actions}>
-        <Button label="Aggiungi il tuo veicolo" icon="add" onPress={() => router.push('/primo-veicolo')} />
+        <Button label="Aggiungi la tua auto" icon="add" onPress={() => router.push('/primo-veicolo')} />
         {/* Dopo una reinstallazione o su un telefono nuovo: si recupera tutto senza creare un veicolo. */}
         <Button label="Ho già un backup" icon="restore" variant="ghost" onPress={() => router.push('/impostazioni/backup')} />
       </View>

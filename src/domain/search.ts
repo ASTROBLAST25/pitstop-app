@@ -8,7 +8,7 @@
  * - Rifornimenti: distributore e note; filtri per anno e per carburante.
  */
 import type { IsoDate } from './clock';
-import { formatDate } from './format';
+import { withArticle } from './format';
 import type { FuelEntry, FuelKind } from './fuel';
 import type { ServiceRecord } from './service';
 
@@ -58,9 +58,9 @@ export function inPeriod(date: IsoDate, period: Period): boolean {
 
 /** "Dal 01/03/2026 al 30/09/2026", "Dal 01/03/2026", "Fino al 30/09/2026". */
 export function periodLabel(period: Period): string {
-  if (period.from !== null && period.to !== null) return `Dal ${formatDate(period.from)} al ${formatDate(period.to)}`;
-  if (period.from !== null) return `Dal ${formatDate(period.from)}`;
-  return `Fino al ${formatDate(period.to as IsoDate)}`;
+  if (period.from !== null && period.to !== null) return `${withArticle('Dal', period.from)} ${withArticle('al', period.to)}`;
+  if (period.from !== null) return withArticle('Dal', period.from);
+  return `Fino ${withArticle('al', period.to as IsoDate)}`;
 }
 
 /* ---------- Interventi ---------- */

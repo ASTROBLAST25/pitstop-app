@@ -13,21 +13,21 @@ export default function NewFuelScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </Screen>
     );
   }
   if (!fuelLogEnabled(selectedVehicle.fuelType)) {
     return (
       <Screen>
-        <AppText>{`Il registro dei rifornimenti è disponibile per i veicoli a benzina, diesel o GPL: "${selectedVehicle.name}" usa un altro carburante.`}</AppText>
+        <AppText>{`Il registro dei rifornimenti è disponibile per le auto a benzina, diesel o GPL: «${selectedVehicle.name}» usa un altro carburante.`}</AppText>
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <AppText variant="caption">{`Veicolo: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
+      <AppText variant="caption">{`Auto: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
       <FuelForm
         mode="create"
         vehicleId={selectedVehicle.id}

@@ -27,7 +27,7 @@ import {
   type FuelEntry,
   type FuelKind,
 } from './fuel';
-import { formatDate, formatEuro, formatKm, groupThousands } from './format';
+import { formatDate, formatEuro, formatKm, groupThousands, withArticle } from './format';
 import { describeInterval } from './plan';
 import {
   adminFeminine,
@@ -235,11 +235,11 @@ function vehicleSection(data: ReportData): string {
   if (v.registrationDate) rows.push(['Immatricolazione', formatDate(v.registrationDate)]);
   rows.push([
     'Km attuali',
-    data.currentKm ? `${formatKm(data.currentKm.km)} (al ${formatDate(data.currentKm.date)})` : 'Non inseriti',
+    data.currentKm ? `${formatKm(data.currentKm.km)} (${withArticle('al', data.currentKm.date)})` : 'Non inseriti',
   ]);
-  if (v.archived) rows.push(['Stato', 'Archiviato']);
+  if (v.archived) rows.push(['Stato', 'Archiviata']);
   const body = rows.map(([k, val]) => `<tr><th>${e(k)}</th><td>${e(val)}</td></tr>`).join('');
-  return section('Veicolo', `<table class="kv"><tbody>${body}</tbody></table>`);
+  return section('Auto', `<table class="kv"><tbody>${body}</tbody></table>`);
 }
 
 function servicesSection(services: readonly ReportService[]): string {
@@ -274,19 +274,19 @@ function planNext(schedule: PlanSchedule): string {
   if (schedule.dueDate !== null) lines.push(formatDate(schedule.dueDate));
   if (schedule.dueKm !== null) lines.push(`${lines.length > 0 ? 'o ' : ''}${keepUnits(formatKm(schedule.dueKm))}`);
   let html = lines.map(e).join('<br>');
-  if (schedule.estDueDate !== null) html += `<div class="sub">${e(`km stimati il ${formatDate(schedule.estDueDate)}`)}</div>`;
+  if (schedule.estDueDate !== null) html += `<div class="sub">${e(`km stimati ${withArticle('il', schedule.estDueDate)}`)}</div>`;
   return html;
 }
 
 function plansSection(plans: readonly ReportPlan[]): string {
-  if (plans.length === 0) return section('Manutenzione programmata', empty('Nessuna manutenzione.'));
+  if (plans.length === 0) return section('Lavori programmati', empty('Nessun lavoro.'));
   const rows = plans.map((p): Cell[] => {
     const last = p.base
       ? [formatDate(p.base.date), ...(p.base.km !== null ? [keepUnits(formatKm(p.base.km))] : [])].map(e).join('<br>')
       : e(DASH);
     const status = p.schedule
       ? statusCell(p.schedule.status, statusLabel(p.schedule.status, { dueToday: p.schedule.dueToday }))
-      : statusCell('off', 'Disattivata');
+      : statusCell('off', 'In pausa');
     return [
       text(p.name),
       text(keepUnits(describeInterval(p).replace(/^ogni /, ''))),
@@ -295,7 +295,7 @@ function plansSection(plans: readonly ReportPlan[]): string {
       status,
     ];
   });
-  return section('Manutenzione programmata', table(['Manutenzione', 'Ogni', 'Ultima volta', 'Prossima', 'Stato'], rows));
+  return section('Lavori programmati', table(['Lavoro', 'Ogni', 'Ultima volta', 'Prossima', 'Stato'], rows));
 }
 
 function deadlinesSection(deadlines: readonly ReportDeadline[], payments: readonly ReportPayment[]): string {
@@ -339,7 +339,7 @@ function fuelSection(fuel: ReportFuel, includeList: boolean): string {
     );
   }
   const period =
-    fuel.firstDate && fuel.lastDate ? `<p class="muted">Dal ${e(formatDate(fuel.firstDate))} al ${e(formatDate(fuel.lastDate))}.</p>` : '';
+    fuel.firstDate && fuel.lastDate ? `<p class="muted">${e(withArticle('Dal', fuel.firstDate))} ${e(withArticle('al', fuel.lastDate))}.</p>` : '';
   const rows = fuel.totals.map((t): Cell[] => [
     text(FUEL_KIND_LABELS[t.fuel]),
     num(groupThousands(t.count)),
@@ -483,15 +483,15 @@ export function buildReportHtml(data: ReportData, options: ReportOptions): strin
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${e(title)}</title><style>${CSS}</style></head><body>`,
     `<header><div class="head">${carPhoto(options.vehiclePhoto)}<div>`,
-    `<div class="brand">PitStop · Report del veicolo</div><h1>${e(data.vehicle.name)}</h1>`,
-    `<div class="muted">Situazione al ${e(formatDate(data.today))}</div></div></div></header>`,
+    `<div class="brand">PitStop · Report dell'auto</div><h1>${e(data.vehicle.name)}</h1>`,
+    `<div class="muted">Situazione ${e(withArticle('al', data.today))}</div></div></div></header>`,
     vehicleSection(data),
     servicesSection(data.services),
     plansSection(data.plans),
     deadlinesSection(data.deadlines, data.payments),
     fuelSection(data.fuel, options.includeFuelList),
     costsSection(data.costs),
-    `<footer>Creato con PitStop il ${e(formatDate(data.today))}</footer>`,
+    `<footer>Creato con PitStop ${e(withArticle('il', data.today))}</footer>`,
     '</body></html>',
   ].join('');
 }

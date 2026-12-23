@@ -26,7 +26,7 @@ import {
   type AdminDeadline,
   type PaymentDraft,
 } from '@/domain/deadline';
-import { formatDate } from '@/domain/format';
+import { formatDate, withArticle } from '@/domain/format';
 import { isDeadlineJobCategory } from '@/domain/service';
 import { isTyreType, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
@@ -107,8 +107,8 @@ export default function EditPaymentScreen() {
       if (next && newDue) {
         const yes = await confirm(
           'Spostare anche la prossima scadenza?',
-          `Con la nuova data, la prossima "${deadlineTitle(next)}" sarebbe il ${formatDate(newDue)}` +
-            (next.dueDate ? ` invece del ${formatDate(next.dueDate)}.` : '.'),
+          `Con la nuova data, la prossima «${deadlineTitle(next)}» sarebbe ${withArticle('il', newDue)}` +
+            (next.dueDate ? ` invece ${withArticle('del', next.dueDate)}.` : '.'),
           { confirmLabel: 'Sì, spostala', cancelLabel: 'No' },
         );
         if (yes) moveNext = { id: next.id, dueDate: newDue };
@@ -128,7 +128,7 @@ export default function EditPaymentScreen() {
   return (
     <Screen>
       <AppText variant="subtitle">
-        {`${deadlineTitle(payment)}, ${doneVerb(payment.type).past.toLowerCase()} il ${payment.doneDate ? formatDate(payment.doneDate) : '—'}`}
+        {`${deadlineTitle(payment)}, ${doneVerb(payment.type).past.toLowerCase()} ${payment.doneDate ? withArticle('il', payment.doneDate) : 'il —'}`}
       </AppText>
       <Card style={{ gap: SPACING.lg }}>
         <DateField

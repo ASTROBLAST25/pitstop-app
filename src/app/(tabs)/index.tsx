@@ -27,10 +27,10 @@ import { countUrgent, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { now, today } from '@/domain/clock';
-import { formatDate, formatKm } from '@/domain/format';
+import { formatKm, withArticle } from '@/domain/format';
 import { fuelLogEnabled } from '@/domain/fuel';
 import { describeRate } from '@/domain/schedule';
-import { FUEL_LABELS, vehicleDescription } from '@/domain/vehicle';
+import { FUEL_LABELS, vehicleDescription, forCarText } from '@/domain/vehicle';
 import { getPermission } from '@/notifications/system';
 import { useNotificationPermission } from '@/notifications/use-permission';
 import { useAppState } from '@/state/app-state';
@@ -114,15 +114,15 @@ export default function HomeScreen() {
     return (
       <Screen>
         <Card>
-          <AppText variant="subtitle">Nessun veicolo attivo</AppText>
+          <AppText variant="subtitle">Nessuna auto attiva</AppText>
           <AppText color={palette.textSecondary}>
             {vehicles.length > 0
-              ? 'Tutti i tuoi veicoli sono archiviati. Puoi ripristinarne uno o aggiungerne uno nuovo.'
-              : 'Aggiungi un veicolo per iniziare.'}
+              ? 'Tutte le tue auto sono archiviate. Puoi ripristinarne una o aggiungerne una nuova.'
+              : "Aggiungi un'auto per iniziare."}
           </AppText>
-          <Button label="Aggiungi un veicolo" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
+          <Button label="Aggiungi un'auto" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
           {vehicles.length > 0 ? (
-            <Button label="Gestisci veicoli" variant="secondary" onPress={() => router.push('/veicoli')} />
+            <Button label="Gestisci auto" variant="secondary" onPress={() => router.push('/veicoli')} />
           ) : null}
         </Card>
       </Screen>
@@ -165,7 +165,7 @@ export default function HomeScreen() {
           <Icon name="speed" size={28} color={palette.primary} />
           <View style={styles.flex}>
             <AppText variant="big">{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
-            {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato del ${formatDate(dues.lastReadingDate)}`}</AppText> : null}
+            {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato ${withArticle('del', dues.lastReadingDate)}`}</AppText> : null}
             {dues?.rate ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
           </View>
           <Icon name="chevron_right" color={palette.muted} />
@@ -208,7 +208,7 @@ export default function HomeScreen() {
           </View>
         )}
         <Button
-          label="Modifica veicolo"
+          label="Modifica auto"
           icon="edit"
           variant="ghost"
           onPress={() => router.push({ pathname: '/veicoli/[id]', params: { id: selectedVehicle.id } })}
@@ -251,7 +251,7 @@ export default function HomeScreen() {
         <Warning
           icon="playlist_add"
           color={palette.primary}
-          text={`Nessuna scadenza: nella scheda Scadenze puoi creare quelle di base per un'auto ${FUEL_LABELS[selectedVehicle.fuelType].toLowerCase().replace('gpl', 'GPL')}.`}
+          text={`Nessuna scadenza: nella scheda Scadenze puoi creare quelle di base per ${forCarText(selectedVehicle.fuelType)}.`}
           action="Vai alle scadenze"
           onPress={() => router.push('/scadenze')}
         />
@@ -289,7 +289,7 @@ export default function HomeScreen() {
 
       {others.length > 0 ? (
         <View>
-          <SectionTitle>Altri veicoli</SectionTitle>
+          <SectionTitle>Altre auto</SectionTitle>
           {others.map((v) => {
             const urgent = urgentByVehicle[v.id] ?? 0;
             return (

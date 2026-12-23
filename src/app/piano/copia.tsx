@@ -65,7 +65,7 @@ export default function CopyPlansScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo.</AppText>
+        <AppText>Nessuna auto attiva.</AppText>
       </Screen>
     );
   }
@@ -76,9 +76,9 @@ export default function CopyPlansScreen() {
   if (!source) {
     return (
       <Screen>
-        <AppText>{`Da quale veicolo vuoi copiare le scadenze a km o a tempo in "${selectedVehicle.name}"?`}</AppText>
+        <AppText>{`Da quale auto vuoi copiare le scadenze a km o a tempo in «${selectedVehicle.name}»?`}</AppText>
         {sources.length === 0 ? (
-          <AppText variant="caption">Nessun altro veicolo ha scadenze a km o a tempo.</AppText>
+          <AppText variant="caption">Nessun&apos;altra auto ha scadenze a km o a tempo.</AppText>
         ) : (
           sources.map((s) => (
             <ListRow
@@ -91,7 +91,7 @@ export default function CopyPlansScreen() {
                 s.vehicle.plate,
                 s.vehicle.currentKm !== null ? formatKm(s.vehicle.currentKm) : null,
                 s.split.copyable.length > 0 ? `${countLabel(s.split.copyable.length)} da copiare` : 'Niente da copiare',
-                s.vehicle.archived ? 'archiviato' : null,
+                s.vehicle.archived ? 'archiviata' : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -123,7 +123,7 @@ export default function CopyPlansScreen() {
       await refresh();
       notify(
         'Scadenze copiate',
-        `${count} ${count === 1 ? 'scadenza copiata' : 'scadenze copiate'}. Ora indica quando sono state fatte l'ultima volta (tocca "Completa" in fondo alla scheda Scadenze).`,
+        `${count} ${count === 1 ? 'scadenza copiata' : 'scadenze copiate'}. Ora indica quando sono state fatte l'ultima volta (tocca «Completa» in fondo alla scheda Scadenze).`,
         'success',
       );
       // Alle Scadenze, come dopo «Altro…» e una manutenzione nuova (prima si tornava a «Nuova scadenza»).
@@ -139,12 +139,12 @@ export default function CopyPlansScreen() {
     <Screen>
       {copyable.length === 0 ? (
         <>
-          <AppText>{`"${selectedVehicle.name}" ha già tutte le scadenze di "${source.vehicle.name}" che le servono.`}</AppText>
+          <AppText>{`«${selectedVehicle.name}» ha già tutte le scadenze di «${source.vehicle.name}» che le servono.`}</AppText>
           {note ? <AppText variant="caption">{note}</AppText> : null}
         </>
       ) : (
         <>
-          <AppText>{`Scadenze di "${source.vehicle.name}" da copiare in "${selectedVehicle.name}":`}</AppText>
+          <AppText>{`Scadenze di «${source.vehicle.name}» da copiare in «${selectedVehicle.name}»:`}</AppText>
           <Card>
             {copyable.map((p) => (
               <CheckRow
@@ -157,7 +157,7 @@ export default function CopyPlansScreen() {
             ))}
           </Card>
           {note ? <AppText variant="caption">{note}</AppText> : null}
-          <AppText variant="caption">Le copie non hanno la data dell&apos;ultima esecuzione: restano da completare.</AppText>
+          <AppText variant="caption">Le copie non hanno la data dell&apos;ultima volta: restano da completare.</AppText>
           <Button
             label={saving ? 'Copio…' : `Copia ${countLabel(chosen.length)}`}
             icon="content_copy"
@@ -166,7 +166,7 @@ export default function CopyPlansScreen() {
           />
         </>
       )}
-      <Button label="Scegli un altro veicolo" variant="ghost" onPress={() => setSourceId(null)} />
+      <Button label="Scegli un'altra auto" variant="ghost" onPress={() => setSourceId(null)} />
     </Screen>
   );
 }

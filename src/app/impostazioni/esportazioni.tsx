@@ -14,13 +14,13 @@ export default function ExportChoiceScreen() {
         <ListRow
           icon="picture_as_pdf"
           title="Report PDF"
-          subtitle="Storico di un veicolo da salvare, stampare o inviare"
+          subtitle="Storico di un'auto da salvare, stampare o inviare"
           onPress={() => router.push('/impostazioni/report')}
         />
         <ListRow
           icon="table_view"
           title="Tabelle per Excel"
-          subtitle="I dati di tutti i veicoli in tabelle CSV"
+          subtitle="I dati di tutte le auto in tabelle da aprire con Excel"
           onPress={() => router.push('/impostazioni/esporta')}
         />
       </Card>

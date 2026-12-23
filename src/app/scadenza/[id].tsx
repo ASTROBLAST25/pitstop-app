@@ -22,7 +22,7 @@ import { deadlineCalendarEvent } from '@/domain/calendar';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
 import { afterStatusLabel } from '@/domain/due-text';
-import { formatDate, formatEuro } from '@/domain/format';
+import { formatDate, formatEuro, withArticle } from '@/domain/format';
 import {
   adminFeminine,
   computeAdminSchedule,
@@ -96,7 +96,7 @@ export default function DeadlineScreen() {
   const { deadline: d, schedule, history } = loaded;
   const verb = doneVerb(d.type);
   const isOpen = d.status === 'aperta';
-  const vehicleName = vehicles.find((v) => v.id === d.vehicleId)?.name ?? 'Veicolo';
+  const vehicleName = vehicles.find((v) => v.id === d.vehicleId)?.name ?? 'Auto';
   const calendarEvent = isOpen ? deadlineCalendarEvent(d, vehicleName, loaded.today) : null;
 
   const confirmDate = async () => {
@@ -104,18 +104,18 @@ export default function DeadlineScreen() {
       await setDeadlineDueDate(db, d.id, d.dueDate, false);
       await refresh();
     } catch (e) {
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
-  const paymentText = [d.doneDate ? `${verb.past.toLowerCase()} il ${formatDate(d.doneDate)}` : null, d.amountCents !== null ? `(${formatEuro(d.amountCents)})` : null]
+  const paymentText = [d.doneDate ? `${verb.past.toLowerCase()} ${withArticle('il', d.doneDate)}` : null, d.amountCents !== null ? `(${formatEuro(d.amountCents)})` : null]
     .filter(Boolean)
     .join(' ');
   const remove = async () => {
     const ok = isOpen
       ? await confirm(
           'Eliminare la scadenza?',
-          `"${deadlineTitle(d)}" verrà eliminata. Lo storico dei pagamenti già fatti resta. L'operazione non si può annullare.`,
+          `«${deadlineTitle(d)}» verrà eliminata. Lo storico dei pagamenti già fatti resta. L'operazione non si può annullare.`,
           { confirmLabel: 'Elimina', destructive: true },
         )
       : await confirm(
@@ -137,7 +137,7 @@ export default function DeadlineScreen() {
   const rows: [string, string][] = [];
   if (d.dueDate) rows.push(['Scadenza', formatDate(d.dueDate)]);
   if (d.type === 'serbatoio_gpl' && d.dueDate) rows.push(['Installazione o collaudo', formatDate(gplTankTestDate(d.dueDate))]);
-  rows.push(['Ricorrenza', describeRecurrence(d.recurrenceMonths)]);
+  rows.push(['Si ripete', d.recurrenceMonths === null ? 'no' : describeRecurrence(d.recurrenceMonths)]);
   if (!isOpen && d.doneDate) rows.push([verb.past, formatDate(d.doneDate)]);
   if (!isOpen && d.amountCents !== null) rows.push(['Importo', formatEuro(d.amountCents)]);
 
@@ -209,7 +209,7 @@ export default function DeadlineScreen() {
         <Card style={{ gap: SPACING.xs }}>
           <AppText variant="subtitle">Storico</AppText>
           {history.map((h) => {
-            const text = [`${verb.past} il ${h.doneDate ? formatDate(h.doneDate) : '—'}`, h.amountCents !== null ? formatEuro(h.amountCents) : null]
+            const text = [`${verb.past} ${h.doneDate ? withArticle('il', h.doneDate) : 'il —'}`, h.amountCents !== null ? formatEuro(h.amountCents) : null]
               .filter(Boolean)
               .join(' · ');
             return (

@@ -21,7 +21,7 @@ import { addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, listVe
 import { listPlans } from '@/db/plans';
 
 import { today } from '@/domain/clock';
-import { formatDate, formatKm } from '@/domain/format';
+import { formatKm, withArticle } from '@/domain/format';
 import { basePlans, isBasePlan, missingStandardPlans, type TimingDrive } from '@/domain/standard-plans';
 import {
   FUEL_LABELS,
@@ -32,6 +32,7 @@ import {
   type Vehicle,
   type VehicleDraft,
   type VehicleField,
+  forCarText,
 } from '@/domain/vehicle';
 import { useDb } from '@/db/provider';
 import { SPACING } from '@/theme/colors';
@@ -159,7 +160,7 @@ export function VehicleForm(props: Props) {
         if (same.length > 0) {
           const proceed = await confirm(
             'Targa già presente',
-            `Anche il veicolo "${same[0].name}" ha la targa ${result.value.plate}. Vuoi salvare comunque?`,
+            `Anche l\'auto «${same[0].name}» ha la targa ${result.value.plate}. Vuoi salvare comunque?`,
             { confirmLabel: 'Salva comunque', tone: 'warning' },
           );
           if (!proceed) return;
@@ -214,7 +215,7 @@ export function VehicleForm(props: Props) {
     if (missing.length === 0) return;
     const add = await confirm(
       'Aggiungere le scadenze che mancano?',
-      `Per un'auto ${FUEL_LABELS[fuel].toLowerCase().replace('gpl', 'GPL')} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
+      `Per ${forCarText(fuel)} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
         "Le scadenze che non servono più restano: se vuoi, eliminale da Scadenze. Quelle nuove sono da completare con l'ultima volta che sono state fatte.",
       { confirmLabel: 'Aggiungi' },
     );
@@ -337,7 +338,7 @@ export function VehicleForm(props: Props) {
         ) : props.mode === 'edit' && props.currentKm ? (
           <View style={{ gap: SPACING.xs }}>
             <AppText variant="label">Km attuali</AppText>
-            <AppText>{`${formatKm(props.currentKm.km)} (dato del ${formatDate(props.currentKm.date)})`}</AppText>
+            <AppText>{`${formatKm(props.currentKm.km)} (dato ${withArticle('del', props.currentKm.date)})`}</AppText>
             <AppText variant="caption" color={palette.textSecondary}>
               Si aggiornano con interventi, rifornimenti o «Aggiorna km».
             </AppText>

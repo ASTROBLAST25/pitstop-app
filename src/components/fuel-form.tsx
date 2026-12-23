@@ -29,7 +29,7 @@ import {
   type FuelField,
   type FuelKind,
 } from '@/domain/fuel';
-import { formatDate, formatKm, groupThousands, parseEuroInput } from '@/domain/format';
+import { formatKm, groupThousands, parseEuroInput, withArticle } from '@/domain/format';
 import { filterWorkshopSuggestions } from '@/domain/service';
 import type { FuelType } from '@/domain/vehicle';
 import { RADIUS, SPACING } from '@/theme/colors';
@@ -140,7 +140,7 @@ export function FuelForm(props: Props) {
         const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+          `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
           { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
         );
         if (!proceed) return;
@@ -166,10 +166,10 @@ export function FuelForm(props: Props) {
 
   const isPastDate = draft.date !== null && draft.date !== today();
   const kmHint = isPastDate
-    ? `Scrivi i km che segnava il contachilometri il ${formatDate(draft.date as string)}.`
+    ? `Scrivi i km che segnava il contachilometri ${withArticle('il', draft.date as string)}.`
     : 'Leggili sul contachilometri: servono per calcolare i consumi.';
   const lastKmHint =
-    props.mode === 'create' && lastKm ? ` Ultimo dato: ${formatKm(lastKm.km)} il ${formatDate(lastKm.date)}.` : '';
+    props.mode === 'create' && lastKm ? ` Ultimo dato: ${formatKm(lastKm.km)} ${withArticle('il', lastKm.date)}.` : '';
   const suggestions = stationFocused ? filterWorkshopSuggestions(stations, draft.station) : [];
 
   return (

@@ -25,6 +25,24 @@ export function formatDate(value: IsoDate): string {
   return format(fromIsoDate(value), 'dd/MM/yyyy');
 }
 
+/**
+ * La data con il suo articolo: "il 07/12/2026", ma "l'08/12/2026" e "dell'11/12/2026"
+ * (otto e undici cominciano per vocale). L'articolo si scrive anche maiuscolo ("Il", "Dal").
+ */
+export function withArticle(article: 'il' | 'Il' | 'del' | 'dal' | 'Dal' | 'al', value: IsoDate): string {
+  const date = formatDate(value);
+  if (!date.startsWith('08') && !date.startsWith('11')) return `${article} ${date}`;
+  const elided = { il: "l'", del: "dell'", dal: "dall'", al: "all'" }[article.toLowerCase() as 'il' | 'del' | 'dal' | 'al'];
+  return `${article[0] === article[0].toUpperCase() ? elided.toUpperCase().slice(0, 1) + elided.slice(1) : elided}${date}`;
+}
+
+/** Spazio che non va a capo tra un numero e la sua unità (km, €, mesi…): "10.270 km" resta intero. */
+export function keepUnits(text: string): string {
+  return text
+    .replace(/(\d) (?=(?:km|€|mesi|mese|giorni|giorno|anni|anno|litri|l|L)(?![a-zàèéìòù]))/g, '$1\u00a0')
+    .replace(/≈ (?=\d)/g, '≈\u00a0');
+}
+
 /** 123450 centesimi → "1.234,50 €". */
 export function formatEuro(cents: number): string {
   const sign = cents < 0 ? '-' : '';

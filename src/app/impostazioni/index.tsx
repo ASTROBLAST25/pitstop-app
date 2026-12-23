@@ -23,8 +23,8 @@ export default function SettingsScreen() {
         <SectionTitle>Dati</SectionTitle>
         <ListRow
           icon="directions_car"
-          title="Veicoli"
-          subtitle={`${vehicles.length} ${vehicles.length === 1 ? 'veicolo' : 'veicoli'} · aggiungi, modifica, archivia`}
+          title="Auto"
+          subtitle={`${vehicles.length} auto · aggiungi, modifica, archivia`}
           onPress={() => router.push('/veicoli')}
         />
         <ListRow
@@ -82,7 +82,7 @@ export default function SettingsScreen() {
         ) : null}
       </View>
 
-      <AppText variant="caption">I dati restano solo su questo telefono: fai un backup ogni tanto.</AppText>
+      <AppText variant="caption">I dati restano sul telefono, a meno che sia tu a mandarli fuori. Fai un backup ogni tanto.</AppText>
     </Screen>
   );
 }

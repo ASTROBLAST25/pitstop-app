@@ -294,7 +294,7 @@ describe('scadenze amministrative (§7.4)', () => {
     const vehicleId = await withTemplate(db);
     await expect(
       createDeadline(db, vehicleId, { type: 'bollo', title: null, dueDate: '2027-01-31', recurrenceMonths: 12, isEstimated: false, notes: null }),
-    ).rejects.toThrow('C\'è già una scadenza "Bollo" aperta');
+    ).rejects.toThrow('C\'è già una scadenza «Bollo» aperta');
     const altro = { type: 'altro' as const, title: 'Telepass', dueDate: '2027-05-01', recurrenceMonths: null, isEstimated: false, notes: null };
     await createDeadline(db, vehicleId, altro);
     await createDeadline(db, vehicleId, { ...altro, title: 'Garage' });

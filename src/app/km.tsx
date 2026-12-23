@@ -15,7 +15,7 @@ import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { addManualReading, checkNewReading, listReadings, type StoredReading } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
-import { formatDate, formatKm, groupThousands, parseIntegerInput } from '@/domain/format';
+import { formatKm, groupThousands, parseIntegerInput, withArticle } from '@/domain/format';
 import { sortReadings } from '@/domain/odometer';
 import { readingsToCheck } from '@/domain/odometer-history';
 import { describeRate, kmContextFrom } from '@/domain/schedule';
@@ -56,7 +56,7 @@ export default function UpdateKmScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </Screen>
     );
   }
@@ -92,7 +92,7 @@ export default function UpdateKmScreen() {
         const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+          `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
           { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
         );
         if (!proceed) return;
@@ -129,7 +129,7 @@ export default function UpdateKmScreen() {
           error={error}
           keyboardType="number-pad"
           placeholder={km.kmNow !== null ? `Es. ${km.kmNow + 500}` : 'Es. 193000'}
-          hint={date && date !== today() ? `I km che segnava il contachilometri il ${formatDate(date)}.` : undefined}
+          hint={date && date !== today() ? `I km che segnava il contachilometri ${withArticle('il', date)}.` : undefined}
         />
         <Button label={saving ? 'Salvataggio…' : 'Salva'} icon="check" onPress={save} disabled={saving} />
       </Card>

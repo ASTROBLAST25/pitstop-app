@@ -118,7 +118,7 @@ export async function saveBackupToPhone(db: Db, chooseFolder: boolean): Promise<
       // Cartella spostata, cancellata o permesso tolto: la prossima volta si sceglie di nuovo.
       await deleteSetting(db, SETTING_KEYS.backupFolderUri);
       throw new BackupError(
-        'Non riesco a salvare nella cartella scelta: forse è stata spostata o cancellata. Riprova e scegline un\'altra.',
+        'Non riesco a salvare nella cartella scelta: forse è stata spostata o eliminata. Riprova e scegline un\'altra.',
       );
     } finally {
       clearCacheBackups();

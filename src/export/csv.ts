@@ -40,5 +40,5 @@ export async function shareCsvExport(db: Db): Promise<void> {
   await zipFile.write(sink.bytes());
   // Il file resta nella cache fino alla prossima esportazione: l'app che lo riceve potrebbe
   // leggerlo ancora dopo la chiusura del menu.
-  await Sharing.shareAsync(zipFile.uri, { mimeType: 'application/zip', dialogTitle: 'Invia i file CSV' });
+  await Sharing.shareAsync(zipFile.uri, { mimeType: 'application/zip', dialogTitle: 'Invia le tabelle' });
 }

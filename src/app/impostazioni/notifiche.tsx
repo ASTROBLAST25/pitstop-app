@@ -25,7 +25,7 @@ import { usePalette } from '@/theme/use-palette';
 const RULES = [
   'Scadenze a data (revisione, assicurazione, bollo, lavori a tempo): 30 giorni prima, 7 giorni prima e il giorno stesso.',
   'Scadenze che si ripetono ogni 1 o 2 mesi (es. assicurazione pagata a rate mensili): 7 giorni prima e il giorno stesso.',
-  'Lavori a km: quando mancano circa 2.000 km e quando probabilmente li hai raggiunti, secondo la tua media.',
+  'Lavori a km: quando mancano circa 2.000 km e quando forse li hai raggiunti, secondo la tua media.',
   'Tagliando: un solo avviso per tutto il tagliando. I lavori che si fanno al tagliando (olio, filtri, controllo freni…) non avvisano da soli, a meno che scadano prima del tagliando.',
   'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
   'Km non aggiornati da 30 giorni (se il promemoria è acceso qui sopra): un promemoria, poi ogni 30 giorni. Toccandolo si apre «Aggiorna km».',
@@ -76,7 +76,7 @@ export default function NotificationsScreen() {
       await loadUpcoming();
     } catch (e) {
       setKmReminder(!on);
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -89,7 +89,7 @@ export default function NotificationsScreen() {
       await loadUpcoming();
     } catch (e) {
       setYearRecap(!on);
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -102,7 +102,7 @@ export default function NotificationsScreen() {
       await loadUpcoming();
     } catch (e) {
       setMonthlyCheck(!on);
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -117,7 +117,7 @@ export default function NotificationsScreen() {
       if (p !== 'concesso') return;
       await sendTestNotificationNow();
     } catch (e) {
-      notify('Non riuscito', e instanceof Error ? e.message : String(e));
+      notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -220,11 +220,11 @@ export default function NotificationsScreen() {
         <AppText variant="subtitle">Se le notifiche non arrivano</AppText>
         <AppText>
           Risparmio batteria: in Impostazioni → Batteria → Limiti di utilizzo in background, {label} non deve essere tra le
-          app &quot;in sospensione&quot; o &quot;in sospensione profonda&quot;. Puoi aggiungerla alle app &quot;mai in
-          sospensione&quot;.
+          app «in sospensione» o «in sospensione profonda». Puoi aggiungerla alle app «mai in
+          sospensione».
         </AppText>
         <AppText>
-          Arresto forzato: se fermi l&apos;app da Impostazioni → App → {label} → Arresta, Android cancella gli avvisi
+          Arresto forzato: se fermi l&apos;app da Impostazioni → App → {label} → Arresta, Android elimina gli avvisi
           programmati. Tornano appena riapri {label}.
         </AppText>
         <AppText variant="caption">Dopo il riavvio del telefono gli avvisi restano: non serve aprire l&apos;app.</AppText>

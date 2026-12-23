@@ -340,7 +340,7 @@ export function validateServiceDraft(draft: ServiceDraft, options: { today: IsoD
   if (!draft.kmText.trim()) errors.kmText = 'Inserisci i km del contachilometri.';
   else if (km === null || km > MAX_KM) errors.kmText = 'Km non validi: scrivi solo numeri, es. 193000.';
 
-  if (!draft.category) errors.category = 'Scegli la categoria.';
+  if (!draft.category) errors.category = 'Scegli il gruppo.';
 
   const title = draft.title.trim();
   if (title.length > 80) errors.title = 'Al massimo 80 caratteri.';

@@ -145,8 +145,8 @@ test('nome del file: dal nome del veicolo, senza accenti né simboli, mai la tar
 test('sezioni nell\'ordine giusto, con il piè di pagina', () => {
   const html = buildReportHtml(data(), { includeFuelList: false });
   const titles = [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
-  expect(titles).toEqual(['Veicolo', 'Interventi', 'Manutenzione programmata', 'Scadenze', 'Rifornimenti', 'Costi']);
-  expect(html.trimEnd().endsWith('<footer>Creato con PitStop il 08/12/2026</footer></body></html>')).toBe(true);
+  expect(titles).toEqual(['Auto', 'Interventi', 'Lavori programmati', 'Scadenze', 'Rifornimenti', 'Costi']);
+  expect(html.trimEnd().endsWith('<footer>Creato con PitStop l&#39;08/12/2026</footer></body></html>')).toBe(true);
 });
 
 test('veicolo: dati, targa se c\'è, km attuali', () => {
@@ -165,7 +165,7 @@ test('veicolo: dati, targa se c\'è, km attuali', () => {
   expect(otherText).not.toContain('Targa');
   expect(otherText).not.toContain('Immatricolazione');
   expect(otherText).toContain('Km attuali Non inseriti');
-  expect(otherText).toContain('Stato Archiviato');
+  expect(otherText).toContain('Stato Archiviata');
 });
 
 test('interventi: dal più recente, costo mancante come trattino, totale', () => {
@@ -180,7 +180,7 @@ test('interventi: dal più recente, costo mancante come trattino, totale', () =>
 test('piani: intervallo, ultima volta, prossima scadenza, stato; i disattivati in fondo', () => {
   const text = visible(buildReportHtml(data(), { includeFuelList: false }));
   expect(text).toContain('Olio motore 15.000 km o 12 mesi 20/06/2026 180.000 km 20/06/2027 o 195.000 km OK');
-  expect(text).toContain('Cinghia 120.000 km — — Disattivata');
+  expect(text).toContain('Cinghia 120.000 km — — In pausa');
 });
 
 test('scadenze aperte con stato, storico dei pagamenti con totale', () => {
@@ -260,7 +260,7 @@ test('veicolo senza dati: ogni sezione lo dice', () => {
   );
   for (const message of [
     'Nessun intervento registrato.',
-    'Nessuna manutenzione.',
+    'Nessun lavoro.',
     'Nessuna scadenza aperta.',
     'Nessun pagamento registrato.',
     'Nessun rifornimento registrato.',

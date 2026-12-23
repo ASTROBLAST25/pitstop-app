@@ -9,7 +9,7 @@
  * Un backup con una struttura più vecchia passa prima da un database di appoggio, dove le
  * migrazioni lo portano alla struttura attuale (CA-24).
  */
-import { formatDate } from '@/domain/format';
+import { withArticle } from '@/domain/format';
 
 import { getSchemaVersion, runMigrations, type BindValue, type Db } from '@/db/database';
 import { MIGRATIONS } from '@/db/migrations';
@@ -177,7 +177,7 @@ export function describeBackup(manifest: BackupManifest): string {
   const hh = String(created.getHours()).padStart(2, '0');
   const mm = String(created.getMinutes()).padStart(2, '0');
   const n = (table: string) => manifest.counts[table] ?? 0;
-  const parts = [plural(n('vehicles'), 'veicolo', 'veicoli'), plural(n('service_records'), 'intervento', 'interventi')];
+  const parts = [plural(n('vehicles'), 'auto', 'auto'), plural(n('service_records'), 'intervento', 'interventi')];
   // I backup fatti prima della fase 6 non hanno rifornimenti: non si scrive "0 rifornimenti".
   if (n('fuel_entries') > 0) parts.push(plural(n('fuel_entries'), 'rifornimento', 'rifornimenti'));
   // photoCount conta tutti i file di allegati/: dalla v1.5 (P74) anche i file allegati, detti a parte.
@@ -185,7 +185,7 @@ export function describeBackup(manifest: BackupManifest): string {
   parts.push(plural(manifest.photoCount - documents, 'foto', 'foto'));
   if (documents > 0) parts.push(plural(documents, 'file', 'file'));
   const day = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}`;
-  return `Backup del ${formatDate(day)} ${hh}:${mm}: ${parts.join(', ')}.`;
+  return `Backup ${withArticle('del', day)} ${hh}:${mm}: ${parts.join(', ')}.`;
 }
 
 function plural(count: number, one: string, many: string): string {

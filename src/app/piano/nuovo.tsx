@@ -19,7 +19,7 @@ export default function NewPlanScreen() {
   if (!selectedVehicle) {
     return (
       <Screen>
-        <AppText>Nessun veicolo attivo: aggiungine uno dalla Home.</AppText>
+        <AppText>Nessuna auto attiva: aggiungine una dalla Home.</AppText>
       </Screen>
     );
   }
@@ -27,7 +27,7 @@ export default function NewPlanScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: standard?.name ?? 'Nuova scadenza' }} />
-      <AppText variant="caption">{`Veicolo: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
+      <AppText variant="caption">{`Auto: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
       <PlanForm
         mode="create"
         vehicleId={selectedVehicle.id}

@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { formatDate, formatKm } from '@/domain/format';
+import { formatDate, formatKm, withArticle } from '@/domain/format';
 import type { Reading } from '@/domain/odometer';
 import { daysBetween } from '@/domain/schedule';
 import { usePalette } from '@/theme/use-palette';
@@ -53,7 +53,7 @@ export function KmChart({ readings, toCheck }: { readings: readonly Reading[]; t
   }));
 
   const summary =
-    `Grafico dei km dal ${formatDate(first.date)} al ${formatDate(last.date)}: ` +
+    `Grafico dei km ${withArticle('dal', first.date)} ${withArticle('al', last.date)}: ` +
     `da ${formatKm(first.km)} a ${formatKm(last.km)}` +
     (points.some((p) => p.flagged) ? ', con letture da controllare.' : '.');
 

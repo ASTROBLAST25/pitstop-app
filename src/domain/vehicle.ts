@@ -17,6 +17,12 @@ export const FUEL_LABELS: Record<FuelType, string> = {
   altro: 'Altro (metano, elettrico…)',
 };
 
+/** Dopo «per»: "un'auto a benzina", "un'auto diesel"; con «Altro» si dice solo "questa auto". */
+export function forCarText(fuel: FuelType): string {
+  if (fuel === 'altro') return 'questa auto';
+  return `un'auto ${{ benzina: 'a benzina', diesel: 'diesel', benzina_gpl: 'a benzina e GPL' }[fuel]}`;
+}
+
 export interface Vehicle {
   id: string;
   name: string;
@@ -102,7 +108,7 @@ export function validateVehicleDraft(
   const errors: Partial<Record<VehicleField, string>> = {};
 
   const name = draft.name.trim();
-  if (!name) errors.name = 'Inserisci un nome breve, es. "Punto".';
+  if (!name) errors.name = 'Inserisci un nome breve, es. «Punto».';
   else if (name.length > 40) errors.name = 'Al massimo 40 caratteri.';
 
   const make = draft.make.trim();

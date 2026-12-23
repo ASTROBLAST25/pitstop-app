@@ -53,7 +53,7 @@ function toDeadline(row: DeadlineRow): AdminDeadline {
 function friendlyError(error: unknown, type: AdminType): Error {
   const message = error instanceof Error ? error.message : String(error);
   if (/UNIQUE/i.test(message)) {
-    return new Error(`C'è già una scadenza "${ADMIN_LABELS[type]}" aperta per questo veicolo: modifica quella.`);
+    return new Error(`C'è già una scadenza «${ADMIN_LABELS[type]}» aperta per quest'auto: modifica quella.`);
   }
   return error instanceof Error ? error : new Error(message);
 }

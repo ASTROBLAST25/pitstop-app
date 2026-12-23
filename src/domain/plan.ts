@@ -3,7 +3,7 @@
  * I calcoli della scadenza sono in schedule.ts.
  */
 import { isValidIsoDate, type IsoDate } from './clock';
-import { formatDate, groupThousands, parseIntegerInput } from './format';
+import { groupThousands, parseIntegerInput, withArticle } from './format';
 import { checkReading, type Reading } from './odometer';
 import { plusMonths, type PlanBase } from './schedule';
 import { categoryLabel, isServiceCategory, type ServiceCategory } from './service';
@@ -84,8 +84,8 @@ function emptyToNull(text: string): string | null {
 /** Testo per il campo "Ultima esecuzione" che non torna con le letture dei km. */
 function baselineKmMessage(km: number, kmNow: number, lastDate: IsoDate): string {
   return (
-    `Il ${formatDate(lastDate)} risultano ${groupThousands(kmNow)} km: l'ultima esecuzione non può avere ` +
-    `${groupThousands(km)} km. Se i km sono aumentati, usa prima "Aggiorna km".`
+    `${withArticle('Il', lastDate)} risultano ${groupThousands(kmNow)} km: i km dell'ultima volta non possono essere ` +
+    `${groupThousands(km)}. Se i km sono aumentati, usa prima «Aggiorna km».`
   );
 }
 
@@ -136,7 +136,7 @@ export function validatePlanDraft(
     if (!isValidIsoDate(date)) errors.baselineDate = 'Data non valida.';
     else if (date > options.today) errors.baselineDate = 'La data non può essere nel futuro.';
   } else if (baselineKm !== null) {
-    errors.baselineDate = "Inserisci anche la data dell'ultima esecuzione.";
+    errors.baselineDate = "Inserisci anche la data dell'ultima volta.";
   }
   if (date !== null && draft.intervalKmText.trim() && !draft.baselineKmText.trim()) {
     errors.baselineKmText = 'Il lavoro è a km: inserisci anche i km di quel giorno.';

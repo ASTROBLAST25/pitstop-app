@@ -46,7 +46,7 @@ export default function NotificationIntroScreen() {
       </AppText>
       <AppText>Al massimo una notifica al giorno. Tutto resta sul telefono: non serve internet.</AppText>
       <AppText color={palette.textSecondary}>
-        Se scegli &quot;Non ora&quot;, vedrai le scadenze solo aprendo l&apos;app. Potrai attivare gli avvisi quando vuoi da
+        Se scegli «Non ora», vedrai le scadenze solo aprendo l&apos;app. Potrai attivare gli avvisi quando vuoi da
         Impostazioni → Notifiche.
       </AppText>
       <Button label="Consenti le notifiche" icon="notifications" onPress={() => close(true)} />

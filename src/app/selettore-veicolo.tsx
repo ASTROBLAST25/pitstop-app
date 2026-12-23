@@ -17,7 +17,7 @@ export default function VehicleSelectorScreen() {
 
   return (
     <Screen>
-      {activeVehicles.length === 0 ? <AppText>Nessun veicolo attivo.</AppText> : null}
+      {activeVehicles.length === 0 ? <AppText>Nessuna auto attiva.</AppText> : null}
       <View>
         {activeVehicles.map((v) => (
           <ListRow
@@ -35,8 +35,8 @@ export default function VehicleSelectorScreen() {
         ))}
       </View>
       <View style={{ gap: SPACING.sm }}>
-        <Button label="Aggiungi veicolo" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
-        <Button label="Gestisci veicoli" variant="secondary" onPress={() => router.push('/veicoli')} />
+        <Button label="Aggiungi auto" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
+        <Button label="Gestisci auto" variant="secondary" onPress={() => router.push('/veicoli')} />
       </View>
     </Screen>
   );

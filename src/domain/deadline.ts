@@ -114,7 +114,7 @@ export function validateDeadlineDraft(draft: DeadlineDraft, options: { today: Is
   const type = draft.type ?? 'altro';
 
   const title = draft.title.trim();
-  if (type === 'altro' && !title) errors.title = 'Scrivi di cosa si tratta, es. "Abbonamento autostrada".';
+  if (type === 'altro' && !title) errors.title = 'Scrivi di cosa si tratta, es. «Abbonamento autostrada».';
   else if (title.length > 60) errors.title = 'Al massimo 60 caratteri.';
 
   if (draft.date !== null) {

@@ -11,7 +11,7 @@
  */
 import type { IsoDate } from './clock';
 import { deadlineTitle, type AdminDeadline } from './deadline';
-import { formatDate } from './format';
+import { withArticle } from './format';
 import { describeRecurrence, isTyreType } from './schedule';
 
 export interface CalendarEventDraft {
@@ -51,7 +51,7 @@ export function deadlineCalendarEvent(
   const name = deadlineTitle(deadline);
   const tyres = isTyreType(deadline.type);
   const lines = [
-    tyres ? `Da montare entro il ${formatDate(date)}.` : `Scade il ${formatDate(date)}.`,
+    tyres ? `Da montare entro ${withArticle('il', date)}.` : `Scade ${withArticle('il', date)}.`,
     deadline.isEstimated ? 'Data stimata, da confermare.' : null,
     deadline.recurrenceMonths !== null ? `Si ripete ${describeRecurrence(deadline.recurrenceMonths)}.` : null,
     FOOTER,

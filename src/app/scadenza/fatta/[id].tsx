@@ -31,7 +31,7 @@ import {
   type AdminDeadline,
   type DoneDraft,
 } from '@/domain/deadline';
-import { formatDate, formatKm, groupThousands } from '@/domain/format';
+import { formatDate, formatKm, groupThousands, withArticle } from '@/domain/format';
 import { isDeadlineJobCategory } from '@/domain/service';
 import { isTyreType, monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
@@ -126,7 +126,7 @@ export default function MarkDoneScreen() {
           const { previous, kmPerDay } = check.suspicious;
           const proceed = await confirm(
             'Sei sicuro dei km?',
-            `Il ${formatDate(previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+            `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
             { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
           );
           if (!proceed) return;
@@ -166,7 +166,7 @@ export default function MarkDoneScreen() {
       : deadline.type === 'serbatoio_gpl'
         ? '10 anni dopo il collaudo.'
         : isTyreType(deadline.type)
-          ? `Lo stesso giorno dell'anno dopo${deadline.dueDate ? ` (prima era il ${formatDate(deadline.dueDate)})` : ''}, anche se le monti prima.`
+          ? `Lo stesso giorno dell'anno dopo${deadline.dueDate ? ` (prima era ${withArticle('il', deadline.dueDate)})` : ''}, anche se le monti prima.`
           : deadline.recurrenceMonths
           ? `La scadenza di prima${deadline.dueDate ? ` (${formatDate(deadline.dueDate)})` : ''} più ${monthsText(deadline.recurrenceMonths)}, non la data del pagamento.`
           : 'Lascia vuoto se non si ripete.';
