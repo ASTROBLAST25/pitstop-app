@@ -11,6 +11,8 @@
  * - Barre e colonne sono semplici View, senza librerie grafiche (SPEC.md §3.2).
  * - Confronto con l'anno prima (v1.6, P79) sotto il totale e su ogni gruppo; pulsante «Il tuo
  *   <anno>» che apre il riepilogo dell'anno (schermata anno), per l'auto o per tutti i veicoli.
+ * - «Spesa prevista» (P91) sotto il totale, solo con l'anno in corso: i prossimi 12 mesi, per l'auto
+ *   o per tutte quelle non archiviate. Toccandola si apre l'elenco (schermata spesa-prevista).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -38,8 +40,10 @@ import {
   type CostEntry,
   type YearComparison,
 } from '@/domain/costs';
+import { buildForecast, unknownText } from '@/domain/forecast';
 import { formatEuro } from '@/domain/format';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
+import { useForecast } from '@/state/use-forecast';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -143,6 +147,8 @@ export default function CostsScreen() {
         />
       </Card>
 
+      {year === currentYear && selectedVehicle ? <ForecastCard vehicleId={vehicleId} /> : null}
+
       <Card style={styles.gap}>
         <AppText variant="subtitle">Per gruppo</AppText>
         {summary.categories.length === 0 ? (
@@ -175,6 +181,42 @@ export default function CostsScreen() {
         del pagamento.
       </AppText>
     </Screen>
+  );
+}
+
+/** «Spesa prevista» dei prossimi 12 mesi (P91). vehicleId null = tutte le auto non archiviate. */
+function ForecastCard({ vehicleId }: { vehicleId: string | null }) {
+  const palette = usePalette();
+  const { vehicles } = useAppState();
+  const ids = vehicleId !== null ? [vehicleId] : vehicles.filter((v) => !v.archived).map((v) => v.id);
+  const { data } = useForecast(ids);
+  if (!data) return null;
+  const { totalCents, monthlyCents, unknownCount } = buildForecast(data.vehicles, 'mesi12', data.today);
+  const known = totalCents > 0;
+  const lines = [
+    known ? `Prossimi 12 mesi, circa ${formatEuroRounded(monthlyCents ?? 0)} al mese` : 'Non ho ancora prezzi per calcolarla',
+    ...(unknownCount > 0 ? [unknownText(unknownCount)] : []),
+  ];
+  return (
+    <Card>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Spesa prevista${known ? `: ${formatEuroRounded(totalCents)}` : ''}. ${lines.join('. ')}. Apri`}
+        onPress={() => router.push({ pathname: '/spesa-prevista', params: { veicolo: vehicleId ?? 'tutti' } })}
+        android_ripple={{ color: palette.surfaceAlt }}
+        style={styles.forecast}>
+        <View style={styles.forecastText}>
+          <AppText variant="subtitle">Spesa prevista</AppText>
+          {known ? <AppText variant="title">{formatEuroRounded(totalCents)}</AppText> : null}
+          {lines.map((line) => (
+            <AppText key={line} variant="caption">
+              {line}
+            </AppText>
+          ))}
+        </View>
+        <Icon name="chevron_right" color={palette.textSecondary} />
+      </Pressable>
+    </Card>
   );
 }
 
@@ -328,6 +370,8 @@ const styles = StyleSheet.create({
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   total: { gap: 2 },
+  forecast: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  forecastText: { flex: 1, gap: 2 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingVertical: SPACING.xs },
   catBody: { flex: 1, gap: SPACING.xs },
   catLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },

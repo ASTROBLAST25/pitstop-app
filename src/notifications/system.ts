@@ -10,6 +10,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { APP_NAME } from '@/domain/app-name';
+import { yearRecapText } from '@/domain/notifications';
 
 /** Canale Android "Scadenze", a importanza alta. */
 export const CHANNEL_ID = 'scadenze';
@@ -65,13 +66,20 @@ function hhmm(date: Date): string {
 export async function scheduleTestNotification(
   minutes: number,
   dueForVehicle?: { id: string; name: string },
-  kind: 'scadenze' | 'km' = 'scadenze',
+  kind: 'scadenze' | 'km' | 'anno' = 'scadenze',
 ): Promise<Date> {
   await ensureChannel();
   const at = new Date(Date.now() + minutes * 60_000);
   await Notifications.scheduleNotificationAsync({
     identifier: TEST_NOTIFICATION_ID,
-    content: dueForVehicle && kind === 'km'
+    content: dueForVehicle && kind === 'anno'
+      ? {
+          // Uguale all'avviso del 31/12 quando è da solo (v1.6, P79): toccandolo si apre il riepilogo dell'anno.
+          title: yearRecapText(at.getFullYear(), [dueForVehicle.name]),
+          body: 'Tocca per vederlo.',
+          data: { kind: 'anno', vehicleId: dueForVehicle.id, year: at.getFullYear() },
+        }
+      : dueForVehicle && kind === 'km'
       ? {
           // Come il promemoria dei km da solo (v1.4, P63): toccandolo si apre «Aggiorna km» del veicolo.
           title: `${dueForVehicle.name} · Aggiorna i km (prova)`,

@@ -149,6 +149,7 @@ function RootNavigator() {
             <Stack.Screen name="rifornimento/modifica/[id]" options={{ title: 'Modifica rifornimento' }} />
             <Stack.Screen name="rifornimento/prezzo" options={{ title: 'Prezzo al litro' }} />
             <Stack.Screen name="spese/[categoria]" options={{ title: 'Spese' }} />
+            <Stack.Screen name="spesa-prevista" options={{ title: 'Spesa prevista' }} />
             <Stack.Screen name="anno" options={{ title: 'Il tuo anno' }} />
             <Stack.Screen name="km" options={{ title: 'Aggiorna km' }} />
             <Stack.Screen name="storico-km" options={{ title: 'Storico dei km' }} />

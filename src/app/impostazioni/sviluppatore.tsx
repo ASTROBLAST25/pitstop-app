@@ -2,6 +2,7 @@
  * Strumenti sviluppatore (SPEC.md §10.3) — solo nella versione di prova (__DEV__).
  * - Data simulata: fa credere all'app che oggi sia un altro giorno (resta finché l'app non si riavvia).
  * - Notifica di prova tra 2 o 5 minuti (prova M-05: arriva ad app chiusa e dopo il riavvio?).
+ * - Scadenza, promemoria dei km e avviso del 31/12 tra 1 minuto: per provare cosa si apre toccandoli.
  * - Backup: simula un ripristino interrotto (M-09), un backup vecchio di 31 giorni,
  *   un backup su Drive di 8 giorni fa (per far partire il backup automatico).
  * - Aggiornamento da GitHub: apre la pagina dell'aggiornamento con l'ultima Release (P59).
@@ -103,7 +104,7 @@ export default function DeveloperScreen() {
   const testNotification = async (
     minutes: number,
     dueForVehicle?: { id: string; name: string },
-    kind: 'scadenze' | 'km' = 'scadenze',
+    kind: 'scadenze' | 'km' | 'anno' = 'scadenze',
   ) => {
     try {
       let p = await getPermission();
@@ -282,6 +283,14 @@ export default function DeveloperScreen() {
             icon="speed"
             variant="secondary"
             onPress={() => testNotification(1, { id: tapTestVehicle.id, name: tapTestVehicle.name }, 'km')}
+          />
+        ) : null}
+        {selectedVehicle ? (
+          <Button
+            label={`Avviso del 31/12 tra 1 minuto (${selectedVehicle.name})`}
+            icon="calendar_month"
+            variant="secondary"
+            onPress={() => testNotification(1, { id: selectedVehicle.id, name: selectedVehicle.name }, 'anno')}
           />
         ) : null}
       </Card>
