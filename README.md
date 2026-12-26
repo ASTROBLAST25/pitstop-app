@@ -20,14 +20,13 @@ La manutenzione dell'auto, senza dimenticare niente.
 
 </div>
 
-PitStop è un'app Android gratuita, senza pubblicità, per tenere sotto controllo la manutenzione dei propri veicoli. È un progetto personale: non è sul Play Store e si installa da un file APK.
+PitStop è un'app Android gratuita, senza pubblicità, per tenere sotto controllo la manutenzione della propria auto. È un progetto personale: non è sul Play Store e si installa da un file APK.
 
 ## Cosa fa
 
-- **Più veicoli**, ognuno con il suo storico.
+- **Più auto**, ognuna con il suo storico.
 - **Interventi** (tagliandi, gomme, riparazioni) con costi, foto e file allegati, come la fattura o il preventivo.
-- **Piani di manutenzione** a km o a tempo, con la prossima scadenza calcolata.
-- **Scadenze** come bollo, assicurazione e revisione, con promemoria sul telefono.
+- **Scadenze** di tagliando e lavori, a km o a tempo, e di bollo, assicurazione e revisione, con promemoria sul telefono.
 - **Rifornimenti e consumi**, con il riepilogo dei costi per anno.
 - **Widget** «Prossime scadenze» per la schermata del telefono.
 - **Blocco** con impronta o PIN, se lo vuoi.
