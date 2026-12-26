@@ -16,12 +16,15 @@
  * - In fondo agli altri lavori «Revisione» e, per le auto a GPL, «Collaudo serbatoio GPL» (21/12/2026, P82):
  *   salvando, l'intervento segna fatta la loro scadenza e prepara la prossima.
  *
+ * - «Candele» e «Cinghia di distribuzione» (26/12/2026) stanno tra gli altri lavori se l'auto non ha la
+ *   loro scadenza: l'intervento va in «Motore».
+ *
  * Al salvataggio: le manutenzioni spuntate ripartono da questo intervento; la categoria (per i
  * Costi) è quella del primo lavoro spuntato; il titolo si scrive da solo ("Tagliando + Pastiglie freni").
  *
  * Solo calcoli: nessun accesso ai dati.
  */
-import { DEADLINE_JOB_LABELS, type DeadlineJobCategory } from './service';
+import { DEADLINE_JOB_LABELS, MOTOR_CATEGORY, MOTOR_JOBS, type DeadlineJobCategory, type MotorJobKey } from './service';
 import { isInTagliando } from './tagliando';
 import { findTagliandoPlan, type ServiceSlot } from './standard-plans';
 
@@ -53,7 +56,10 @@ export interface PlanJob {
 /** Un lavoro di una categoria: senza pezzi (Carrozzeria) o con i suoi pezzi sotto (Freni, Tagliando). */
 export interface CategoryJob {
   kind: 'category';
+  /** Il gruppo; per Revisione, collaudo e i lavori di «Motore» la chiave della voce. */
   category: string;
+  /** Il gruppo dell'intervento, se la voce non è un gruppo («Candele» va in «Motore»). */
+  group?: string;
   label: string;
   /** Solo per il Tagliando: il piano "È il tagliando", spuntato insieme alla voce. */
   headPlan: JobPlan | null;
@@ -111,17 +117,25 @@ function isBrakePart(p: JobPlan): boolean {
   return p.category === 'freni' && p.serviceSlot !== 'ogni';
 }
 
+/** true se tra le scadenze c'è già quel lavoro: dalla sua voce consigliata, o con quel nome. */
+function hasMotorPlan(plans: readonly JobPlan[], key: MotorJobKey): boolean {
+  const name = key === 'candele' ? /\bcandele\b/i : /\bdistribuzione\b/i;
+  return plans.some((p) => p.templateItemKey === key || name.test(p.name));
+}
+
 /**
  * Costruisce l'elenco dei lavori.
  * @param plans le manutenzioni da mostrare: attive, più quelle già collegate all'intervento
  * @param categories tutte le categorie nell'ordine dell'app
  * @param tagliandoTicked se il Tagliando è spuntato (i suoi pezzi spariscono da "altri lavori")
+ * @param motorJobs i lavori di «Motore» adatti all'auto, da mostrare se non ha la loro scadenza
  */
 export function buildJobList(
   plans: readonly JobPlan[],
   categories: readonly JobCategory[],
   tagliandoTicked: boolean,
   deadlineJobs: readonly DeadlineJobCategory[] = [],
+  motorJobs: readonly MotorJobKey[] = [],
 ): JobList {
   const order = (key: string) => {
     const i = categories.findIndex((c) => c.key === key);
@@ -170,6 +184,12 @@ export function buildJobList(
     if (sorted.some((p) => p.category === c.key)) continue;
     more.push({ kind: 'category', category: c.key, label: c.label, headPlan: null, children: [] });
   }
+  // Candele e cinghia dopo le scadenze (e dopo la voce «Motore», se c'è).
+  const motor = motorJobs
+    .filter((key) => !hasMotorPlan(sorted, key))
+    .map((key): Job => ({ kind: 'category', category: key, group: MOTOR_CATEGORY, label: MOTOR_JOBS[key].label, headPlan: null, children: [] }));
+  const motorAt = more.findIndex((j) => j.kind === 'category' && j.category !== MOTOR_CATEGORY);
+  more.splice(motorAt < 0 ? more.length : motorAt, 0, ...motor);
   // In fondo: Revisione e Collaudo serbatoio GPL, che chiudono la loro scadenza (P82).
   for (const key of deadlineJobs) {
     more.push({ kind: 'category', category: key, label: DEADLINE_JOB_LABELS[key], headPlan: null, children: [] });
@@ -300,7 +320,7 @@ function tickedParts(list: JobList, selection: JobSelection, plans: readonly Job
     } else if (job.category === 'tagliando') {
       parts.push({ text: job.label, category: job.category });
     } else if (job.children.length === 0) {
-      parts.push({ text: job.label, category: job.category });
+      parts.push({ text: job.label, category: job.group ?? job.category });
     } else {
       // Freni, Gomme…: i pezzi spuntati, senza quelli già fatti col tagliando.
       const ticked = job.children.filter((p) => selection.planIds.includes(p.id));
@@ -346,6 +366,7 @@ export function selectionFromRecord(
   plans: readonly JobPlan[],
   categories: readonly JobCategory[],
   deadlineJobs: readonly DeadlineJobCategory[] = [],
+  motorJobs: readonly MotorJobKey[] = [],
 ): JobSelection {
   const head = tagliandoHead(plans);
   const cats = new Set<string>();
@@ -367,10 +388,22 @@ export function selectionFromRecord(
     if (!linked.some((p) => p.category === 'altro')) cats.add('altro');
   } else if (COMMON_CATEGORIES.includes(record.category as (typeof COMMON_CATEGORIES)[number])) {
     if ((record.category !== 'tagliando' || !head || cats.has('tagliando')) && !onlyBrakeCheck(record.category)) cats.add(record.category);
+  } else if (record.category === MOTOR_CATEGORY) {
+    // «Candele» e «Cinghia» si riconoscono dal titolo, solo se così il titolo resta com'è. Un altro testo
+    // (per esempio dei gruppi tolti il 26/12/2026) va in «Altro lavoro», e il gruppo lo tiene keptCategory.
+    const parts = record.title.split(' + ');
+    const motor = motorJobs.filter((key) => parts.includes(MOTOR_JOBS[key].label) && !hasMotorPlan(plans, key));
+    if (motor.length > 0) {
+      const list = buildJobList(plans, categories, cats.has('tagliando'), deadlineJobs, motorJobs);
+      const title = summarizeJobs(list, { categories: [...cats, ...motor], planIds: [...linkedPlanIds], altroText: '' }, plans).title;
+      if (record.title === title || record.title.startsWith(`${title} + `)) for (const key of motor) cats.add(key);
+    }
+    const label = categories.find((c) => c.key === MOTOR_CATEGORY)?.label;
+    if (!withPlans(MOTOR_CATEGORY) && label !== undefined && parts.includes(label)) cats.add(MOTOR_CATEGORY);
   } else if (!withPlans(record.category)) cats.add(record.category);
 
   let selection: JobSelection = { categories: [...cats], planIds: [...linkedPlanIds], altroText: '' };
-  const list = buildJobList(plans, categories, cats.has('tagliando'), deadlineJobs);
+  const list = buildJobList(plans, categories, cats.has('tagliando'), deadlineJobs, motorJobs);
   const withoutAltro = summarizeJobs(list, { ...selection, categories: selection.categories.filter((c) => c !== 'altro') }, plans).title;
 
   if (record.title === withoutAltro && !cats.has('altro')) return selection;
@@ -383,6 +416,17 @@ export function selectionFromRecord(
     selection = { ...selection, categories: [...new Set([...selection.categories, 'altro'])], altroText: text };
   }
   return selection;
+}
+
+/**
+ * Il gruppo da tenere salvando un intervento di «Motore» già registrato: se le spunte sono quelle con cui
+ * si è aperto, resta «Motore», anche quando la descrizione è finita in «Altro lavoro» (che da solo darebbe
+ * «Altro»). null = vale il gruppo delle spunte.
+ */
+export function keptCategory(record: { category: string }, start: JobSelection, now: JobSelection): string | null {
+  if (record.category !== MOTOR_CATEGORY) return null;
+  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  return same(start.categories, now.categories) && same(start.planIds, now.planIds) ? record.category : null;
 }
 
 /* ---------- Gomme montate (v1.1, scelta dell'utente del 09/12/2026) ---------- */

@@ -21,10 +21,8 @@ import { MAX_KM } from './vehicle';
 export type BuiltInCategory =
   | 'tagliando'
   | 'olio_filtri'
-  | 'candele'
   | 'gomme'
   | 'freni'
-  | 'distribuzione'
   | 'batteria'
   | 'impianto_gpl'
   | 'impianto_diesel'
@@ -60,12 +58,12 @@ export interface CategoryInfo {
 /** Le categorie già pronte, con icona e colore di partenza (l'utente li può cambiare, v1.1). */
 export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string; icon: IconName; accent: AccentName | null }[] = [
   { key: 'tagliando', label: 'Tagliando', icon: 'build', accent: 'blue' },
-  // v1.5 (P73): «Olio e filtri» si chiama «Motore» (stessa chiave, i dati non cambiano).
-  { key: 'olio_filtri', label: 'Motore', icon: 'oil_barrel', accent: 'brown' },
-  { key: 'candele', label: 'Candele', icon: 'bolt', accent: 'purple' },
+  // v1.5 (P73): «Olio e filtri» si chiama «Motore» (stessa chiave, i dati non cambiano). Dal 26/12/2026
+  // comprende anche candele, candelette e cinghia: i gruppi «Candele» e «Distribuzione e cinghie» non ci
+  // sono più (migrazione 16).
+  { key: 'olio_filtri', label: 'Motore', icon: 'engine', accent: 'brown' },
   { key: 'gomme', label: 'Gomme', icon: 'tire_repair', accent: 'slate' },
   { key: 'freni', label: 'Freni', icon: 'stop_circle', accent: 'pink' },
-  { key: 'distribuzione', label: 'Distribuzione e cinghie', icon: 'settings', accent: 'indigo' },
   { key: 'batteria', label: 'Batteria', icon: 'battery_charging_full', accent: 'olive' },
   { key: 'impianto_gpl', label: 'Impianto GPL', icon: 'propane_tank', accent: 'sky' },
   { key: 'impianto_diesel', label: 'Impianto diesel', icon: 'local_gas_station', accent: 'slate' },
@@ -184,12 +182,10 @@ export function allCategories(): readonly CategoryInfo[] {
 }
 
 /**
- * Categorie pronte che servono solo ad alcune alimentazioni (v1.1): le candele non ci sono nel
- * diesel, l'impianto GPL solo con il GPL, l'impianto diesel solo nel diesel. Con "altro"
- * (metano, elettrico) si vedono tutte.
+ * Categorie pronte che servono solo ad alcune alimentazioni (v1.1): l'impianto GPL solo con il GPL,
+ * l'impianto diesel solo nel diesel. Con "altro" (metano, elettrico) si vedono tutte.
  */
 const FUEL_ONLY: Partial<Record<BuiltInCategory, readonly string[]>> = {
-  candele: ['benzina', 'benzina_gpl', 'altro'],
   impianto_gpl: ['benzina_gpl', 'altro'],
   impianto_diesel: ['diesel', 'altro'],
 };
@@ -250,6 +246,28 @@ export const DEADLINE_JOB_LABELS: Record<DeadlineJobCategory, string> = {
 
 export function isDeadlineJobCategory(key: string): key is DeadlineJobCategory {
   return key === 'revisione' || key === 'serbatoio_gpl';
+}
+
+/**
+ * Lavori del gruppo «Motore» che si spuntano anche se l'auto non ha la loro scadenza (26/12/2026). Prima
+ * erano gruppi a sé; ora sono solo voci di «Cosa hai fatto?», e l'intervento va in «Motore». La chiave è
+ * quella della voce consigliata (domain/standard-plans.ts), che dà anche l'icona.
+ */
+export const MOTOR_CATEGORY = 'olio_filtri' satisfies BuiltInCategory;
+
+export type MotorJobKey = 'candele' | 'distribuzione';
+
+export const MOTOR_JOBS: Record<MotorJobKey, { label: string; icon: IconName }> = {
+  candele: { label: 'Candele', icon: 'bolt' },
+  distribuzione: { label: 'Cinghia di distribuzione', icon: 'settings' },
+};
+
+/** Quelle che servono all'auto: niente candele nel diesel, niente cinghia con la catena. */
+export function motorJobsFor(fuel: string | null, timingDrive: 'cinghia' | 'catena' | null): MotorJobKey[] {
+  const keys: MotorJobKey[] = [];
+  if (fuel !== 'diesel') keys.push('candele');
+  if (timingDrive !== 'catena') keys.push('distribuzione');
+  return keys;
 }
 
 /** Nome, icona e colore di una categoria; una chiave sconosciuta vale "Altro". Nelle schermate usa `useCategoryInfo`. */

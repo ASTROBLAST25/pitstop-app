@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { CUSTOM_CATEGORY_ICONS } from '@/domain/categories';
 import { SERVICE_CATEGORIES } from '@/domain/service';
 import { ADMIN_ICONS, PLAN_ITEM_ICONS } from '@/theme/accents';
+import { DRAWN_ICON_URIS, engineSvg, isDrawnIcon } from '@/theme/drawn-icons';
 
 import { glyph, GLYPHS } from '../glyphs';
 
@@ -27,7 +28,13 @@ describe('widget: caratteri delle icone', () => {
       'event',
       'directions_car',
     ];
-    expect(used.filter((name) => !(name in GLYPHS))).toEqual([]);
+    expect(used.filter((name) => !(name in GLYPHS) && !isDrawnIcon(name))).toEqual([]);
+  });
+
+  test('il motore è disegnato dall\'app: nel colore chiesto per il widget, lo stesso disegno per l\'app', () => {
+    expect(engineSvg('#123456')).toContain('fill="#123456"');
+    const app = Buffer.from(DRAWN_ICON_URIS.engine.split(',')[1], 'base64').toString('utf8');
+    expect(app).toBe(engineSvg('#000000'));
   });
 
   test('un\'icona che non c\'è diventa quella di riserva', () => {

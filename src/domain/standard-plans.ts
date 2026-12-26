@@ -152,7 +152,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'candele',
     name: 'Candele di accensione',
-    category: 'candele',
+    category: 'olio_filtri',
     intervalKm: 30_000,
     intervalMonths: 24,
     slot: 'alterno',
@@ -212,7 +212,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'candelette',
     name: 'Candelette',
-    category: 'impianto_diesel',
+    category: 'olio_filtri',
     intervalKm: 100_000,
     intervalMonths: null,
     slot: 'parte',
@@ -233,7 +233,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'distribuzione',
     name: 'Cinghia di distribuzione',
-    category: 'distribuzione',
+    category: 'olio_filtri',
     intervalKm: 120_000,
     intervalMonths: 72,
     slot: 'parte',
@@ -342,6 +342,20 @@ export function suggestedPlans(
 
 /* ---------- «Copia da un'altra auto» (21/12/2026) ---------- */
 
+/**
+ * Voci che stanno in «Motore», un gruppo per tutte le auto, ma servono solo ad alcune alimentazioni:
+ * per queste non basta guardare il gruppo. Come in FUEL_ONLY (domain/service.ts), "altro" le vede tutte.
+ */
+const KEY_FUEL_ONLY: Record<string, readonly string[]> = {
+  candele: ['benzina', 'benzina_gpl', 'altro'],
+  candelette: ['diesel', 'altro'],
+};
+
+function planFitsFuel(plan: { category: string; templateItemKey: string | null }, fuel: string | null): boolean {
+  const only = plan.templateItemKey ? KEY_FUEL_ONLY[plan.templateItemKey] : undefined;
+  return categoryFitsFuel(plan.category, fuel) && (!only || fuel === null || only.includes(fuel));
+}
+
 interface CopyCandidate {
   id: string;
   name: string;
@@ -377,7 +391,7 @@ export function splitCopyablePlans<T extends CopyCandidate>(
     const key = plan.templateItemKey ? (SAME_AS[plan.templateItemKey] ?? plan.templateItemKey) : null;
     if ((key !== null && keys.has(key)) || names.has(norm(plan.name)) || (hasTagliando && plan.serviceSlot === 'tagliando')) {
       split.alreadyThere += 1;
-    } else if (!categoryFitsFuel(plan.category, fuel)) {
+    } else if (!planFitsFuel(plan, fuel)) {
       split.notForFuel += 1;
     } else {
       split.copyable.push(plan);

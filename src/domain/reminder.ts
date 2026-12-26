@@ -10,7 +10,7 @@
 import type { IsoDate } from './clock';
 import type { JobList, JobSelection } from './jobs';
 import { validatePlanDraft, type PlanInput } from './plan';
-import { categoryLabel, type ServiceCategory } from './service';
+import { categoryLabel, MOTOR_JOBS, type MotorJobKey, type ServiceCategory } from './service';
 
 /** Quello che l'utente scrive sotto una voce spuntata. */
 export interface ReminderDraft {
@@ -26,6 +26,8 @@ export interface ReminderTarget {
   key: string;
   name: string;
   category: string;
+  /** L'icona della scadenza, se non è quella del gruppo (Candele, Cinghia di distribuzione). */
+  icon?: string;
 }
 
 // Revisione e collaudo del serbatoio hanno già la loro scadenza, che l'intervento chiude (P82).
@@ -38,7 +40,11 @@ export function reminderTargets(list: JobList, selection: JobSelection): Reminde
     if (job.kind !== 'category' || EXCLUDED.has(job.category)) continue;
     if (job.children.length > 0 || job.headPlan !== null) continue;
     if (!selection.categories.includes(job.category)) continue;
-    targets.push({ key: job.category, name: job.label, category: job.category });
+    targets.push(
+      job.group === undefined
+        ? { key: job.category, name: job.label, category: job.category }
+        : { key: job.category, name: job.label, category: job.group, icon: MOTOR_JOBS[job.category as MotorJobKey].icon },
+    );
   }
   if (selection.categories.includes('altro')) {
     targets.push({ key: 'altro', name: selection.altroText.trim(), category: 'altro' });
@@ -78,7 +84,7 @@ export function validateReminders(
       { today, readings: [] },
     );
     if (result.ok) {
-      plans.push(result.value);
+      plans.push(target.icon === undefined ? result.value : { ...result.value, icon: target.icon });
     } else {
       const e = result.errors;
       if (e.intervalKmText?.startsWith('Inserisci')) errors[target.key] = 'Scrivi tra quanti mesi, tra quanti km, o entrambi.';

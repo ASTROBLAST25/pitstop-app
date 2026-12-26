@@ -15,11 +15,12 @@
 
 import Constants from 'expo-constants';
 import type { WidgetRepresentation } from 'react-native-android-widget';
-import { FlexWidget, IconWidget, ImageWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, IconWidget, ImageWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 
 import type { IconName } from '@/components/ui';
 import type { DueStatus } from '@/domain/schedule';
 import { DARK, LIGHT, type Palette } from '@/theme/colors';
+import { engineSvg, isDrawnIcon } from '@/theme/drawn-icons';
 
 import { glyph } from './glyphs';
 import { widgetTargetPath } from './link';
@@ -59,6 +60,7 @@ function clickProps(path = 'scadenze'): { clickAction: string; clickActionData?:
 }
 
 function Glyph({ name, size, color }: { name: IconName; size: number; color: Hex }) {
+  if (isDrawnIcon(name)) return <SvgWidget svg={engineSvg(color)} style={{ width: size, height: size }} />;
   return <IconWidget icon={glyph(name)} font={ICON_FONT} size={size} style={{ color }} />;
 }
 

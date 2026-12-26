@@ -150,13 +150,12 @@ describe('alternateDueNow', () => {
 });
 
 describe('categorie e alimentazione', () => {
-  it('candele, impianto GPL e impianto diesel solo dove servono', () => {
-    expect(categoryFitsFuel('candele', 'diesel')).toBe(false);
+  it('impianto GPL e impianto diesel solo dove servono', () => {
     expect(categoryFitsFuel('impianto_gpl', 'benzina')).toBe(false);
     expect(categoryFitsFuel('impianto_diesel', 'diesel')).toBe(true);
     expect(categoryFitsFuel('impianto_diesel', 'benzina_gpl')).toBe(false);
     expect(categoryFitsFuel('olio_filtri', 'diesel')).toBe(true);
-    expect(categoryFitsFuel('candele', null)).toBe(true);
+    expect(categoryFitsFuel('impianto_gpl', null)).toBe(true);
   });
 });
 
@@ -173,8 +172,8 @@ describe("«Copia da un'altra auto» (21/12/2026)", () => {
     p('aria', 'Filtro aria', 'olio_filtri', 'filtro_aria', 'ogni'),
     p('gpl', 'Filtro GPL', 'impianto_gpl', 'filtro_gpl'),
     p('spaz', 'Spazzole', 'carrozzeria', null),
-    p('punt', 'Punterie', 'distribuzione', 'punterie'),
-    p('cinghia', 'Cinghia distribuzione', 'distribuzione', 'distribuzione'),
+    p('punt', 'Punterie', 'olio_filtri', 'punterie'),
+    p('cinghia', 'Cinghia distribuzione', 'olio_filtri', 'distribuzione'),
   ];
 
   test("non propone quelle che l'auto ha già né il filtro GPL a un'auto a benzina", () => {
@@ -182,12 +181,26 @@ describe("«Copia da un'altra auto» (21/12/2026)", () => {
       p('t2', 'Tagliando Fiat', 'tagliando', null, 'tagliando'),
       p('aria2', 'Filtro aria', 'olio_filtri', 'filtro_aria', 'ogni'),
       p('spaz2', ' spazzole ', 'carrozzeria', null),
-      p('valv', 'Gioco valvole', 'distribuzione', 'valvole'),
+      p('valv', 'Gioco valvole', 'olio_filtri', 'valvole'),
     ];
     const split = splitCopyablePlans(source, target, 'benzina');
     expect(split.copyable.map((x) => x.id)).toEqual(['cinghia']);
     expect(split.alreadyThere).toBe(4);
     expect(split.notForFuel).toBe(1);
+  });
+
+  test('candele e candelette stanno in «Motore», ma si propongono solo alle auto a cui servono', () => {
+    const plugs = [
+      p('candele', 'Candele di accensione', 'olio_filtri', 'candele'),
+      p('candelette', 'Candelette', 'olio_filtri', 'candelette'),
+      p('mie', 'Cavi candele', 'olio_filtri', null),
+    ];
+    const ids = (fuel: string | null) => splitCopyablePlans(plugs, [], fuel).copyable.map((x) => x.id);
+    expect(ids('benzina')).toEqual(['candele', 'mie']);
+    expect(ids('benzina_gpl')).toEqual(['candele', 'mie']);
+    expect(ids('diesel')).toEqual(['candelette', 'mie']);
+    expect(ids('altro')).toEqual(['candele', 'candelette', 'mie']);
+    expect(splitCopyablePlans(plugs, [], 'diesel').notForFuel).toBe(1);
   });
 
   test('a un\'auto a GPL senza scadenze si propone tutto', () => {

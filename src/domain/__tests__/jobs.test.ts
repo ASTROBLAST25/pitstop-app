@@ -1,6 +1,7 @@
 import {
   buildJobList,
   EMPTY_SELECTION,
+  keptCategory,
   isJobTicked,
   selectionFromRecord,
   summarizeJobs,
@@ -18,11 +19,9 @@ import {
 
 const CATS: JobCategory[] = [
   { key: 'tagliando', label: 'Tagliando', hidden: false },
-  { key: 'olio_filtri', label: 'Olio e filtri', hidden: false },
-  { key: 'candele', label: 'Candele', hidden: false },
+  { key: 'olio_filtri', label: 'Motore', hidden: false },
   { key: 'gomme', label: 'Gomme', hidden: false },
   { key: 'freni', label: 'Freni', hidden: false },
-  { key: 'distribuzione', label: 'Distribuzione e cinghie', hidden: false },
   { key: 'batteria', label: 'Batteria', hidden: false },
   { key: 'impianto_diesel', label: 'Impianto diesel', hidden: true },
   { key: 'carrozzeria', label: 'Carrozzeria e vetri', hidden: false },
@@ -39,11 +38,11 @@ const PLANS: JobPlan[] = [
   plan('t', 'Tagliando', 'tagliando', 'tagliando'),
   plan('olio', 'Olio motore e filtro olio', 'olio_filtri', 'ogni'),
   plan('aria', 'Filtro aria', 'olio_filtri', 'ogni'),
-  plan('candele', 'Candele', 'candele', 'alterno'),
+  plan('candele', 'Candele', 'olio_filtri', 'alterno'),
   plan('cfreni', 'Controllo freni', 'freni', 'ogni'),
   plan('pastiglie', 'Pastiglie freni', 'freni', 'alterno'),
   plan('dischi', 'Dischi freni', 'freni', 'alterno'),
-  plan('cinghia', 'Cinghia distribuzione', 'distribuzione', 'parte'),
+  plan('cinghia', 'Cinghia distribuzione', 'olio_filtri', 'parte'),
 ];
 
 const notDue = () => false;
@@ -68,7 +67,7 @@ describe('buildJobList', () => {
 
   test('altri lavori: i pezzi del tagliando da soli, le manutenzioni a parte, le categorie senza manutenzioni', () => {
     const more = buildJobList(PLANS, CATS, false).more.map((j) => (j.kind === 'plan' ? j.plan.id : j.kind === 'category' ? j.category : 'altro'));
-    expect(more).toEqual(['olio', 'aria', 'candele', 'cfreni', 'cinghia', 'batteria', 'c_lavaggio']);
+    expect(more).toEqual(['olio', 'aria', 'candele', 'cinghia', 'cfreni', 'batteria', 'c_lavaggio']);
   });
 
   test('con il Tagliando spuntato i suoi pezzi spariscono dagli altri lavori', () => {
@@ -344,5 +343,80 @@ describe('Revisione e collaudo del serbatoio tra gli altri lavori (P82)', () => 
     expect(
       selectionFromRecord({ category: 'serbatoio_gpl', title: 'Collaudo serbatoio GPL' }, [], PLANS, CATS, DEADLINE_JOBS),
     ).toEqual({ categories: ['serbatoio_gpl'], planIds: [], altroText: '' });
+  });
+});
+
+describe('Candele e cinghia nel gruppo «Motore» (26/12/2026)', () => {
+  const MOTOR = ['candele', 'distribuzione'] as const;
+  // Un'auto con il solo olio in «Motore»: niente scadenza di candele e cinghia.
+  const OIL = PLANS.filter((p) => p.id !== 'candele' && p.id !== 'cinghia');
+  const names = (plans: readonly JobPlan[], motor: readonly ('candele' | 'distribuzione')[] = MOTOR) =>
+    buildJobList(plans, CATS, false, [], motor).more.map((j) => (j.kind === 'plan' ? j.plan.id : j.kind === 'category' ? j.label : 'altro'));
+  /** Apre l'intervento con Modifica e lo salva senza toccare le spunte. */
+  const reopen = (record: { category: string; title: string }, linked: string[], plans: readonly JobPlan[], motor: readonly ('candele' | 'distribuzione')[] = MOTOR) => {
+    const start = selectionFromRecord(record, linked, plans, CATS, [], motor);
+    const saved = summarizeJobs(buildJobList(plans, CATS, start.categories.includes('tagliando'), [], motor), start, plans);
+    return { start, saved: { category: keptCategory(record, start, start) ?? saved.category, title: saved.title } };
+  };
+
+  test('si vedono se l\'auto non ha la loro scadenza, dopo le scadenze', () => {
+    expect(names(OIL)).toEqual(['olio', 'aria', 'cfreni', 'Candele', 'Cinghia di distribuzione', 'Batteria', 'Lavaggio']);
+    expect(names([])).toEqual(['Motore', 'Candele', 'Cinghia di distribuzione', 'Batteria', 'Lavaggio']);
+    expect(names(OIL, ['distribuzione'])).not.toContain('Candele');
+  });
+
+  test('non si vedono se la scadenza c\'è, dalla voce consigliata o dal nome', () => {
+    expect(names(PLANS)).not.toContain('Candele');
+    expect(names(PLANS)).not.toContain('Cinghia di distribuzione');
+    expect(names([...OIL, plan('x', 'Accensione', 'c_lavaggio', 'parte', { templateItemKey: 'candele' })])).not.toContain('Candele');
+    // Le candelette non sono le candele, la cinghia servizi non è la distribuzione.
+    const others = [...OIL, plan('y', 'Candelette', 'olio_filtri', 'parte'), plan('z', 'Controllo cinghia servizi', 'olio_filtri', 'parte')];
+    expect(names(others)).toEqual(expect.arrayContaining(['Candele', 'Cinghia di distribuzione']));
+  });
+
+  test('spuntata, l\'intervento va in «Motore»', () => {
+    const list = buildJobList(OIL, CATS, false, [], MOTOR);
+    expect(summarizeJobs(list, { ...EMPTY_SELECTION, categories: ['candele'] }, OIL)).toEqual({
+      category: 'olio_filtri',
+      title: 'Candele',
+      planIds: [],
+    });
+  });
+
+  test.each([
+    ['Candele', []],
+    ['Cinghia di distribuzione', []],
+    ['Candele + Cinghia di distribuzione', []],
+    ['Olio motore e filtro olio + Candele', ['olio']],
+    ['Candele + Lampadina', []],
+  ])('«%s» si riapre con le sue spunte e si salva uguale', (title, linked) => {
+    const { start, saved } = reopen({ category: 'olio_filtri', title }, linked as string[], OIL);
+    expect(saved).toEqual({ category: 'olio_filtri', title });
+    expect(start.altroText).toBe(title.includes('Lampadina') ? 'Lampadina' : '');
+  });
+
+  test.each([
+    ['con il vecchio nome del gruppo', 'Distribuzione e cinghie', OIL, MOTOR],
+    ['con una descrizione libera', 'Cambio candele', OIL, MOTOR],
+    ['senza scadenze', 'Cambio candele', [], MOTOR],
+    ['con la scadenza aggiunta dopo', 'Candele', PLANS, MOTOR],
+    ['su un\'auto a cui la voce non serve', 'Candele', OIL, []],
+  ] as const)('un intervento spostato in «Motore» %s si salva uguale', (_, title, plans, motor) => {
+    const { saved } = reopen({ category: 'olio_filtri', title }, [], plans, motor);
+    expect(saved).toEqual({ category: 'olio_filtri', title });
+  });
+
+  test('con la scadenza aggiunta dopo e l\'olio collegato non resta una spunta che non si vede', () => {
+    const { start, saved } = reopen({ category: 'olio_filtri', title: 'Olio motore e filtro olio + Candele' }, ['olio'], PLANS);
+    expect(start).toEqual({ categories: ['altro'], planIds: ['olio'], altroText: 'Candele' });
+    expect(saved.title).toBe('Olio motore e filtro olio + Candele');
+  });
+
+  test('cambiando le spunte vale il gruppo nuovo; gli altri gruppi non cambiano', () => {
+    const record = { category: 'olio_filtri' };
+    const start = { categories: ['altro'], planIds: [], altroText: 'Cambio candele' };
+    expect(keptCategory(record, start, { ...start, altroText: 'Candele NGK' })).toBe('olio_filtri');
+    expect(keptCategory(record, start, { ...start, categories: ['carrozzeria'] })).toBeNull();
+    expect(keptCategory({ category: 'batteria' }, start, start)).toBeNull();
   });
 });

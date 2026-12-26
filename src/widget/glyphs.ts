@@ -5,6 +5,7 @@
  * un test controlla che siano uguali e che non ne manchi nessuno.
  */
 import type { IconName } from '@/components/ui';
+import type { DrawnIconName } from '@/theme/drawn-icons';
 
 export const GLYPHS: Partial<Record<IconName, number>> = {
   ac_unit: 0xeb3b,
@@ -113,6 +114,6 @@ export const GLYPHS: Partial<Record<IconName, number>> = {
 };
 
 /** Il carattere dell'icona; se mancasse, quello di "label" (l'icona di riserva delle categorie). */
-export function glyph(name: IconName): string {
+export function glyph(name: Exclude<IconName, DrawnIconName>): string {
   return String.fromCharCode(GLYPHS[name] ?? GLYPHS.label ?? 0x20);
 }

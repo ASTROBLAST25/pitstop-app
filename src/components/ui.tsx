@@ -4,6 +4,7 @@
  * icona e avviso "disponibile dalla fase N".
  */
 import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
@@ -28,13 +29,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { keepUnits } from '@/domain/format';
 import { RADIUS, SPACING } from '@/theme/colors';
+import { DRAWN_ICON_URIS, isDrawnIcon, type DrawnIconName } from '@/theme/drawn-icons';
 import { usePalette } from '@/theme/use-palette';
 
 import { ErrorScrollProvider, useErrorScroller, useScrollToError } from './scroll-to-error';
 
-/* ---------- Icona (Material Symbols di Android) ---------- */
+/* ---------- Icona (Material Symbols di Android, più quelle disegnate dall'app) ---------- */
 
-export type IconName = NonNullable<Extract<ComponentProps<typeof SymbolView>['name'], { android?: unknown }>['android']>;
+type SymbolName = NonNullable<Extract<ComponentProps<typeof SymbolView>['name'], { android?: unknown }>['android']>;
+
+export type IconName = SymbolName | DrawnIconName;
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: ColorValue }) {
   const palette = usePalette();
@@ -43,6 +47,9 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
   // in basso e l'icona non era centrata (nei cerchi si vedeva). Il riquadro cresce allo stesso modo.
   const { fontScale } = useWindowDimensions();
   const box = size * fontScale;
+  if (isDrawnIcon(name)) {
+    return <Image source={{ uri: DRAWN_ICON_URIS[name] }} tintColor={(color ?? palette.text) as string} style={{ width: box, height: box }} />;
+  }
   return (
     <SymbolView
       name={{ android: name }}

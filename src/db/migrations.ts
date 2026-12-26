@@ -392,4 +392,31 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE odometer_readings ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0, 1));
     `,
   },
+  {
+    version: 16,
+    name: 'Cinghia, candele e candelette in «Motore»',
+    // SPEC.md §4.2 (scelte dell'utente del 26/12/2026): i gruppi «Candele» e «Distribuzione e cinghie»
+    // non ci sono più, tutto quello che contengono passa in «Motore» (chiave olio_filtri), anche i
+    // lavori creati a mano. Quelli senza voce consigliata né icona propria prendevano l'icona del
+    // gruppo: prima la si copia nel lavoro, così a vista cambia solo il colore. Le candelette passano
+    // solo se sono ancora in «Impianto diesel» (se l'utente le ha spostate restano dove sono); le
+    // seguono gli interventi collegati solo a loro. Vale anche per i backup vecchi.
+    sql: `
+      UPDATE maintenance_plans SET icon = COALESCE(
+          (SELECT b.icon FROM builtin_categories b WHERE b.key = maintenance_plans.category),
+          CASE category WHEN 'candele' THEN 'bolt' ELSE 'settings' END)
+        WHERE category IN ('candele', 'distribuzione') AND template_item_key IS NULL AND icon IS NULL;
+      UPDATE maintenance_plans SET category = 'olio_filtri' WHERE category IN ('candele', 'distribuzione');
+      UPDATE service_records SET category = 'olio_filtri' WHERE category IN ('candele', 'distribuzione');
+      DELETE FROM builtin_categories WHERE key IN ('candele', 'distribuzione');
+      UPDATE maintenance_plans SET category = 'olio_filtri'
+        WHERE template_item_key = 'candelette' AND category = 'impianto_diesel';
+      UPDATE service_records SET category = 'olio_filtri'
+        WHERE category = 'impianto_diesel'
+          AND EXISTS (SELECT 1 FROM service_record_plans l WHERE l.service_record_id = service_records.id)
+          AND NOT EXISTS (SELECT 1 FROM service_record_plans l JOIN maintenance_plans p ON p.id = l.plan_id
+            WHERE l.service_record_id = service_records.id
+              AND NOT (p.template_item_key IS 'candelette' AND p.category = 'olio_filtri'));
+    `,
+  },
 ];

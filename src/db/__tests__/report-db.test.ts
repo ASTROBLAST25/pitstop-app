@@ -53,7 +53,7 @@ async function setup() {
   });
   const belt = await createPlan(db, punto, {
     name: 'Cinghia',
-    category: 'distribuzione',
+    category: 'olio_filtri',
     intervalKm: 120_000,
     intervalMonths: 60,
     baselineDate: '2020-01-01',

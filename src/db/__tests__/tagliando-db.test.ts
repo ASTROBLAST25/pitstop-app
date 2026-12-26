@@ -75,7 +75,7 @@ describe('tagliando dal database', () => {
     await createPlan(db, id, plan('Tagliando: controlli generali', 'tagliando', 'tagliando', 12, '2026-03-01'));
     await createPlan(db, id, plan('Olio motore e filtro olio', 'olio_filtri', 'ogni', 12, '2026-03-01'));
     await createPlan(db, id, plan('Filtro aria', 'olio_filtri', 'alterno', 24, '2024-11-01')); // scaduto il 01/11/2026
-    await createPlan(db, id, plan('Cinghia', 'distribuzione', 'parte', 72, '2024-01-01'));
+    await createPlan(db, id, plan('Cinghia', 'olio_filtri', 'parte', 72, '2024-01-01'));
 
     const dues = await loadVehicleDues(db, id, TODAY);
     expect(dues.tagliando?.members.map((m) => m.plan.name)).toEqual(['Filtro aria', 'Olio motore e filtro olio']);
@@ -113,7 +113,7 @@ describe('tagliando dal database', () => {
     const id = await createVehicle(db, CAR, { initialKm: 193_000, today: TODAY, planKeys: null });
     const t = await createPlan(db, id, { ...plan('Tagliando', 'tagliando', 'tagliando', 12, '2026-03-01'), intervalKm: 15000 });
     const olio = await createPlan(db, id, { ...plan('Olio', 'olio_filtri', 'ogni', 24, '2026-03-01'), intervalKm: 30000, baselineKm: 188_000 });
-    const candele = await createPlan(db, id, { ...plan('Candele', 'candele', 'alterno', 24, '2025-03-01'), intervalKm: 30000, baselineKm: 180_000 });
+    const candele = await createPlan(db, id, { ...plan('Candele', 'olio_filtri', 'alterno', 24, '2025-03-01'), intervalKm: 30000, baselineKm: 180_000 });
     const interval = async (pid: string) => {
       const p = (await listPlans(db, id)).find((x) => x.id === pid)!;
       return [p.intervalKm, p.intervalMonths];

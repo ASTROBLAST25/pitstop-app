@@ -34,6 +34,7 @@ import {
   selectionForPlan,
   defaultTyreChoice,
   EMPTY_SELECTION,
+  keptCategory,
   NO_TYRE_CHANGE,
   selectionFromRecord,
   summarizeJobs,
@@ -54,6 +55,7 @@ import {
   filterWorkshopSuggestions,
   isDeadlineJobCategory,
   MAX_PHOTOS,
+  motorJobsFor,
   validateServiceDraft,
   type DeadlineJobCategory,
   type ServiceCategory,
@@ -145,7 +147,10 @@ export function ServiceForm(props: Props) {
   const { fontScale } = useWindowDimensions();
   const { categories, vehicles } = useAppState();
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
-  const fuel = vehicles.find((v) => v.id === vehicleId)?.fuelType ?? null;
+  const vehicle = vehicles.find((v) => v.id === vehicleId);
+  const fuel = vehicle?.fuelType ?? null;
+  // «Candele» e «Cinghia di distribuzione», se servono all'auto e non hanno già la loro scadenza.
+  const motorJobs = motorJobsFor(fuel, vehicle?.timingDrive ?? null);
   // Le categorie nascoste (P38) e quelle che non servono all'alimentazione dell'auto (v1.1) non
   // diventano lavori da spuntare, tranne quella che l'intervento ha già.
   const currentCategory = props.mode === 'edit' ? props.record.category : null;
@@ -180,6 +185,8 @@ export function ServiceForm(props: Props) {
   const [initialLinked] = useState<string[]>(() => (props.mode === 'edit' ? props.linkedPlanIds : []));
   // null finché non sono caricate le manutenzioni: poi le spunte di partenza.
   const [selection, setSelection] = useState<JobSelection | null>(null);
+  // Le spunte con cui si è aperto l'intervento da modificare.
+  const [startSelection, setStartSelection] = useState<JobSelection | null>(null);
   const [altroError, setAltroError] = useState<string | undefined>(undefined);
   // «Ricordamelo di nuovo» (17/12/2026), solo in un nuovo intervento: per voce ('altro' o il gruppo).
   const [reminders, setReminders] = useState<Record<string, ReminderDraft>>({});
@@ -244,12 +251,12 @@ export function ServiceForm(props: Props) {
     return full !== undefined && plan.serviceSlot === 'alterno' && dueThisTime(full, tagliandoCtx);
   };
   const current = selection ?? EMPTY_SELECTION;
-  const jobList = buildJobList(visiblePlans, jobCategories, current.categories.includes('tagliando'), deadlineJobs);
+  const jobList = buildJobList(visiblePlans, jobCategories, current.categories.includes('tagliando'), deadlineJobs, motorJobs);
 
   /** Le spunte di partenza, appena caricate le manutenzioni. */
   const initialSelection = (loaded: PlanWithLastService[]): JobSelection => {
     const shown = loaded.filter((p) => p.active || initialLinked.includes(p.id));
-    if (props.mode === 'edit') return selectionFromRecord(props.record, props.linkedPlanIds, shown, jobCategories, deadlineJobs);
+    if (props.mode === 'edit') return selectionFromRecord(props.record, props.linkedPlanIds, shown, jobCategories, deadlineJobs, motorJobs);
     const initial = props.initialJob;
     if (initial && 'tyreDeadlineId' in initial) {
       // "Ho montato le gomme": Gomme già spuntato.
@@ -274,7 +281,9 @@ export function ServiceForm(props: Props) {
     listPlans(db, vehicleId).then(
       (loaded) => {
         setPlans(loaded);
-        setSelection((prev) => prev ?? initialSelection(loaded));
+        const start = initialSelection(loaded);
+        setStartSelection((prev) => prev ?? start);
+        setSelection((prev) => prev ?? start);
       },
       () => {
         setPlans([]);
@@ -405,8 +414,9 @@ export function ServiceForm(props: Props) {
   const save = async () => {
     if (saving || processing || picking || selection === null) return;
     const summary = summarizeJobs(jobList, selection, visiblePlans);
+    const keptGroup = props.mode === 'edit' && startSelection ? keptCategory(props.record, startSelection, selection) : null;
     const result = validateServiceDraft(
-      { ...draft, category: summary.category as ServiceCategory | null, title: summary.title },
+      { ...draft, category: (keptGroup ?? summary.category) as ServiceCategory | null, title: summary.title },
       { today: today() },
     );
     const missingAltro = selection.categories.includes('altro') && !selection.altroText.trim();

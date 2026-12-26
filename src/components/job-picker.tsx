@@ -142,7 +142,13 @@ export function JobPicker({
     const extraNode = checked && extra ? extra(job) : null;
     return (
       <View key={job.category}>
-        <JobRow label={job.label} category={job.category} checked={checked} onPress={() => onToggleCategory(job)} />
+        <JobRow
+          label={job.label}
+          category={job.group ?? job.category}
+          templateItemKey={job.group === undefined ? null : job.category}
+          checked={checked}
+          onPress={() => onToggleCategory(job)}
+        />
         {checked && job.children.length > 0 ? (
           <View style={[styles.children, { borderLeftColor: palette.border }]}>
             {job.children.map((plan) => (

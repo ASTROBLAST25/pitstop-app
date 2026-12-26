@@ -48,7 +48,7 @@ export default function GroupsScreen() {
 
   const jobsOf = (key: string) => plans.filter((p) => p.category === key);
   const withJobs = categories.filter((c) => jobsOf(c.key).length > 0);
-  // Gli altri: quelli adatti all'alimentazione dell'auto (le candele non servono al diesel…).
+  // Gli altri: quelli adatti all'alimentazione dell'auto (l'impianto GPL non serve al diesel…).
   const others = visibleCategories(categories, null, selectedVehicle?.fuelType ?? null).filter((c) => jobsOf(c.key).length === 0);
   const full = categories.filter((c) => c.custom).length >= MAX_CUSTOM_CATEGORIES;
   const openGroup = (c: CategoryInfo) => router.push({ pathname: '/impostazioni/gruppo', params: { id: c.key } });

@@ -185,9 +185,9 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
   });
 
   test("l'icona è di ogni lavoro: la sua, se no quella della voce consigliata, se no quella del gruppo", () => {
-    expect(planIcon({ category: 'candele', templateItemKey: 'candele' })).toBe('bolt');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele' })).toBe('bolt');
     expect(planIcon({ category: 'olio_filtri', templateItemKey: 'filtro-aria' })).toBe('air');
-    expect(planIcon({ category: 'olio_filtri', templateItemKey: null })).toBe('oil_barrel');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: null })).toBe('engine');
     // L'icona cambiata a un gruppo non vale più per i suoi lavori (v1.1, «Gruppi»)…
     setCustomCategories([], [pref('olio_filtri', { icon: 'filter_alt' })]);
     expect(planIcon({ category: 'olio_filtri', templateItemKey: 'filtro-aria' })).toBe('air');
@@ -198,13 +198,13 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
     expect(planIcon({ category: 'c_1', templateItemKey: null })).toBe('electric_bolt');
     // Quella scelta per il lavoro vale sopra tutto; una sconosciuta vale come quella di partenza.
     expect(planIcon({ category: 'c_1', templateItemKey: 'candele', icon: 'local_car_wash' })).toBe('local_car_wash');
-    expect(planIcon({ category: 'candele', templateItemKey: 'candele', icon: 'stop_circle' })).toBe('stop_circle');
-    expect(planIcon({ category: 'candele', templateItemKey: 'candele', icon: 'icona_del_futuro' })).toBe('bolt');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele', icon: 'stop_circle' })).toBe('stop_circle');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele', icon: 'icona_del_futuro' })).toBe('bolt');
   });
 
   test("iconToStore: null se è l'icona di partenza, così il lavoro segue la sua voce o il suo gruppo", () => {
-    expect(iconToStore('bolt', { category: 'candele', templateItemKey: 'candele' })).toBeNull();
-    expect(iconToStore('electric_bolt', { category: 'candele', templateItemKey: 'candele' })).toBe('electric_bolt');
+    expect(iconToStore('bolt', { category: 'olio_filtri', templateItemKey: 'candele' })).toBeNull();
+    expect(iconToStore('electric_bolt', { category: 'olio_filtri', templateItemKey: 'candele' })).toBe('electric_bolt');
     expect(iconToStore('tire_repair', { category: 'gomme', templateItemKey: null })).toBeNull();
     // Spostando "Batteria" (icona del gruppo Batteria) in Altro, tiene la sua icona.
     expect(iconToStore('battery_charging_full', { category: 'altro', templateItemKey: null })).toBe('battery_charging_full');
@@ -223,10 +223,10 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
   });
 
   test('si salva solo quello che cambia: icona e colore di partenza → null', () => {
-    expect(builtInChanges('candele', { icon: 'bolt', color: 'purple' })).toEqual({ ok: true, value: { icon: null, color: null } });
-    expect(builtInChanges('candele', { icon: 'electric_bolt', color: 'pink' })).toEqual({
+    expect(builtInChanges('freni', { icon: 'stop_circle', color: 'pink' })).toEqual({ ok: true, value: { icon: null, color: null } });
+    expect(builtInChanges('freni', { icon: 'electric_bolt', color: 'teal' })).toEqual({
       ok: true,
-      value: { icon: 'electric_bolt', color: 'pink' },
+      value: { icon: 'electric_bolt', color: 'teal' },
     });
     // Altro parte grigio: il grigio è "com'era".
     expect(builtInChanges('altro', { icon: 'more_horiz', color: null })).toEqual({ ok: true, value: { icon: null, color: null } });
