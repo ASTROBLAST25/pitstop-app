@@ -13,6 +13,7 @@
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
  * - Alla creazione, "L'auto è Nuova / Usata" (v1.1, SPEC P47): con "Nuova" serve l'immatricolazione e
  *   i piani partono da lì a 0 km; revisione e serbatoio GPL si calcolano (restano assicurazione e bollo).
+ * - Alla creazione, in cima, la foto dell'auto (facoltativa, P93): si salva con «Salva», dopo l'auto.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -36,12 +37,14 @@ import {
 } from '@/domain/vehicle';
 import { useDb } from '@/db/provider';
 import { SPACING } from '@/theme/colors';
+import { saveVehiclePhoto } from '@/storage/vehicle-photo';
 import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
+import { NewVehiclePhotoCard } from './vehicle-photo';
 
 type Props =
   | { mode: 'create'; onSaved: (id: string, info: { needsSetup: boolean }) => void }
@@ -111,6 +114,8 @@ export function VehicleForm(props: Props) {
   const [condition, setCondition] = useState<Condition | null>(null);
   const [conditionError, setConditionError] = useState<string | undefined>();
   const isNew = props.mode === 'create' && condition === 'nuova';
+  // Solo alla creazione: foto scelta, da salvare quando c'è l'auto.
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -175,6 +180,17 @@ export function VehicleForm(props: Props) {
           planKeys,
           isNew,
         });
+        // Errore a parte: l'auto è già creata, un secondo «Salva» ne farebbe un doppione.
+        if (photoUri) {
+          try {
+            await saveVehiclePhoto(db, id, photoUri);
+          } catch (error) {
+            notify(
+              'Foto non salvata',
+              `L'auto è salvata, la foto no. Puoi aggiungerla toccando il cerchio dell'auto nella Home.\n\n(${error instanceof Error ? error.message : String(error)})`,
+            );
+          }
+        }
         // Le scadenze si creano sempre, anche senza piani: si passa sempre da "Configura".
         allowExit();
         setDirty(false);
@@ -230,6 +246,16 @@ export function VehicleForm(props: Props) {
 
   return (
     <View style={{ gap: SPACING.lg }}>
+      {props.mode === 'create' ? (
+        <NewVehiclePhotoCard
+          uri={photoUri}
+          onChange={(uri) => {
+            setDirty(true);
+            setPhotoUri(uri);
+          }}
+          disabled={saving}
+        />
+      ) : null}
       <Card style={{ gap: SPACING.lg }}>
         {props.mode === 'create' ? (
           <ChoiceField<Condition>
