@@ -8,7 +8,7 @@
  * - il tagliando è una riga sola che apre la sua pagina (app/tagliando/[vehicleId].tsx);
  * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa"); il tagliando
  *   senza data resta anche in fondo a «Dopo», per aprire la sua pagina (P50).
- * Dal widget e dalla Home arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
+ * Dal widget arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
  * "?apri=tagliando-<id>": la pagina si apre sopra questa scheda, così "Indietro" torna all'elenco.
  */
 import { router, useLocalSearchParams } from 'expo-router';

@@ -275,12 +275,7 @@ export default function HomeScreen() {
               key={`${due.kind}-${due.id}`}
               due={due}
               today={dues.today}
-              onPress={() =>
-                // Il tagliando si apre sopra la scheda Scadenze, così "Indietro" torna all'elenco (come prima).
-                due.kind === 'tagliando'
-                  ? router.navigate({ pathname: '/scadenze', params: { apri: `tagliando-${due.id}` } })
-                  : openDue(due, selectedVehicle.id)
-              }
+              onPress={() => openDue(due, selectedVehicle.id)}
             />
           ))
         )}

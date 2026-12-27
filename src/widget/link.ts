@@ -3,7 +3,8 @@
  * Scadenze e, sopra, il dettaglio di quella scadenza o di quel piano; così "Indietro" riporta
  * all'elenco delle scadenze (scelta dell'utente). Il link è "scadenze?apri=piano-<id>".
  * Il tagliando come voce sola (v1.1, dal 09/12/2026) apre invece la scheda Scadenze con la
- * tendina "Tagliando" aperta: "scadenze?apri=tagliando-<id del piano>". Lo usa anche la Home.
+ * tendina "Tagliando" aperta: "scadenze?apri=tagliando-<id del piano>". Dalla Home invece il
+ * tagliando si apre direttamente (scelta dell'utente del 27/12/2026).
  */
 export type WidgetTargetKind = 'piano' | 'scadenza' | 'tagliando';
 
