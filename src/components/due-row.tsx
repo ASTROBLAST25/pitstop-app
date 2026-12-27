@@ -17,7 +17,7 @@ import type { Palette } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { AppText, Button, Card, Icon } from './ui';
+import { AppText, Button, Card, Icon, type IconName } from './ui';
 import { AdminBubble, CategoryBubble } from './visuals';
 
 export function statusColor(status: DueStatus, palette: Palette): string {
@@ -34,11 +34,22 @@ export function statusColor(status: DueStatus, palette: Palette): string {
   }
 }
 
+const STATUS_ICONS: Record<DueStatus, IconName> = {
+  scaduto: 'error',
+  probabile: 'schedule',
+  in_arrivo: 'schedule',
+  da_completare: 'help',
+  ok: 'check_circle',
+};
+
+/** L'etichetta dello stato: icona e scritta su sfondo tenue (scelta dell'utente del 27/12/2026). */
 export function StatusBadge({ status, feminine, dueToday }: { status: DueStatus; feminine?: boolean; dueToday?: boolean }) {
   const palette = usePalette();
-  const color = statusColor(status, palette);
+  // Il grigio tenue su sfondo tenue si leggeva male nel tema chiaro.
+  const color = status === 'da_completare' ? palette.textSecondary : statusColor(status, palette);
   return (
-    <View style={[styles.badge, { borderColor: color }]}>
+    <View style={[styles.badge, { backgroundColor: `${color}12` }]}>
+      <Icon name={STATUS_ICONS[status]} size={14} color={color} />
       <AppText variant="caption" color={color} style={styles.badgeText}>
         {statusLabel(status, { feminine, dueToday })}
       </AppText>
@@ -99,16 +110,14 @@ export function DueLine({
           size={36}
         />
       )}
-      <View style={styles.text}>
-        <AppText style={styles.title} numberOfLines={2}>
-          {title}
-        </AppText>
-        {due.status === 'ok' ? null : (
-          <View style={styles.badgeRow}>
-            <StatusBadge status={due.status} feminine={feminine} dueToday={dueToday} />
-          </View>
-        )}
-        <AppText variant="caption">{summary}</AppText>
+      <View style={styles.content}>
+        <View style={styles.text}>
+          <AppText style={styles.title} numberOfLines={2}>
+            {title}
+          </AppText>
+          <AppText variant="caption">{summary}</AppText>
+        </View>
+        {due.status === 'ok' ? null : <StatusBadge status={due.status} feminine={feminine} dueToday={dueToday} />}
       </View>
       {due.status === 'ok' ? <StatusDot status={due.status} /> : null}
       <Icon name="chevron_right" color={palette.textSecondary} />
@@ -181,14 +190,14 @@ export function NextDueCard({
             size={48}
           />
         )}
-        <View style={styles.text}>
-          <View style={styles.titleRow}>
-            <AppText variant="subtitle" style={styles.flex} numberOfLines={2}>
+        <View style={styles.content}>
+          <View style={styles.text}>
+            <AppText variant="subtitle" numberOfLines={2}>
               {title}
             </AppText>
-            <StatusBadge status={due.status} feminine={feminine} dueToday={dueToday} />
+            <AppText color={palette.text}>{summary}</AppText>
           </View>
-          <AppText color={palette.text}>{summary}</AppText>
+          <StatusBadge status={due.status} feminine={feminine} dueToday={dueToday} />
         </View>
         <Icon name="chevron_right" color={palette.textSecondary} />
       </Pressable>
@@ -204,13 +213,21 @@ export function NextDueCard({
 
 const styles = StyleSheet.create({
   nextHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  flex: { flex: 1 },
-  badge: { borderWidth: 1, borderRadius: RADIUS.pill, paddingHorizontal: SPACING.sm, paddingVertical: 1 },
-  badgeRow: { flexDirection: 'row' },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
+  },
   badgeText: { fontWeight: '600' },
-  text: { flex: 1, gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
-  title: { flex: 1, fontWeight: '600' },
+  // L'etichetta va a destra se nome e data restano interi su una riga, altrimenti sotto
+  // (scelta dell'utente del 27/12/2026): di fianco per forza, i testi andavano a capo.
+  content: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: SPACING.sm, rowGap: SPACING.xs + 2 },
+  // Niente flexShrink: con flexGrow, Yoga darebbe al testo base zero e l'etichetta non scenderebbe mai.
+  text: { flexGrow: 1, gap: 2 },
+  title: { fontWeight: '600' },
   dot: { width: 12, height: 12, borderRadius: 6 },
   line: {
     flexDirection: 'row',
