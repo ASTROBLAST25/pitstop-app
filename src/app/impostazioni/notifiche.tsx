@@ -7,7 +7,7 @@
 import Constants from 'expo-constants';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { notify } from '@/components/confirm';
 import { AppText, Button, Card, Icon, Screen, SwitchRow } from '@/components/ui';
@@ -42,6 +42,8 @@ export default function NotificationsScreen() {
   const [kmReminder, setKmReminder] = useState<boolean | null>(null);
   const [yearRecap, setYearRecap] = useState<boolean | null>(null);
   const { permission, activate } = useNotificationPermission();
+  // Le regole si leggono di rado: chiuse a ogni apertura, così gli interruttori si vedono subito.
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [upcoming, setUpcoming] = useState<{ count: number; next: string | null } | null>(null);
 
   const loadUpcoming = useCallback(async () => {
@@ -162,14 +164,27 @@ export default function NotificationsScreen() {
       </Card>
 
       <Card style={{ gap: SPACING.sm }}>
-        <AppText variant="subtitle">Quando arrivano gli avvisi</AppText>
-        {RULES.map((rule) => (
-          <View key={rule} style={styles.bullet}>
-            <AppText color={palette.textSecondary}>•</AppText>
-            <AppText style={styles.flex}>{rule}</AppText>
-          </View>
-        ))}
-        <AppText variant="caption">Senza data non arrivano avvisi: li vedi solo nell&apos;app.</AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: rulesOpen }}
+          onPress={() => setRulesOpen((o) => !o)}
+          style={styles.rulesHeader}>
+          <AppText variant="subtitle" style={styles.flex}>
+            Quando arrivano gli avvisi
+          </AppText>
+          <Icon name={rulesOpen ? 'expand_less' : 'expand_more'} color={palette.textSecondary} />
+        </Pressable>
+        {rulesOpen ? (
+          <>
+            {RULES.map((rule) => (
+              <View key={rule} style={styles.bullet}>
+                <AppText color={palette.textSecondary}>•</AppText>
+                <AppText style={styles.flex}>{rule}</AppText>
+              </View>
+            ))}
+            <AppText variant="caption">Lavori e scadenze senza data non mandano avvisi: compaiono solo nell&apos;app.</AppText>
+          </>
+        ) : null}
       </Card>
 
       <Card style={{ gap: SPACING.sm }}>
@@ -237,6 +252,7 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  rulesHeader: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
   bullet: { flexDirection: 'row', gap: SPACING.sm },
   flex: { flex: 1 },
 });
