@@ -16,6 +16,13 @@ La manutenzione dell'auto, senza dimenticare niente.
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td align="center"><img src="https://astroblast25.github.io/screenshot/interventi.png" width="230" alt="Interventi: i lavori fatti all'auto, con data, chilometri e costo"><br>Interventi</td>
+    <td align="center"><img src="https://astroblast25.github.io/screenshot/rifornimenti.png" width="230" alt="Rifornimenti: litri, spesa e consumo"><br>Rifornimenti</td>
+  </tr>
+</table>
+
 <sub>Auto e dati di esempio.</sub>
 
 </div>
