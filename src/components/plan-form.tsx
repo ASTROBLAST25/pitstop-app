@@ -32,7 +32,7 @@ import { accentColor, iconToStore, isPlanIcon, planIcon } from '@/theme/accents'
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { confirm, notify } from './confirm';
+import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, Icon, SaveButton, TextField, type IconName } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -215,7 +215,7 @@ export function PlanForm(props: Props) {
         const all = { ...(result.ok ? {} : result.errors), ...extra };
         setErrors(all);
         if (all.category || all.notes) setMoreOpen(true);
-        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+        notifyCheckData(...Object.values(all));
         return;
       }
       if (props.mode === 'create') {

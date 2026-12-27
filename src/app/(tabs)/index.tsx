@@ -135,7 +135,8 @@ export default function HomeScreen() {
   const kmStale = !!dues && dues.kmStale && dues.lastReadingDate !== null;
 
   return (
-    <Screen>
+    // Cambiando auto da «Altre auto» la pagina torna in cima (P104).
+    <Screen topKey={selectedVehicle.id}>
       <Card>
         <View style={styles.vehicleHead}>
           {/* Foto dell'auto (v1.4, P62): toccandola si aggiunge o si cambia. */}
@@ -267,7 +268,9 @@ export default function HomeScreen() {
         </View>
         {dues === null ? null : dues.next.length === 0 ? (
           <AppText color={palette.textSecondary}>
-            Nessuna scadenza con una data. Aggiungile dalla scheda Scadenze con il pulsante «+».
+            {undated
+              ? 'Nessuna scadenza con una data. Tocca «Completa» qui sopra per inserire le date.'
+              : 'Nessuna scadenza con una data. Aggiungile dalla scheda Scadenze con il pulsante «+».'}
           </AppText>
         ) : (
           dues.next.map((due) => (

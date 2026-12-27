@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { notify } from '@/components/confirm';
+import { notify, notifyCheckData } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Card, ChoiceField, SaveButton, Screen, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
@@ -62,7 +62,7 @@ export default function OtherDeadlineScreen() {
       const result = validateOtherDraft(draft, { today: today(), readings });
       if (!result.ok) {
         setErrors(result.errors);
-        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+        notifyCheckData(...Object.values(result.errors));
         return;
       }
       if (result.kind === 'deadline') await createDeadline(db, vehicleId, result.value);

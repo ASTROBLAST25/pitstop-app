@@ -20,6 +20,7 @@ import {
   formatLiters,
   formatPricePerLiter,
   FUEL_KIND_LABELS,
+  missingConsumptionReason,
   type ConsumptionSegment,
   type FuelEntry,
 } from '@/domain/fuel';
@@ -30,7 +31,7 @@ export default function FuelEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const { refresh, dataVersion } = useAppState();
-  const [loaded, setLoaded] = useState<{ entry: FuelEntry; segment: ConsumptionSegment | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ entry: FuelEntry; segment: ConsumptionSegment | null; noConsumption: string | null } | null>(null);
   const [missing, setMissing] = useState(false);
 
   useFocusEffect(
@@ -45,7 +46,11 @@ export default function FuelEntryScreen() {
           setMissing(true);
           return;
         }
-        setLoaded({ entry, segment: consumptionSegments(all).find((s) => s.toId === entry.id) ?? null });
+        setLoaded({
+          entry,
+          segment: consumptionSegments(all).find((s) => s.toId === entry.id) ?? null,
+          noConsumption: missingConsumptionReason(all, entry.id),
+        });
       })();
       return () => {
         active = false;
@@ -63,7 +68,7 @@ export default function FuelEntryScreen() {
     );
   }
   if (!loaded) return <Screen>{null}</Screen>;
-  const { entry, segment } = loaded;
+  const { entry, segment, noConsumption } = loaded;
 
   const remove = async () => {
     const ok = await confirm(
@@ -88,7 +93,7 @@ export default function FuelEntryScreen() {
     ['Importo', formatEuro(entry.totalCents)],
     ['Prezzo', formatPricePerLiter(entry.totalCents, entry.litersCl)],
     ['Pieno', entry.isFull ? 'Sì' : 'No, parziale'],
-    ...(segment ? ([['Consumo', formatConsumption(segment)]] as [string, string][]) : []),
+    ...(entry.missedPrevious ? [] : ([['Consumo', segment ? formatConsumption(segment) : (noConsumption ?? '—')]] as [string, string][])),
     ['Distributore', entry.station ?? '—'],
   ];
 

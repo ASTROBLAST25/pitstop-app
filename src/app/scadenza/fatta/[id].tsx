@@ -15,7 +15,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { confirm, notify, toast } from '@/components/confirm';
+import { confirm, notify, notifyCheckData, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Card, SaveButton, Screen, TextField } from '@/components/ui';
 import { getDeadline, markDeadlineDone } from '@/db/deadlines';
@@ -109,7 +109,7 @@ export default function MarkDoneScreen() {
     if (!result.ok || (km && !km.ok)) {
       setErrors(result.ok ? {} : result.errors);
       setKmError(km && !km.ok ? km.error : undefined);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(result.ok ? {} : result.errors), km && !km.ok ? km.error : undefined);
       return;
     }
     setSaving(true);

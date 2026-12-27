@@ -89,7 +89,7 @@ import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { confirm, notify } from './confirm';
+import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { DocumentRow } from './document-row';
 import { PhotoThumb } from './photo-thumb';
@@ -434,7 +434,7 @@ export function ServiceForm(props: Props) {
       setErrors(errs);
       setAltroError(missingAltro ? 'Scrivi cosa è stato fatto.' : undefined);
       setReminderErrors(reminderCheck.ok ? {} : reminderCheck.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(errs), missingAltro ? 'Scrivi cosa è stato fatto.' : undefined, ...Object.values(reminderCheck.ok ? {} : reminderCheck.errors));
       return;
     }
     setReminderErrors({});

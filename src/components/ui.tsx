@@ -117,9 +117,12 @@ export function Screen({
   scroll = true,
   listProps,
   bottomSpace,
+  topKey,
 }: {
   children: ReactNode;
   scroll?: boolean;
+  /** Quando cambia, la pagina torna in cima. */
+  topKey?: string;
   listProps?: Pick<
     ScrollViewProps,
     'onScroll' | 'onScrollEndDrag' | 'onMomentumScrollEnd' | 'onContentSizeChange' | 'scrollEventThrottle'
@@ -129,6 +132,9 @@ export function Screen({
   const palette = usePalette();
   const { scroller, scrollRef, contentRef, onScroll, onLayout } = useErrorScroller();
   const [save, setSave] = useState<SaveAction | null>(null);
+  useEffect(() => {
+    if (topKey !== undefined) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [topKey, scrollRef]);
   // La pagina comincia sotto l'intestazione: senza contarla, la tastiera coprirebbe «Salva».
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   if (!scroll) {

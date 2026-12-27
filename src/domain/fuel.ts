@@ -281,6 +281,34 @@ export function consumptionSegments(entries: readonly ConsumptionEntry[]): Consu
   return segments;
 }
 
+/**
+ * Perché su un rifornimento non c'è il consumo (P104), con le stesse regole di consumptionSegments.
+ * null se il consumo c'è.
+ */
+export function missingConsumptionReason(entries: readonly ConsumptionEntry[], id: string): string | null {
+  const target = entries.find((e) => e.id === id);
+  if (!target) return null;
+  let anchor: ConsumptionEntry | null = null;
+  let hadFull = false;
+  const series = entries.filter((e) => e.fuel === target.fuel).sort(compareFuelEntries);
+  for (const entry of series) {
+    if (entry.id === id) break;
+    if (entry.isFull) hadFull = true;
+    if (entry.isFull) anchor = entry;
+    else if (entry.missedPrevious) anchor = null;
+  }
+  if (target.missedPrevious) return 'Dopo un rifornimento saltato';
+  if (!target.isFull) {
+    if (!anchor) return hadFull ? 'Non entra nel consumo' : 'Prima serve un pieno';
+    // Il tratto può chiudersi senza consumo: rifornimento saltato o km non validi.
+    const closing = series.slice(series.findIndex((e) => e.id === id) + 1).find((e) => e.isFull || e.missedPrevious);
+    const lost = closing !== undefined && (closing.missedPrevious || closing.km <= anchor.km);
+    return lost ? 'Non entra nel consumo' : 'Si conta nel prossimo pieno';
+  }
+  if (!anchor) return hadFull ? 'Riparte da questo pieno' : 'Primo pieno: punto di partenza';
+  return target.km > anchor.km ? null : 'Km non oltre il pieno precedente';
+}
+
 /** Consumo fuori da questo intervallo (km/l): si chiede conferma (P102). */
 export const KM_PER_LITER_MIN = 3;
 export const KM_PER_LITER_MAX = 50;

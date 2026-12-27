@@ -3,7 +3,7 @@
  * prima il modulo stava in fondo alla pagina della manutenzione, che diventava lunghissima. Ora, come
  * per gli interventi, si apre da «Modifica» con solo il modulo e «Salva».
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { PlanForm } from '@/components/plan-form';
@@ -44,6 +44,7 @@ export default function EditPlanScreen() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: `Modifica ${plan.name}` }} />
       <PlanForm
         mode="edit"
         plan={plan}

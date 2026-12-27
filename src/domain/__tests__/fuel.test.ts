@@ -14,6 +14,7 @@ import {
   fuelSummary,
   groupFuelByYear,
   inLastTwelveMonths,
+  missingConsumptionReason,
   isSuspiciousPrice,
   oddConsumption,
   oddConsumptionText,
@@ -382,5 +383,50 @@ describe('scala del grafico del prezzo (P103)', () => {
   test('con un prezzo quasi nullo non scende sotto zero', () => {
     expect(priceRange([0, 1800]).lo).toBe(0);
     expect(priceRange([0]).lo).toBe(0);
+  });
+});
+
+describe('missingConsumptionReason (P104)', () => {
+  const list = [
+    entry('2026-01-01', 1000, 1000, { id: 'p0', full: false }),
+    entry('2026-01-02', 1100, 3000, { id: 'primo' }),
+    entry('2026-01-03', 1200, 1000, { id: 'parziale', full: false }),
+    entry('2026-01-04', 1500, 3000, { id: 'ok' }),
+    entry('2026-01-05', 1500, 3000, { id: 'kmUguali' }),
+    entry('2026-01-06', 1800, 3000, { id: 'saltato', missed: true }),
+    entry('2026-01-07', 1900, 1000, { id: 'saltatoParziale', full: false, missed: true }),
+    entry('2026-01-08', 2000, 3000, { id: 'riparte' }),
+    entry('2026-01-09', 2100, 3000, { id: 'altroCarburante', fuel: 'benzina' }),
+  ];
+  it.each([
+    ['p0', 'Prima serve un pieno'],
+    ['primo', 'Primo pieno: punto di partenza'],
+    ['parziale', 'Si conta nel prossimo pieno'],
+    ['ok', null],
+    ['kmUguali', 'Km non oltre il pieno precedente'],
+    ['saltato', 'Dopo un rifornimento saltato'],
+    ['saltatoParziale', 'Dopo un rifornimento saltato'],
+    ['riparte', 'Riparte da questo pieno'],
+    ['altroCarburante', 'Primo pieno: punto di partenza'],
+    ['assente', null],
+  ])('%s', (id, reason) => {
+    expect(missingConsumptionReason(list, id)).toBe(reason);
+  });
+
+  it('un parziale che non sarà mai contato non promette il prossimo pieno', () => {
+    for (const closing of [
+      entry('2026-02-03', 1500, 3000, { id: 'fine', missed: true }),
+      entry('2026-02-03', 900, 3000, { id: 'fine' }),
+    ]) {
+      const chain = [entry('2026-02-01', 1000, 3000, { id: 'a' }), entry('2026-02-02', 1200, 1000, { id: 'b', full: false }), closing];
+      expect(missingConsumptionReason(chain, 'b')).toBe('Non entra nel consumo');
+    }
+    const open = [entry('2026-03-01', 1000, 3000, { id: 'a' }), entry('2026-03-02', 1200, 1000, { id: 'b', full: false })];
+    expect(missingConsumptionReason(open, 'b')).toBe('Si conta nel prossimo pieno');
+  });
+
+  it('il motivo c è solo quando il consumo manca', () => {
+    const conConsumo = new Set(consumptionSegments(list).map((s) => s.toId));
+    for (const e of list) expect(missingConsumptionReason(list, e.id) === null).toBe(conConsumo.has(e.id));
   });
 });

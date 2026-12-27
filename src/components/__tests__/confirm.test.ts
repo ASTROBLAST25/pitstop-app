@@ -1,7 +1,7 @@
 /**
  * Test: coda delle finestre di PitStop (v1.1, SPEC.md §6.3).
  */
-import { answerDialog, cancelConfirmations, confirm, dismissToast, getDialogState, notify, toast } from '../confirm';
+import { answerDialog, cancelConfirmations, confirm, dismissToast, getDialogState, notify, notifyCheckData, toast } from '../confirm';
 
 const top = () => getDialogState().dialogs[0];
 
@@ -65,5 +65,17 @@ describe('app bloccata (test di sicurezza del 15/12/2026)', () => {
     answerDialog(top().id, true);
     cancelConfirmations(); // niente da chiudere: non succede niente
     expect(getDialogState().dialogs).toEqual([]);
+  });
+});
+
+describe('notifyCheckData', () => {
+  it('con un errore solo lo scrive, con più errori resta la frase generica', () => {
+    cancelConfirmations();
+    notifyCheckData(undefined, 'Spunta almeno un lavoro.');
+    expect(getDialogState().dialogs.at(-1)?.message).toBe('Spunta almeno un lavoro.');
+    cancelConfirmations();
+    notifyCheckData('Scegli la data.', 'Inserisci i litri.');
+    expect(getDialogState().dialogs.at(-1)?.message).toBe('Alcuni campi non sono validi: sono segnati in rosso.');
+    cancelConfirmations();
   });
 });

@@ -40,7 +40,7 @@ import { SPACING } from '@/theme/colors';
 import { saveVehiclePhoto } from '@/storage/vehicle-photo';
 import { usePalette } from '@/theme/use-palette';
 
-import { confirm, notify } from './confirm';
+import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -105,6 +105,8 @@ function initialDraft(props: Props): VehicleDraft {
   };
 }
 
+const MISSING_REGISTRATION = "Per un'auto nuova serve la data di immatricolazione: da qui partono le scadenze.";
+
 export function VehicleForm(props: Props) {
   const db = useDb();
   const palette = usePalette();
@@ -137,10 +139,10 @@ export function VehicleForm(props: Props) {
     if (!result.ok || missingCondition || missingRegistration) {
       setErrors({
         ...(result.ok ? {} : result.errors),
-        ...(missingRegistration ? { registrationDate: "Per un'auto nuova serve: da qui partono le scadenze." } : {}),
+        ...(missingRegistration ? { registrationDate: MISSING_REGISTRATION } : {}),
       });
       setConditionError(missingCondition ? 'Scegli se è nuova o usata.' : undefined);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(result.ok ? {} : result.errors), missingRegistration ? MISSING_REGISTRATION : undefined, missingCondition ? 'Scegli se è nuova o usata.' : undefined);
       return;
     }
     setSaving(true);

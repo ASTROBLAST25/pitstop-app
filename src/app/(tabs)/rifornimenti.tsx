@@ -33,6 +33,7 @@ import {
   fuelSummary,
   groupFuelByYear,
   yearConsumption,
+  missingConsumptionReason,
   type ConsumptionSegment,
   type FuelEntry,
   type FuelSummary,
@@ -185,7 +186,13 @@ export default function FuelScreen() {
             </Pressable>
           );
         }}
-        renderItem={({ item }) => <FuelRow item={item} segment={segmentByEnd.get(item.id) ?? null} />}
+        renderItem={({ item }) => (
+          <FuelRow
+            item={item}
+            segment={segmentByEnd.get(item.id) ?? null}
+            noConsumption={segmentByEnd.has(item.id) ? null : missingConsumptionReason(entries, item.id)}
+          />
+        )}
         ListEmptyComponent={
           entries.length > 0 ? (
             <View style={styles.emptyList}>
@@ -262,7 +269,15 @@ function PriceLink() {
   );
 }
 
-function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegment | null }) {
+function FuelRow({
+  item,
+  segment,
+  noConsumption,
+}: {
+  item: FuelEntry;
+  segment: ConsumptionSegment | null;
+  noConsumption: string | null;
+}) {
   const palette = usePalette();
   const title = `${FUEL_KIND_LABELS[item.fuel]} · ${formatLiters(item.litersCl)} · ${item.isFull ? 'pieno' : 'parziale'}`;
   const details = [formatDate(item.date), formatKm(item.km), item.station].filter(Boolean).join(' · ');
@@ -271,7 +286,7 @@ function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegme
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${details}, ${formatEuro(item.totalCents)}, ${price}${consumption ? `, consumo ${consumption}` : ''}`}
+      accessibilityLabel={`${title}, ${details}, ${formatEuro(item.totalCents)}, ${price}${consumption ? `, consumo ${consumption}` : noConsumption ? `, ${noConsumption}` : ''}`}
       onPress={() => router.push({ pathname: '/rifornimento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
@@ -285,9 +300,9 @@ function FuelRow({ item, segment }: { item: FuelEntry; segment: ConsumptionSegme
           <AppText variant="caption" color={palette.text} numberOfLines={1}>
             {consumption}
           </AppText>
-        ) : item.missedPrevious ? (
+        ) : noConsumption ? (
           <AppText variant="caption" numberOfLines={1}>
-            Dopo un rifornimento saltato
+            {noConsumption}
           </AppText>
         ) : null}
       </View>

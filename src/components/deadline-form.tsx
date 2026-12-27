@@ -38,7 +38,7 @@ import {
 } from '@/domain/schedule';
 import { SPACING } from '@/theme/colors';
 
-import { notify } from './confirm';
+import { notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { TYRE_DATE_HINTS, TYRE_NOTES_PLACEHOLDER, TyreSection } from './tyre-form';
 import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
@@ -165,7 +165,7 @@ export function DeadlineForm(props: Props) {
     const result = validateDeadlineDraft(draft, { today: today() });
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(result.errors));
       return;
     }
     setSaving(true);

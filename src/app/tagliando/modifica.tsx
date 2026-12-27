@@ -10,7 +10,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { notify } from '@/components/confirm';
+import { notify, notifyCheckData } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Button, Card, CheckRow, SaveButton, Screen, SectionTitle, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
@@ -125,7 +125,7 @@ export default function EditTagliandoScreen() {
       );
       if (!result.ok) {
         setErrors(result.errors);
-        notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+        notifyCheckData(...Object.values(result.errors));
         return;
       }
       await saveTagliando(db, vehicleId, tagliando.id, result.value, [...ticked]);

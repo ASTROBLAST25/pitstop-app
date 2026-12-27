@@ -11,7 +11,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { confirm, notify, toast } from '@/components/confirm';
+import { confirm, notify, notifyCheckData, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Card, SaveButton, Screen, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
@@ -97,7 +97,7 @@ export default function EditPaymentScreen() {
     const result = validatePaymentDraft(tyres || costInService ? { ...draft, amountText: '' } : draft, today());
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(result.errors));
       return;
     }
     setSaving(true);

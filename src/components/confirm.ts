@@ -147,6 +147,12 @@ export function notify(title: string, message: string, tone: 'error' | 'warning'
   void push({ title, message, tone, icon: NOTIFY_ICONS[tone], confirmLabel: null, destructive: false });
 }
 
+/** «Controlla i dati»: con un errore solo la finestra dice quale (P104). */
+export function notifyCheckData(...errors: (string | null | undefined)[]): void {
+  const found = errors.filter((e): e is string => !!e);
+  notify('Controlla i dati', found.length === 1 ? found[0] : 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+}
+
 /** Avviso piccolo in basso, con la spunta, che sparisce da solo dopo qualche secondo. */
 export function toast(message: string): void {
   setState({ ...state, toast: { id: nextId++, message } });

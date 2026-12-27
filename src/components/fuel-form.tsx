@@ -39,7 +39,7 @@ import type { FuelType } from '@/domain/vehicle';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-import { confirm, notify } from './confirm';
+import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Card, CheckRow, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -128,7 +128,7 @@ export function FuelForm(props: Props) {
     const result = validateFuelDraft(draft, { today: today(), allowedFuels });
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(result.errors));
       return;
     }
     const input = result.value;

@@ -14,7 +14,7 @@ import { validateTyreDraft, type TyreDraft, type TyreField } from '@/domain/dead
 import { ADMIN_LABELS, nextTyreDue, type TyreType } from '@/domain/schedule';
 import { SPACING } from '@/theme/colors';
 
-import { notify } from './confirm';
+import { notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Button, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit } from './unsaved';
@@ -60,7 +60,7 @@ export function TyreSection({
     const result = validateTyreDraft(draft, missing);
     if (!result.ok) {
       setErrors(result.errors);
-      notify('Controlla i dati', 'Alcuni campi non sono validi: sono segnati in rosso.', 'warning');
+      notifyCheckData(...Object.values(result.errors));
       return;
     }
     setSaving(true);

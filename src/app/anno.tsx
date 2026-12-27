@@ -92,7 +92,7 @@ export default function YearRecapScreen() {
   }
 
   const rows: { icon: IconName; text: string; detail?: string | null; detailColor?: string }[] = [];
-  if (recap.kmDriven !== null) rows.push({ icon: 'speed', text: `${formatKm(recap.kmDriven)} fatti` });
+  if (recap.kmDriven !== null) rows.push({ icon: 'speed', text: `Circa ${formatKm(recap.kmDriven)} fatti` });
   if (recap.totalCents > 0) {
     rows.push({
       icon: 'payments',
