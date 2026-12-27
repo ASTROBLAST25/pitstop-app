@@ -197,6 +197,32 @@ describe('widget: cosa mostra', () => {
     expect(row && widgetTargetPath(row)).toBe(`scadenze?apri=piano-${tagliando}`);
   });
 
+  test('tagliando: se scade prima un suo pezzo, il nome va nel titolo e sotto restano data e km', async () => {
+    const db = await freshDb();
+    const punto = await addCar(db, 'Punto');
+    const plan = (name: string, serviceSlot: 'tagliando' | 'ogni', baselineDate: string) =>
+      createPlan(db, punto, {
+        name,
+        category: 'tagliando',
+        intervalKm: 15_000,
+        intervalMonths: 12,
+        baselineDate,
+        baselineKm: 100_000,
+        notes: null,
+        serviceSlot,
+      });
+    const rows = async () => {
+      const model = await loadWidgetModel(db, TODAY);
+      return model.kind === 'vehicle' ? model.rows.map((r) => [r.title, r.status, r.summary]) : null;
+    };
+    await plan('Tagliando', 'tagliando', '2026-12-01');
+    expect(await rows()).toEqual([['Tagliando', 'ok', 'tra 12 mesi · 01/12/2027 o tra 15.000 km']]);
+    await plan('Filtro aria', 'ogni', '2025-12-20');
+    expect(await rows()).toEqual([['Tagliando · Filtro aria', 'in_arrivo', 'tra 12 giorni · 20/12/2026 o tra 15.000 km']]);
+    await plan('Candele', 'ogni', '2025-12-01');
+    expect(await rows()).toEqual([['Tagliando · Candele', 'scaduto', 'scaduto da 7 giorni · 01/12/2026']]);
+  });
+
   test('quante scadenze entrano in base all\'altezza', () => {
     expect(rowsThatFit(80)).toBe(1);
     expect(rowsThatFit(110)).toBe(1);

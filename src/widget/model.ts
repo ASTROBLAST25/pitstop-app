@@ -17,6 +17,7 @@ import { listVehicles } from '@/db/vehicles';
 import type { IsoDate } from '@/domain/clock';
 import { isCustomCategoryIcon } from '@/domain/categories';
 import { deadlineTitle } from '@/domain/deadline';
+import { planSummary } from '@/domain/due-text';
 import { adminFeminine, statusLabel, type DueStatus } from '@/domain/schedule';
 import { categoryInfo, resolveCategories, type CategoryInfo } from '@/domain/service';
 import { ADMIN_ACCENTS, ADMIN_ICONS, planIcon } from '@/theme/accents';
@@ -72,13 +73,16 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
   if (due.kind === 'tagliando') {
     // Il tagliando è una voce sola, con stato e scadenza del piano messo peggio (v1.1).
     const { lead, tagliando } = due.group;
+    // Se è un suo pezzo a scadere prima, il nome va nel titolo: sotto, nella riga stretta del
+    // widget, toglierebbe spazio a data e km.
+    const piece = lead !== tagliando && lead.status !== 'da_completare' ? lead : null;
     return {
       id: due.id,
       kind: 'tagliando',
-      title: 'Tagliando',
+      title: piece ? `Tagliando · ${piece.plan.name}` : 'Tagliando',
       status: due.status,
       statusText: statusLabel(due.status, { dueToday: lead.schedule.dueToday }),
-      summary,
+      summary: piece ? planSummary(piece.schedule, today) : summary,
       icon: planIcon(tagliando.plan, infoOf),
       accent: infoOf(tagliando.plan.category).accent,
     };
