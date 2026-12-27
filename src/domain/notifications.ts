@@ -80,6 +80,8 @@ export interface NotificationVehicle {
      * tagliando" o "quando tocca": avvisa solo se scade prima del tagliando, come "Tagliando: <piano>".
      */
     tagliandoRole?: 'tagliando' | 'membro';
+    /** Il nome si legge al femminile ("scaduta"): tutti i lavori tranne il tagliando (SPEC P103). */
+    feminine?: boolean;
   }[];
   /** Solo le scadenze amministrative aperte. */
   deadlines: readonly {
@@ -342,7 +344,9 @@ function vehicleEvents(
         push(date, `${prefix}: forse hai raggiunto i km da ${daysText(daysBetween(anchor, date))}: aggiornali`, itemOrder);
       } else {
         const since = fromEstimate ? (s.dueDate as IsoDate) : anchor;
-        push(date, `${prefix} scaduto da ${daysText(daysBetween(since, date))}`, itemOrder);
+        // "Tagliando: Filtro aria scaduto" resta al maschile: si parla del tagliando.
+        const word = plan.feminine && role !== 'membro' ? 'scaduta' : 'scaduto';
+        push(date, `${prefix} ${word} da ${daysText(daysBetween(since, date))}`, itemOrder);
       }
     }
   }

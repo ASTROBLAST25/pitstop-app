@@ -87,6 +87,15 @@ describe('spesa prevista dal database', () => {
     expect(data.undated.names).toHaveLength(open);
   });
 
+  it('le auto «Altro» non hanno il registro dei rifornimenti (P103)', async () => {
+    const { db, id } = await setup();
+    expect((await loadForecastData(db, id, TODAY)).noFuelLog).toBe(false);
+    await db.runAsync("UPDATE vehicles SET fuel_type = 'altro' WHERE id = ?", [id]);
+    const data = await loadForecastData(db, id, TODAY);
+    expect(data.noFuelLog).toBe(true);
+    expect(buildForecast([data], 'mesi12', TODAY).fuelUnknown).toEqual([]);
+  });
+
   it('un pezzo del tagliando messo in pausa non cambia il prezzo del tagliando', async () => {
     const { db, id } = await setup();
     await save(db, id, {}, [], [PLAN, { ...PLAN, name: 'Olio motore', serviceSlot: 'ogni' }]);

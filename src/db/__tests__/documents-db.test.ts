@@ -22,7 +22,7 @@ import { createTestDb } from '@/test-utils/node-db';
 
 import { prepareDatabase, type Db } from '../database';
 import { repairOrphans } from '../integrity';
-import { deleteServiceRecord, listDocuments, saveServiceRecord, type NewDocument } from '../services';
+import { deleteServiceRecord, listDocuments, listServiceRecords, saveServiceRecord, type NewDocument } from '../services';
 import { createVehicle, deleteVehicle } from '../vehicles';
 
 jest.mock('../ids', () => {
@@ -116,6 +116,13 @@ describe('regole dei file', () => {
 });
 
 describe('file nel database', () => {
+  it('l\'elenco degli interventi conta i file a parte dalle foto (P103)', async () => {
+    const { db, vehicleId } = await setup();
+    await save(db, vehicleId, null, [doc(1), doc(2)]);
+    const [item] = await listServiceRecords(db, vehicleId);
+    expect(item).toMatchObject({ photoCount: 0, documentCount: 2 });
+  });
+
   it('si aggiungono e si tolgono con l’intervento; i tolti vanno cancellati dal disco', async () => {
     const { db, vehicleId } = await setup();
     const { id } = await save(db, vehicleId, null, [doc(1), doc(2)]);

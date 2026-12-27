@@ -417,6 +417,15 @@ describe('tagliando: un avviso solo (v1.1, scelta dell\'utente del 09/12/2026)',
     expect(lineOn(list, '2027-01-02', 'Filtro aria')).toBe('Punto · Tagliando: Filtro aria tra 30 giorni (01/02/2027)');
   });
 
+  it('da scaduti: "scaduta" per un lavoro da solo, "scaduto" per il tagliando e le sue righe (P103)', () => {
+    const cinghia = { ...plan('c', 'Cinghia', 24, '2025-02-01'), feminine: true };
+    const alone = planNotifications([vehicle({ plans: [cinghia] })], NOW);
+    expect(lineOn(alone, '2027-02-08', 'Cinghia')).toBe('Punto · Cinghia scaduta da 7 giorni');
+    const list = planNotifications([vehicle({ plans: [tagliando, { ...aria, feminine: true }] })], NOW);
+    expect(lineOn(list, '2027-02-08', 'Filtro aria')).toBe('Punto · Tagliando: Filtro aria scaduto da 7 giorni');
+    expect(lineOn(list, '2027-03-08', 'Punto · Tagliando scaduto')).toBe('Punto · Tagliando scaduto da 7 giorni');
+  });
+
   it('tagliando da completare o disattivato: ogni piano avvisa con il suo nome', () => {
     const incomplete = planNotifications([vehicle({ plans: [{ ...tagliando, base: null }, olio, freni] })], NOW);
     expect(lineOn(incomplete, '2027-01-30', 'Olio')).toBe('Punto · Olio motore e filtro olio tra 30 giorni (01/03/2027)');

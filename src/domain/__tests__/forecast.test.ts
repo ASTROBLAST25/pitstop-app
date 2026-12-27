@@ -220,6 +220,14 @@ describe('totale', () => {
     expect(f.totalCents).toBe(24_000 + 10_000 + 36_500);
     expect(f.fuelUnknown).toEqual(['v']);
   });
+  it('un\'auto senza registro dei rifornimenti non ha un carburante mancante (P103)', () => {
+    const electric = { id: 'e', fuel: [], sources: [source({ id: 'voce', vehicleId: 'e' })], noFuelLog: true };
+    expect(buildForecast([electric], 'mesi12', TODAY)).toMatchObject({ fuelCents: null, fuelUnknown: [], fuelKnown: 0, unknownCount: 0 });
+    expect(buildForecast([vehicle, electric], 'mesi12', TODAY)).toMatchObject({ fuelUnknown: ['v'], fuelKnown: 0 });
+    // Vecchi rifornimenti che bastano per una stima: si tiene.
+    const before = { ...electric, fuel: [{ date: '2026-01-10', cents: 35_000 }] };
+    expect(buildForecast([before], 'mesi12', TODAY)).toMatchObject({ fuelCents: 36_500, fuelKnown: 1 });
+  });
 });
 
 describe('testi', () => {

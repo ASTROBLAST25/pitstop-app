@@ -16,6 +16,7 @@ import {
   computePlanSchedule,
   describeRecurrence,
   kmContextFrom,
+  planFeminine,
   statusLabel,
   type AdminType,
 } from '@/domain/schedule';
@@ -114,7 +115,7 @@ export async function buildCsvFiles(db: Db, today: IsoDate): Promise<CsvFile[]> 
         csvDate(schedule?.dueDate),
         csvInt(schedule?.dueKm),
         csvDate(schedule?.estDueDate),
-        schedule ? statusLabel(schedule.status, { dueToday: schedule.dueToday }) : 'In pausa',
+        schedule ? statusLabel(schedule.status, { feminine: planFeminine(plan.serviceSlot), dueToday: schedule.dueToday }) : 'In pausa',
         csvText(plan.notes),
       ]);
     }

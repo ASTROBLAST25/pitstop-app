@@ -24,6 +24,7 @@ import {
   type ConsumptionEntry,
   type FuelDraft,
   type FuelKind,
+  priceRange,
 } from '../fuel';
 
 let counter = 0;
@@ -368,5 +369,18 @@ describe('consumo impossibile (P102)', () => {
     expect(oddConsumptionText({ ...base, distanceKm: 5, litersCl: 4000 })).toBe(
       "Tra un pieno e l'altro sarebbero 5 km con 40,00 l, cioè 0,1 km/l: un consumo insolito. Controlla km e litri.",
     );
+  });
+});
+
+describe('scala del grafico del prezzo (P103)', () => {
+  test('un po\' d\'aria sopra e sotto', () => {
+    const { lo, hi } = priceRange([1700, 1800]);
+    expect(lo).toBeCloseTo(1690);
+    expect(hi).toBeCloseTo(1810);
+  });
+
+  test('con un prezzo quasi nullo non scende sotto zero', () => {
+    expect(priceRange([0, 1800]).lo).toBe(0);
+    expect(priceRange([0]).lo).toBe(0);
   });
 });

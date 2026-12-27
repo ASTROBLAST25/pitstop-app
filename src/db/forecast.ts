@@ -16,8 +16,10 @@ import {
   type PaidDeadline,
   type PricedService,
 } from '@/domain/forecast';
+import { fuelKindsFor } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
 import { isInTagliando } from '@/domain/tagliando';
+import type { FuelType } from '@/domain/vehicle';
 
 import type { Db } from './database';
 import { loadVehicleDues, type AdminDue, type NextDue, type PlanDue, type TagliandoDue, type Undated } from './dues';
@@ -100,7 +102,7 @@ function adminSource(due: AdminDue, cents: number | null): DueForecastSource {
 }
 
 export async function loadForecastData(db: Db, vehicleId: string, today: IsoDate): Promise<VehicleForecastData> {
-  const [dues, services, paid, fuel] = await Promise.all([
+  const [dues, services, paid, fuel, vehicle] = await Promise.all([
     loadVehicleDues(db, vehicleId, today),
     listPricedServices(db, vehicleId),
     listPaidDeadlines(db, vehicleId),
@@ -108,6 +110,7 @@ export async function loadForecastData(db: Db, vehicleId: string, today: IsoDate
       'SELECT date, total_cents AS cents FROM fuel_entries WHERE vehicle_id = ?',
       [vehicleId],
     ),
+    db.getFirstAsync<{ fuel_type: FuelType }>('SELECT fuel_type FROM vehicles WHERE id = ?', [vehicleId]),
   ]);
   const kmPerDay = dues.rate?.kmPerDay ?? null;
   const sources: DueForecastSource[] = [];
@@ -125,5 +128,6 @@ export async function loadForecastData(db: Db, vehicleId: string, today: IsoDate
       sources.push(planSource(due, tagliandoPrice(due.id, members, services), kmPerDay));
     }
   }
-  return { id: vehicleId, sources, fuel, undated: dues.undated };
+  const noFuelLog = vehicle !== null && fuelKindsFor(vehicle.fuel_type).length === 0;
+  return { id: vehicleId, sources, fuel, noFuelLog, undated: dues.undated };
 }

@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { openDue } from '@/components/due-row';
+import { dueFeminine, openDue } from '@/components/due-row';
 import { AppText, Card, ChoiceField, Icon, Screen } from '@/components/ui';
 import { UndatedCard } from '@/components/undated-card';
 import { AdminBubble, CategoryBubble, CostBubble } from '@/components/visuals';
@@ -17,7 +17,6 @@ import { undatedText } from '@/db/dues';
 import { formatEuroRounded } from '@/domain/costs';
 import { buildForecast, forecastWhen, missingText, NO_PRICES, type ForecastItem, type ForecastPeriod } from '@/domain/forecast';
 import { formatDate, formatEuro } from '@/domain/format';
-import { adminFeminine } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { useForecast } from '@/state/use-forecast';
 import { SPACING } from '@/theme/colors';
@@ -49,7 +48,9 @@ export default function ForecastScreen() {
 
   const forecast = buildForecast(data.vehicles, period, data.today);
   const jobUnknown = forecast.items.some((i) => i.source.cents === null && i.source.due.kind !== 'scadenza');
-  const known = data.vehicles.length - forecast.fuelUnknown.length;
+  // Le auto senza registro dei rifornimenti (metano, elettrico) non contano per il carburante.
+  const known = forecast.fuelKnown;
+  const withFuel = known + forecast.fuelUnknown.length;
   const undated = data.vehicles.flatMap((v) => {
     const text = undatedText(v.undated);
     return text ? [{ id: v.id, ...text }] : [];
@@ -84,30 +85,35 @@ export default function ForecastScreen() {
         </View>
       </Card>
 
-      <Card style={styles.list}>
-        {forecast.items.map((item, i) => (
-          <ForecastRow
-            key={`${item.source.id}-${i}`}
-            item={item}
-            vehicleName={single ? null : (names.get(item.source.vehicleId) ?? null)}
-          />
-        ))}
-        <Row
-          leading={<CostBubble category="carburante" size={36} />}
-          title="Carburante"
-          subtitle={
-            known === 0
-              ? 'Servono almeno 3 mesi di rifornimenti'
-              : forecast.fuelUnknown.length > 0
-                ? `Stima dai rifornimenti di ${known} auto su ${data.vehicles.length}`
-                : 'Stima dai tuoi rifornimenti'
-          }
-          cents={forecast.fuelCents}
-          estimate
-          last
-          onPress={() => router.navigate('/rifornimenti')}
-        />
-      </Card>
+      {forecast.items.length > 0 || withFuel > 0 ? (
+        <Card style={styles.list}>
+          {forecast.items.map((item, i) => (
+            <ForecastRow
+              key={`${item.source.id}-${i}`}
+              item={item}
+              vehicleName={single ? null : (names.get(item.source.vehicleId) ?? null)}
+              last={withFuel === 0 && i === forecast.items.length - 1}
+            />
+          ))}
+          {withFuel > 0 ? (
+            <Row
+              leading={<CostBubble category="carburante" size={36} />}
+              title="Carburante"
+              subtitle={
+                known === 0
+                  ? 'Servono almeno 3 mesi di rifornimenti'
+                  : forecast.fuelUnknown.length > 0
+                    ? `Stima dai rifornimenti di ${known} auto su ${withFuel}`
+                    : 'Stima dai tuoi rifornimenti'
+              }
+              cents={forecast.fuelCents}
+              estimate
+              last
+              onPress={() => router.navigate('/rifornimenti')}
+            />
+          ) : null}
+        </Card>
+      ) : null}
 
       {forecast.withoutEstimate > 0 ? (
         <AppText variant="caption" color={palette.textSecondary}>
@@ -133,10 +139,18 @@ export default function ForecastScreen() {
   );
 }
 
-function ForecastRow({ item, vehicleName }: { item: ForecastItem<DueForecastSource>; vehicleName: string | null }) {
+function ForecastRow({
+  item,
+  vehicleName,
+  last,
+}: {
+  item: ForecastItem<DueForecastSource>;
+  vehicleName: string | null;
+  last: boolean;
+}) {
   const palette = usePalette();
   const { due, title, cents, vehicleId } = item.source;
-  const feminine = due.kind === 'scadenza' && adminFeminine(due.deadline.type);
+  const feminine = dueFeminine(due);
   const plan = due.kind === 'tagliando' ? due.group.tagliando.plan : due.kind === 'piano' ? due.plan : null;
   return (
     <Row
@@ -152,6 +166,7 @@ function ForecastRow({ item, vehicleName }: { item: ForecastItem<DueForecastSour
       subtitleColor={item.state === 'scaduta' ? palette.danger : item.state === 'probabile' ? palette.warning : undefined}
       extra={vehicleName}
       cents={cents}
+      last={last}
       onPress={() => openDue(due, vehicleId)}
     />
   );

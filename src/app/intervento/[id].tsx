@@ -24,7 +24,7 @@ import {
   type ServiceDocument,
 } from '@/db/services';
 import { storedDocumentKind } from '@/domain/documents';
-import { formatDate, formatEuro, formatKm } from '@/domain/format';
+import { formatDate, formatEuro, formatKm, withArticle } from '@/domain/format';
 import type { ServiceRecord } from '@/domain/service';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { documentExists, openDocument } from '@/storage/documents';
@@ -84,9 +84,11 @@ export default function ServiceDetailScreen() {
       documents.length > 0 ? `${documents.length} ${documents.length === 1 ? 'file allegato' : 'file allegati'}` : null,
     ].filter(Boolean);
     const photosText = extras.length > 0 ? ` e ${extras.join(' e ')}` : '';
+    // Solo i lavori collegati tornano indietro: revisione, GPL e gomme restano fatte (P82).
+    const recalc = planNames.length > 0 ? ' Le scadenze collegate si ricalcolano.' : '';
     const ok = await confirm(
       "Eliminare l'intervento?",
-      `${extras.length > 0 ? 'Verranno eliminati' : 'Verrà eliminato'} «${record.title}»${photosText}. I km registrati con questo intervento verranno tolti. L'operazione non si può annullare.`,
+      `${extras.length > 0 ? 'Verranno eliminati' : 'Verrà eliminato'} «${record.title}» ${withArticle('del', record.date)}${photosText}. I km registrati con questo intervento verranno tolti.${recalc} L'operazione non si può annullare.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;

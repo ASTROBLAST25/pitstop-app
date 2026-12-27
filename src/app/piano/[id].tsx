@@ -30,7 +30,7 @@ import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { describeBase, describeInterval } from '@/domain/plan';
-import { explainPlan } from '@/domain/schedule';
+import { explainPlan, planFeminine } from '@/domain/schedule';
 import { inferServiceSlot, SERVICE_SLOT_LABELS } from '@/domain/standard-plans';
 import { isInTagliando } from '@/domain/tagliando';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
@@ -168,7 +168,7 @@ export default function PlanScreen() {
         {due ? (
           <>
             <View style={styles.statusRow}>
-              <StatusBadge status={due.status} dueToday={due.schedule.dueToday} />
+              <StatusBadge status={due.status} feminine={planFeminine(plan.serviceSlot)} dueToday={due.schedule.dueToday} />
             </View>
             <AppText>{explainPlan(due.schedule)}</AppText>
             <AppText variant="caption">{describeBase(due.schedule.base)}</AppText>

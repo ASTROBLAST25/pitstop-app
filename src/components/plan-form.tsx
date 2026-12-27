@@ -118,6 +118,8 @@ export function PlanForm(props: Props) {
     label: SERVICE_SLOT_LABELS[value],
   }));
   const followsTagliando = draft.serviceSlot === 'ogni' && tagliando !== null;
+  // Il lavoro è a km (i suoi, o quelli del tagliando che segue): servono i km dell'ultima volta.
+  const needsKm = followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim() !== '';
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -202,7 +204,13 @@ export function PlanForm(props: Props) {
       // Nuova: nome e ultima volta obbligatori (P48).
       const extra: Partial<Record<PlanField, string>> = {};
       if (isCreate && !draft.name.trim()) extra.name = 'Scrivi il nome, per esempio «Batteria».';
-      if (isCreate && !draft.baselineDate) extra.baselineDate = 'Scegli la data, oppure tocca «Non lo so».';
+      if (isCreate && !draft.baselineDate) {
+        extra.baselineDate = 'Scegli la data, oppure tocca «Non lo so».';
+        // I km mancanti si dicono insieme alla data, non al secondo «Salva» (P103).
+        if (checked.intervalKmText.trim() && !checked.baselineKmText.trim()) {
+          extra.baselineKmText = 'Il lavoro è a km: inserisci anche i km di quel giorno.';
+        }
+      }
       if (!result.ok || Object.keys(extra).length > 0) {
         const all = { ...(result.ok ? {} : result.errors), ...extra };
         setErrors(all);
@@ -353,12 +361,13 @@ export function PlanForm(props: Props) {
         ) : null}
         <TextField
           label="Km di quel giorno"
+          required={isCreate && needsKm}
           value={draft.baselineKmText}
           onChangeText={(t) => update('baselineKmText', t)}
           error={errors.baselineKmText}
           keyboardType="number-pad"
           placeholder="Es. 182000"
-          hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché la scadenza è a km.' : undefined}
+          hint={needsKm ? 'Servono perché la scadenza è a km.' : undefined}
         />
         {/* Con un intervento registrato la data si sa: «Non lo so» sposterebbe in avanti la scadenza (P102). */}
         {lastService ? null : (

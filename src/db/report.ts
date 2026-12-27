@@ -6,7 +6,7 @@ import type { IsoDate } from '@/domain/clock';
 import { costYearRange, yearCosts, type YearCosts } from '@/domain/costs';
 import { fuelLogEnabled } from '@/domain/fuel';
 import { reportFuelTotals, type ReportData, type ReportPayment } from '@/domain/report';
-import type { AdminType } from '@/domain/schedule';
+import { planFeminine, type AdminType } from '@/domain/schedule';
 
 import { listCostEntries } from './costs';
 import type { Db } from './database';
@@ -68,6 +68,7 @@ export async function loadReportData(db: Db, vehicleId: string, today: IsoDate):
     plans: [
       ...dues.plans.map((d) => ({
         name: d.plan.name,
+        feminine: planFeminine(d.plan.serviceSlot),
         intervalKm: d.plan.intervalKm,
         intervalMonths: d.plan.intervalMonths,
         active: true,
@@ -76,6 +77,7 @@ export async function loadReportData(db: Db, vehicleId: string, today: IsoDate):
       })),
       ...dues.inactivePlans.map((plan) => ({
         name: plan.name,
+        feminine: planFeminine(plan.serviceSlot),
         intervalKm: plan.intervalKm,
         intervalMonths: plan.intervalMonths,
         active: false,

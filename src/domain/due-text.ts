@@ -5,14 +5,19 @@
  */
 import type { IsoDate } from './clock';
 import { formatDate, groupThousands } from './format';
-import { DAYS_WARNING, daysBetween, describePlan, type PlanSchedule } from './schedule';
+import { DAYS_WARNING, daysBetween, describePlan, plusMonths, type PlanSchedule } from './schedule';
 
-/** "9 giorni", "5 mesi", "2 anni": fino a 60 giorni in giorni, poi in mesi, da 2 anni in anni. */
-export function spanText(days: number): string {
-  if (days <= 60) return days === 1 ? '1 giorno' : `${days} giorni`;
-  const months = Math.round(days / 30.44);
+/**
+ * "9 giorni", "5 mesi", "2 anni" tra due date: fino a 60 giorni in giorni, poi in mesi, da 2 anni in
+ * anni. Contano solo i mesi e gli anni già compiuti: 5 anni e 9 mesi sono "5 anni" (SPEC P103).
+ */
+export function spanText(from: IsoDate, to: IsoDate): string {
+  const days = daysBetween(from, to);
+  let months = Math.floor(days / 31);
+  while (plusMonths(from, months + 1) <= to) months += 1;
+  if (days <= 60 || months < 2) return days === 1 ? '1 giorno' : `${days} giorni`;
   if (months < 24) return `${months} mesi`;
-  return `${Math.round(days / 365.25)} anni`;
+  return `${Math.floor(months / 12)} anni`;
 }
 
 /** Quanto manca e la data: "tra 9 giorni · 17/12/2026", "scaduta da 3 giorni · 05/12/2026", "da montare entro 5 mesi · 15/05/2027". */
@@ -20,9 +25,9 @@ export function whenText(date: IsoDate, today: IsoDate, options: { feminine?: bo
   const days = daysBetween(today, date);
   let relative: string;
   if (options.tyres) {
-    relative = days === 0 ? 'da montare entro oggi' : days > 0 ? `da montare entro ${spanText(days)}` : `da montare, in ritardo di ${spanText(-days)}`;
+    relative = days === 0 ? 'da montare entro oggi' : days > 0 ? `da montare entro ${spanText(today, date)}` : `da montare, in ritardo di ${spanText(date, today)}`;
   } else {
-    relative = days === 0 ? 'scade oggi' : days > 0 ? `tra ${spanText(days)}` : `${options.feminine ? 'scaduta' : 'scaduto'} da ${spanText(-days)}`;
+    relative = days === 0 ? 'scade oggi' : days > 0 ? `tra ${spanText(today, date)}` : `${options.feminine ? 'scaduta' : 'scaduto'} da ${spanText(date, today)}`;
   }
   return `${relative} · ${formatDate(date)}`;
 }

@@ -1,5 +1,5 @@
 import { afterStatusLabel, planSummary, whenText } from '../due-text';
-import { computePlanSchedule } from '../schedule';
+import { computePlanSchedule, planFeminine, statusLabel } from '../schedule';
 
 test('accanto all\'etichetta «Scaduta» la parola non si ripete', () => {
   expect(afterStatusLabel(whenText('2026-12-10', '2026-12-22'))).toBe('da 12 giorni · 10/12/2026');
@@ -32,4 +32,12 @@ describe('per primo quello che decide (P102)', () => {
     expect(summary('2026-06-27', 100_000, 101_000, null)).toBe('tra 6 mesi · 27/06/2027 o tra 14.000 km');
     expect(summary('2026-01-10', 100_000, 114_500, null)).toBe('tra 14 giorni · 10/01/2027 o tra 500 km');
   });
+});
+
+test('«Scaduta» per i lavori, «Scaduto» per il tagliando (P103)', () => {
+  expect(statusLabel('scaduto', { feminine: planFeminine('parte') })).toBe('Scaduta');
+  expect(statusLabel('scaduto', { feminine: planFeminine('ogni') })).toBe('Scaduta');
+  expect(statusLabel('scaduto', { feminine: planFeminine('tagliando') })).toBe('Scaduto');
+  // «Forse già raggiunto» non cambia.
+  expect(statusLabel('probabile', { feminine: true })).toBe('Forse già raggiunto');
 });

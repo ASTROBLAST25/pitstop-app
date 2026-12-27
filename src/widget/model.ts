@@ -18,7 +18,7 @@ import type { IsoDate } from '@/domain/clock';
 import { isCustomCategoryIcon } from '@/domain/categories';
 import { deadlineTitle } from '@/domain/deadline';
 import { afterStatusLabel, planSummary } from '@/domain/due-text';
-import { adminFeminine, statusLabel, type DueStatus } from '@/domain/schedule';
+import { adminFeminine, planFeminine, statusLabel, type DueStatus } from '@/domain/schedule';
 import { categoryInfo, resolveCategories, type CategoryInfo } from '@/domain/service';
 import { ADMIN_ACCENTS, ADMIN_ICONS, planIcon } from '@/theme/accents';
 import type { AccentName } from '@/theme/colors';
@@ -93,7 +93,7 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
       kind: 'piano',
       title: due.plan.name,
       status: due.status,
-      statusText: statusLabel(due.status, { dueToday: due.schedule.dueToday }),
+      statusText: statusLabel(due.status, { feminine: planFeminine(due.plan.serviceSlot), dueToday: due.schedule.dueToday }),
       summary: afterStatusLabel(summary),
       icon: planIcon(due.plan, infoOf),
       accent: infoOf(due.plan.category).accent,

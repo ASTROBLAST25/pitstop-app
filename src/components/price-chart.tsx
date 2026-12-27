@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { AppText } from '@/components/ui';
-import type { PricePoint } from '@/domain/fuel';
+import { priceRange, type PricePoint } from '@/domain/fuel';
 import { daysBetween } from '@/domain/schedule';
 import { usePalette } from '@/theme/use-palette';
 
@@ -19,7 +19,6 @@ const DOT = 8;
 const DOT_SELECTED = 14;
 /** Spazio ai lati, perché i punti alle estremità non escano. */
 const INSET = DOT_SELECTED / 2 + 2;
-const MIN_RANGE_MILLI = 20;
 
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 
@@ -51,18 +50,7 @@ export function PriceChart({
   const plotWidth = Math.max(0, width - LABEL_WIDTH);
   const plotHeight = HEIGHT - AXIS_HEIGHT;
 
-  // Scala del prezzo: dal più basso al più alto, con un po' d'aria sopra e sotto.
-  const prices = points.map((p) => p.milli);
-  let lo = Math.min(...prices);
-  let hi = Math.max(...prices);
-  if (hi - lo < MIN_RANGE_MILLI) {
-    const mid = (hi + lo) / 2;
-    lo = mid - MIN_RANGE_MILLI / 2;
-    hi = mid + MIN_RANGE_MILLI / 2;
-  }
-  const pad = (hi - lo) * 0.1;
-  lo -= pad;
-  hi += pad;
+  const { lo, hi } = priceRange(points.map((p) => p.milli));
   const ticks = [hi, (hi + lo) / 2, lo].map((v) => Math.round(v));
 
   const first = points[0]?.date ?? '';

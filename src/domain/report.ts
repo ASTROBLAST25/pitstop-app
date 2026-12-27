@@ -70,6 +70,8 @@ export interface ReportService {
 
 export interface ReportPlan {
   name: string;
+  /** «Scaduta» (i lavori) o «Scaduto» (il tagliando). */
+  feminine?: boolean;
   intervalKm: number | null;
   intervalMonths: number | null;
   active: boolean;
@@ -285,7 +287,7 @@ function plansSection(plans: readonly ReportPlan[]): string {
       ? [formatDate(p.base.date), ...(p.base.km !== null ? [keepUnits(formatKm(p.base.km))] : [])].map(e).join('<br>')
       : e(DASH);
     const status = p.schedule
-      ? statusCell(p.schedule.status, statusLabel(p.schedule.status, { dueToday: p.schedule.dueToday }))
+      ? statusCell(p.schedule.status, statusLabel(p.schedule.status, { feminine: p.feminine, dueToday: p.schedule.dueToday }))
       : statusCell('off', 'In pausa');
     return [
       text(p.name),

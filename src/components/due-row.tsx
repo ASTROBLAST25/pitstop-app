@@ -12,7 +12,7 @@ import { isNear, nextDueSummary, type NextDue } from '@/db/dues';
 import type { IsoDate } from '@/domain/clock';
 import { afterStatusLabel } from '@/domain/due-text';
 import { deadlineTitle, doneVerb } from '@/domain/deadline';
-import { adminFeminine, isTyreType, statusLabel, type DueStatus } from '@/domain/schedule';
+import { adminFeminine, isTyreType, planFeminine, statusLabel, type DueStatus } from '@/domain/schedule';
 import type { Palette } from '@/theme/colors';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -41,6 +41,12 @@ const STATUS_ICONS: Record<DueStatus, IconName> = {
   da_completare: 'help',
   ok: 'check_circle',
 };
+
+/** «Scaduta» o «Scaduto»: dipende da che cosa è la voce. */
+export function dueFeminine(due: NextDue): boolean {
+  if (due.kind === 'scadenza') return adminFeminine(due.deadline.type);
+  return due.kind === 'piano' && planFeminine(due.plan.serviceSlot);
+}
 
 /** L'etichetta dello stato: icona e scritta su sfondo tenue (scelta dell'utente del 27/12/2026). */
 export function StatusBadge({ status, feminine, dueToday }: { status: DueStatus; feminine?: boolean; dueToday?: boolean }) {
@@ -91,7 +97,7 @@ export function DueLine({
   const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
   const summary = subtitle ?? afterStatusLabel(nextDueSummary(due, today));
   const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
-  const feminine = due.kind === 'scadenza' && adminFeminine(due.deadline.type);
+  const feminine = dueFeminine(due);
   const status = statusLabel(due.status, { feminine, dueToday });
   return (
     <Pressable
@@ -172,7 +178,7 @@ export function NextDueCard({
   const title = due.kind === 'tagliando' ? 'Tagliando' : due.kind === 'piano' ? due.plan.name : deadlineTitle(due.deadline);
   const summary = afterStatusLabel(nextDueSummary(due, today));
   const dueToday = due.kind === 'tagliando' ? due.group.lead.schedule.dueToday : due.schedule.dueToday;
-  const feminine = due.kind === 'scadenza' && adminFeminine(due.deadline.type);
+  const feminine = dueFeminine(due);
   const near = isNear(due);
   const action = near ? nextAction(due, vehicleId) : null;
   return (

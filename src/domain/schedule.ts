@@ -11,6 +11,7 @@ import { addDays, addMonths, differenceInCalendarDays, endOfMonth, subDays } fro
 import { fromIsoDate, toIsoDate, type IsoDate } from './clock';
 import { formatDate, groupThousands, withArticle } from './format';
 import { sortReadings, type Reading } from './odometer';
+import type { ServiceSlot } from './standard-plans';
 
 /** Preavviso in km (SPEC.md §5.3, impostazioni). */
 export const KM_WARNING = 2000;
@@ -270,6 +271,14 @@ export const ADMIN_LABELS: Record<AdminType, string> = {
  */
 export function adminFeminine(type: AdminType): boolean {
   return type !== 'bollo' && type !== 'serbatoio_gpl';
+}
+
+/**
+ * I lavori si leggono come le scadenze ("Cinghia di distribuzione: Scaduta", come «Segna come fatta»),
+ * tranne il tagliando, che resta «Scaduto» (SPEC P103).
+ */
+export function planFeminine(slot: ServiceSlot): boolean {
+  return slot !== 'tagliando';
 }
 
 /** Ricorrenza predefinita in mesi (null = nessuna). */
@@ -551,7 +560,8 @@ export function statusLabel(status: DueStatus, options: { feminine?: boolean; du
     case 'scaduto':
       return f ? 'Scaduta' : 'Scaduto';
     case 'probabile':
-      return f ? 'Forse già raggiunta' : 'Forse già raggiunto';
+      // Solo i lavori arrivano qui (le scadenze con la data non sono mai "probabili"): resta com'è.
+      return 'Forse già raggiunto';
     case 'in_arrivo':
       return options.dueToday ? 'Scade oggi' : 'In arrivo';
     case 'da_completare':

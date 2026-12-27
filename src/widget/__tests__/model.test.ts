@@ -74,7 +74,7 @@ describe('widget: cosa mostra', () => {
     ]);
     expect(model.rows.map((r) => [r.kind, r.summary])).toEqual([
       ['scadenza', 'tra 12 giorni · 20/12/2026'],
-      ['scadenza', 'tra 15 mesi · 29/02/2028'],
+      ['scadenza', 'tra 14 mesi · 29/02/2028'],
     ]);
     // Toccando la riga si apre proprio quella scadenza.
     expect(model.rows[0] && widgetTargetPath(model.rows[0])).toBe(`scadenze?apri=scadenza-${bollo}`);
@@ -164,15 +164,32 @@ describe('widget: cosa mostra', () => {
   });
 
   test('quanto manca e la data, tutte e due', () => {
-    expect(spanText(1)).toBe('1 giorno');
-    expect(spanText(60)).toBe('60 giorni');
-    expect(spanText(61)).toBe('2 mesi');
-    expect(spanText(700)).toBe('23 mesi');
-    expect(spanText(800)).toBe('2 anni');
+    expect(spanText(TODAY, '2026-12-09')).toBe('1 giorno');
+    expect(spanText(TODAY, '2027-02-06')).toBe('60 giorni');
+    expect(spanText(TODAY, '2027-02-08')).toBe('2 mesi');
+    expect(spanText(TODAY, '2028-11-08')).toBe('23 mesi');
+    expect(spanText(TODAY, '2029-02-15')).toBe('2 anni');
     expect(whenText('2026-12-08', TODAY)).toBe('scade oggi · 08/12/2026');
     expect(whenText('2026-12-05', TODAY, { feminine: true })).toBe('scaduta da 3 giorni · 05/12/2026');
     expect(whenText('2027-05-15', TODAY, { tyres: true })).toBe('da montare entro 5 mesi · 15/05/2027');
     expect(whenText('2026-12-01', TODAY, { tyres: true })).toBe('da montare, in ritardo di 7 giorni · 01/12/2026');
+  });
+
+  test('mesi e anni: contano solo quelli compiuti (P103)', () => {
+    // Esatti, e il giorno prima.
+    expect(spanText('2026-12-27', '2027-06-27')).toBe('6 mesi');
+    expect(spanText('2026-12-27', '2027-06-26')).toBe('5 mesi');
+    expect(spanText('2026-12-27', '2027-12-27')).toBe('12 mesi');
+    expect(spanText('2026-12-27', '2027-12-26')).toBe('11 mesi');
+    expect(spanText('2026-12-27', '2028-12-27')).toBe('2 anni');
+    expect(spanText('2026-12-27', '2028-12-26')).toBe('23 mesi');
+    expect(spanText('2026-12-27', '2029-12-27')).toBe('3 anni');
+    expect(spanText('2026-12-27', '2029-12-26')).toBe('2 anni');
+    // Il caso della revisione: 5 anni e 9 mesi non sono 6 anni.
+    expect(spanText('2021-03-10', '2026-12-27')).toBe('5 anni');
+    // Fine mese: dal 31/12 al 28/02 sono due mesi; a 61 giorni senza due mesi restano i giorni.
+    expect(spanText('2026-12-31', '2027-03-02')).toBe('2 mesi');
+    expect(spanText('2027-07-01', '2027-08-31')).toBe('61 giorni');
   });
 
   test('piani: data e km insieme', async () => {
@@ -190,7 +207,7 @@ describe('widget: cosa mostra', () => {
     });
     const model = await loadWidgetModel(db, TODAY);
     expect(model.kind === 'vehicle' ? model.rows.map((r) => [r.kind, r.summary]) : null).toEqual([
-      ['piano', 'tra 12 mesi · 01/12/2027 o tra 15.000 km'],
+      ['piano', 'tra 11 mesi · 01/12/2027 o tra 15.000 km'],
     ]);
     // Toccando la riga si apre proprio quel piano.
     const row = model.kind === 'vehicle' ? model.rows[0] : undefined;
@@ -216,7 +233,7 @@ describe('widget: cosa mostra', () => {
       return model.kind === 'vehicle' ? model.rows.map((r) => [r.title, r.status, r.summary]) : null;
     };
     await plan('Tagliando', 'tagliando', '2026-12-01');
-    expect(await rows()).toEqual([['Tagliando', 'ok', 'tra 12 mesi · 01/12/2027 o tra 15.000 km']]);
+    expect(await rows()).toEqual([['Tagliando', 'ok', 'tra 11 mesi · 01/12/2027 o tra 15.000 km']]);
     await plan('Filtro aria', 'ogni', '2025-12-20');
     expect(await rows()).toEqual([['Tagliando · Filtro aria', 'in_arrivo', 'tra 12 giorni · 20/12/2026 o tra 15.000 km']]);
     await plan('Candele', 'ogni', '2025-12-01');

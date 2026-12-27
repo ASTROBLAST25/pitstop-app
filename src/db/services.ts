@@ -54,6 +54,8 @@ function toServiceRecord(row: ServiceRow): ServiceRecord {
 
 export interface ServiceListItem extends ServiceRecord {
   photoCount: number;
+  /** File allegati (PDF e immagini), contati a parte dalle foto. */
+  documentCount: number;
   /** Nomi delle manutenzioni spuntate in "Cosa hai fatto?" (per la ricerca, v1.1). */
   jobNames: string[];
 }
@@ -96,10 +98,11 @@ export interface NewAttachment {
   sizeBytes: number;
 }
 
-/** Interventi del veicolo, dal più recente, con il numero di foto. */
+/** Interventi del veicolo, dal più recente, con il numero di foto e di file allegati. */
 export async function listServiceRecords(db: Db, vehicleId: string): Promise<ServiceListItem[]> {
-  const rows = await db.getAllAsync<ServiceRow & { photo_count: number }>(
-    `SELECT s.*, (SELECT COUNT(*) FROM attachments a WHERE a.service_record_id = s.id) AS photo_count
+  const rows = await db.getAllAsync<ServiceRow & { photo_count: number; document_count: number }>(
+    `SELECT s.*, (SELECT COUNT(*) FROM attachments a WHERE a.service_record_id = s.id) AS photo_count,
+       (SELECT COUNT(*) FROM service_documents d WHERE d.service_record_id = s.id) AS document_count
      FROM service_records s
      WHERE s.vehicle_id = ?
      ORDER BY s.date DESC, s.km DESC, s.created_at DESC`,
@@ -120,7 +123,7 @@ export async function listServiceRecords(db: Db, vehicleId: string): Promise<Ser
     if (list) list.push(link.name);
     else jobs.set(link.id, [link.name]);
   }
-  return rows.map((row) => ({ ...toServiceRecord(row), photoCount: row.photo_count, jobNames: jobs.get(row.id) ?? [] }));
+  return rows.map((row) => ({ ...toServiceRecord(row), photoCount: row.photo_count, documentCount: row.document_count, jobNames: jobs.get(row.id) ?? [] }));
 }
 
 export async function getServiceRecord(db: Db, id: string): Promise<ServiceRecord | null> {

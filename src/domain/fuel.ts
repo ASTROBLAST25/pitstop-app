@@ -550,3 +550,22 @@ export function priceFuels(entries: readonly { fuel: FuelKind }[], vehicleFuel: 
   const kinds = fuelKindsFor(vehicleFuel);
   return FUEL_KINDS.filter((f) => entries.some((e) => e.fuel === f)).sort((a, b) => order(kinds, a) - order(kinds, b));
 }
+
+/** La scala più stretta del grafico del prezzo (millesimi di euro). */
+const PRICE_MIN_RANGE_MILLI = 20;
+
+/**
+ * Estremi del grafico del prezzo al litro: dal più basso al più alto, con un po' d'aria sopra e sotto.
+ * Sotto non si scende oltre lo zero (con un prezzo quasi nullo usciva «0,-397», P103).
+ */
+export function priceRange(prices: readonly number[]): { lo: number; hi: number } {
+  let lo = Math.min(...prices);
+  let hi = Math.max(...prices);
+  if (hi - lo < PRICE_MIN_RANGE_MILLI) {
+    const mid = (hi + lo) / 2;
+    lo = mid - PRICE_MIN_RANGE_MILLI / 2;
+    hi = mid + PRICE_MIN_RANGE_MILLI / 2;
+  }
+  const pad = (hi - lo) * 0.1;
+  return { lo: Math.max(0, lo - pad), hi: hi + pad };
+}

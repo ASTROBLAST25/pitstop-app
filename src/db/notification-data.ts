@@ -6,6 +6,7 @@
  */
 import { deadlineTitle } from '@/domain/deadline';
 import type { NotificationVehicle } from '@/domain/notifications';
+import { planFeminine } from '@/domain/schedule';
 import { isInTagliando } from '@/domain/tagliando';
 
 import type { Db } from './database';
@@ -43,6 +44,7 @@ export async function loadNotificationVehicles(db: Db): Promise<NotificationVehi
           active: plan.active,
           rule: { intervalKm: plan.intervalKm, intervalMonths: plan.intervalMonths },
           base: planBase(plan),
+          feminine: planFeminine(plan.serviceSlot),
           tagliandoRole:
             groupId === null
               ? undefined

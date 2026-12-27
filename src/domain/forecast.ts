@@ -218,6 +218,8 @@ export interface ForecastVehicle<T extends ForecastSource = ForecastSource> {
   id: string;
   sources: readonly T[];
   fuel: readonly { date: IsoDate; cents: number }[];
+  /** true per le auto «Altro» (metano, elettrico): il registro non c'è, quindi il carburante non manca. */
+  noFuelLog?: boolean;
 }
 
 export interface Forecast<T extends ForecastSource = ForecastSource> {
@@ -228,6 +230,8 @@ export interface Forecast<T extends ForecastSource = ForecastSource> {
   fuelCents: number | null;
   /** Le auto di cui non si sa il carburante. */
   fuelUnknown: string[];
+  /** Le auto di cui si sa: con `fuelUnknown` sono quelle per cui il carburante conta. */
+  fuelKnown: number;
   totalCents: number;
   /**
    * Quante spese non entrano nel totale perché non si sa il prezzo: ognuna una volta, anche se si
@@ -262,10 +266,15 @@ export function buildForecast<T extends ForecastSource>(
 
   let fuelCents: number | null = null;
   const fuelUnknown: string[] = [];
+  let fuelKnown = 0;
   for (const v of vehicles) {
     const cents = fuelForecast(v.fuel, today, days);
-    if (cents === null) fuelUnknown.push(v.id);
-    else fuelCents = (fuelCents ?? 0) + cents;
+    if (cents === null) {
+      if (!v.noFuelLog) fuelUnknown.push(v.id);
+    } else {
+      fuelCents = (fuelCents ?? 0) + cents;
+      fuelKnown += 1;
+    }
   }
 
   const unknownIds = new Set(items.filter((i) => i.source.cents === null).map((i) => i.source.id));
@@ -275,6 +284,7 @@ export function buildForecast<T extends ForecastSource>(
     items,
     fuelCents,
     fuelUnknown,
+    fuelKnown,
     totalCents,
     unknownCount: items.length === 0 && fuelCents === null ? 0 : unknownIds.size + fuelUnknown.length,
     monthlyCents: period === 'mesi12' ? Math.round(totalCents / 12) : null,

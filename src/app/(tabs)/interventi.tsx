@@ -173,7 +173,7 @@ function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] })
       accessibilityRole="button"
       accessibilityLabel={`${item.title}, ${details}${item.costCents !== null ? `, ${formatEuro(item.costCents)}` : ''}${
         item.photoCount > 0 ? `, ${item.photoCount} foto` : ''
-      }${foundText ? `. ${foundText}` : ''}`}
+      }${item.documentCount > 0 ? `, ${item.documentCount} file` : ''}${foundText ? `. ${foundText}` : ''}`}
       onPress={() => router.push({ pathname: '/intervento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
@@ -197,10 +197,10 @@ function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] })
       </View>
       <View style={styles.rowRight}>
         {item.costCents !== null ? <AppText variant="label" color={palette.text}>{formatEuro(item.costCents)}</AppText> : null}
-        {item.photoCount > 0 ? (
+        {item.photoCount + item.documentCount > 0 ? (
           <View style={styles.clip}>
             <Icon name="attach_file" size={16} color={palette.textSecondary} />
-            <AppText variant="caption">{item.photoCount}</AppText>
+            <AppText variant="caption">{item.photoCount + item.documentCount}</AppText>
           </View>
         ) : null}
       </View>
