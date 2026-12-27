@@ -318,7 +318,7 @@ export default function GroupScreen() {
           )}
           {jobs.length > 0 ? (
             <AppText variant="caption">
-              «Sposta» porta il lavoro in un altro gruppo: prende il suo colore e tiene la sua icona.
+              «Sposta» porta il lavoro in un altro gruppo: prende il suo colore. Un’icona scelta da te resta.
             </AppText>
           ) : null}
         </Card>

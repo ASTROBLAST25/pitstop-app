@@ -279,9 +279,9 @@ export function formatComparison(c: Pick<YearComparison, 'percent' | 'previousYe
   return `▲ ${text} volte il ${c.previousYear}`;
 }
 
-/** "stesso periodo del 2025: 1.410 €" o "2025: 2.380 €". */
+/** "stesso periodo: 1.410 €" (l'anno è già nel confronto accanto) o "2025: 2.380 €". */
 export function formatComparisonBase(c: YearComparison): string {
   return c.samePeriod
-    ? `stesso periodo del ${c.previousYear}: ${formatEuroRounded(c.previousCents)}`
+    ? `stesso periodo: ${formatEuroRounded(c.previousCents)}`
     : `${c.previousYear}: ${formatEuroRounded(c.previousCents)}`;
 }

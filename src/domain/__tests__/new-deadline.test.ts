@@ -74,6 +74,12 @@ describe('newDeadlineCatalog', () => {
 describe('validateOtherDraft («Altro…»)', () => {
   const opts = { today: TODAY, readings: [] };
 
+  test('«ogni tot»: il gruppo scelto va nel lavoro; senza scelta è Altro', () => {
+    const base = { ...EMPTY_OTHER, name: 'Filtro', when: 'ripete' as const, intervalMonthsText: '12' };
+    expect(validateOtherDraft(base, opts)).toMatchObject({ ok: true, value: { category: 'altro' } });
+    expect(validateOtherDraft({ ...base, category: 'freni' }, opts)).toMatchObject({ ok: true, value: { category: 'freni' } });
+  });
+
   test('vuoto: chiede il nome e quando', () => {
     const r = validateOtherDraft(EMPTY_OTHER, opts);
     expect(r).toEqual({ ok: false, errors: { name: 'Scrivi cosa vuoi ricordare.', when: 'Scegli quando te la ricordo.' } });

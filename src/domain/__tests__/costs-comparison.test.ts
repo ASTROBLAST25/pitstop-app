@@ -34,7 +34,7 @@ describe('compareWithPreviousYear', () => {
     const { total } = compareWithPreviousYear(entries, 2026, '2026-06-15');
     expect(total).toEqual({ previousYear: 2025, currentCents: 50_000, previousCents: 50_000, percent: 0, samePeriod: true });
     expect(formatComparison(total!)).toBe('= come il 2025');
-    expect(formatComparisonBase(total!)).toBe('stesso periodo del 2025: 500 €');
+    expect(formatComparisonBase(total!)).toBe('stesso periodo: 500 €');
   });
 
   it("anno passato: anno intero contro anno intero", () => {

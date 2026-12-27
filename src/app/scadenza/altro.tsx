@@ -17,6 +17,7 @@ import { createPlan } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import { EMPTY_OTHER, validateOtherDraft, type OtherDraft, type OtherField, type OtherWhen } from '@/domain/new-deadline';
+import { visibleCategories, type ServiceCategory } from '@/domain/service';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 
@@ -27,7 +28,7 @@ const WHEN_OPTIONS: { value: OtherWhen; label: string }[] = [
 
 export default function OtherDeadlineScreen() {
   const db = useDb();
-  const { selectedVehicle, refresh } = useAppState();
+  const { categories, selectedVehicle, refresh } = useAppState();
   const [draft, setDraft] = useState<OtherDraft>(EMPTY_OTHER);
   const [errors, setErrors] = useState<Partial<Record<OtherField, string>>>({});
   const [saving, setSaving] = useState(false);
@@ -42,6 +43,10 @@ export default function OtherDeadlineScreen() {
     );
   }
   const vehicleId = selectedVehicle.id;
+  const categoryOptions = visibleCategories(categories, 'altro', selectedVehicle.fuelType).map((c) => ({
+    value: c.key,
+    label: c.label,
+  }));
 
   const update = <K extends OtherField>(field: K, value: OtherDraft[K]) => {
     setDirty(true);
@@ -165,6 +170,13 @@ export default function OtherDeadlineScreen() {
               maxLength={7}
             />
           ) : null}
+          <ChoiceField<ServiceCategory>
+            label="Gruppo"
+            options={categoryOptions}
+            value={draft.category}
+            onChange={(v) => update('category', v)}
+            hint="Il colore viene dal gruppo."
+          />
         </Card>
       ) : null}
 

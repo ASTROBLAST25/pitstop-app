@@ -1,6 +1,6 @@
 /**
  * «Sposta» un lavoro in un altro gruppo (v1.1, «Gruppi», PROGETTO-LAVORI-10-12-2026).
- * Il lavoro prende il colore del gruppo nuovo e tiene la sua icona; gli interventi già registrati
+ * Il lavoro prende il colore del gruppo nuovo ; un'icona scelta a mano resta. Gli interventi già registrati
  * restano nel loro gruppo. Si propongono i gruppi adatti all'alimentazione dell'auto, più quello
  * di adesso.
  */
@@ -14,8 +14,8 @@ import { getPlan, movePlanToGroup } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import type { MaintenancePlan } from '@/domain/plan';
 import { visibleCategories, type CategoryInfo } from '@/domain/service';
-import { useAppState, useCategoryInfo } from '@/state/app-state';
-import { accentColor, iconToStore, planIcon } from '@/theme/accents';
+import { useAppState } from '@/state/app-state';
+import { accentColor } from '@/theme/accents';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -24,7 +24,6 @@ export default function MoveJobScreen() {
   const db = useDb();
   const palette = usePalette();
   const { categories, vehicles, refresh } = useAppState();
-  const categoryOf = useCategoryInfo();
   const [plan, setPlan] = useState<MaintenancePlan | null>(null);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -66,9 +65,8 @@ export default function MoveJobScreen() {
     }
     setSaving(true);
     try {
-      // Il lavoro tiene l'icona che ha adesso, anche se era quella del gruppo di prima.
-      const icon = planIcon(plan, categoryOf);
-      await movePlanToGroup(db, plan.id, group.key, iconToStore(icon, { category: group.key, templateItemKey: plan.templateItemKey }, categoryOf));
+      // Un'icona scelta a mano resta; quella di partenza segue la voce o il gruppo nuovo.
+      await movePlanToGroup(db, plan.id, group.key, plan.icon ?? null);
       await refresh();
       router.back();
     } catch (error) {
@@ -108,7 +106,7 @@ export default function MoveJobScreen() {
         })}
       </Card>
       <AppText variant="caption">
-        Il lavoro prende il colore del gruppo nuovo e tiene la sua icona. Gli interventi già registrati restano nel loro gruppo.
+        Il lavoro prende il colore del gruppo nuovo; un’icona scelta da te resta. Gli interventi già registrati restano nel loro gruppo.
       </AppText>
     </Screen>
   );

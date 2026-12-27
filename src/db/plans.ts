@@ -386,8 +386,8 @@ export async function setPlanActive(db: Db, id: string, active: boolean): Promis
 }
 
 /**
- * Sposta il lavoro in un altro gruppo (v1.1, «Gruppi»). `icon`: l'icona da salvare, così il
- * lavoro tiene quella che aveva (theme/accents.ts, iconToStore). Gli interventi già registrati
+ * Sposta il lavoro in un altro gruppo (v1.1, «Gruppi»). `icon`: l'icona scelta a mano, o null
+ * per quella di partenza, che segue il gruppo nuovo (theme/accents.ts, planIcon). Gli interventi già registrati
  * restano nel loro gruppo.
  */
 export async function movePlanToGroup(db: Db, id: string, category: ServiceCategory, icon: string | null): Promise<void> {

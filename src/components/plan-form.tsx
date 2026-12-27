@@ -4,7 +4,7 @@
  * contando da lì non sarebbe già scaduta). Gruppo, "Al tagliando" e note stanno in «Altre opzioni», chiusa.
  * - Gruppo e icona (v1.1, PROGETTO-LAVORI-10-12-2026): il colore lo dà il gruppo, l'icona è del lavoro.
  *   L'icona sta accanto al nome: toccandola si apre «Scegli l'icona» (piano/icona, P52).
- *   Si salva null se l'icona è quella di partenza; cambiando gruppo il lavoro tiene la sua icona.
+ *   Si salva null se l'icona è quella di partenza; cambiando gruppo resta solo un'icona scelta a mano.
  * - Nuova: nome e ultima volta obbligatori (così non resta "da completare"). Da una consigliata
  *   (`standard`) è già tutto compilato tranne l'ultima volta.
  * - Modifica: l'ultima volta si può lasciare vuota (il piano resta "da completare").
@@ -27,7 +27,7 @@ import { SERVICE_SLOT_LABELS, serviceSlotChoices, type ServiceSlot, type Standar
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { newIconRequest, onIconChosen } from '@/state/icon-events';
-import { accentColor, defaultPlanIcon, iconToStore, isPlanIcon, planIcon } from '@/theme/accents';
+import { accentColor, iconToStore, isPlanIcon, planIcon } from '@/theme/accents';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -135,13 +135,16 @@ export function PlanForm(props: Props) {
     };
   }, [db, vehicleId]);
 
-  // L'icona scelta a mano (null = non toccata): nuova, segue il gruppo; in modifica, quella di adesso.
+  // L'icona scelta a mano (null = non toccata): segue il gruppo, salvo quella già scelta per il lavoro.
   const categoryOf = useCategoryInfo();
   const [pickedIcon, setPickedIcon] = useState<IconName | null>(null);
   const templateItemKey = props.mode === 'edit' ? props.plan.templateItemKey : (props.standard?.key ?? null);
   const shownCategory = draft.category ?? 'altro';
-  const startIcon: IconName =
-    props.mode === 'edit' ? planIcon(props.plan, categoryOf) : defaultPlanIcon({ category: shownCategory, templateItemKey }, categoryOf);
+  // L'icona scelta a mano resta anche cambiando gruppo; quella di partenza segue il gruppo.
+  const startIcon: IconName = planIcon(
+    { category: shownCategory, templateItemKey, icon: props.mode === 'edit' ? props.plan.icon : null },
+    categoryOf,
+  );
   const shownIcon: IconName = pickedIcon ?? startIcon;
   const groupColor = accentColor(categoryOf(shownCategory).accent, palette);
 

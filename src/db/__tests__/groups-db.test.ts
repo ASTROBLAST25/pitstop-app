@@ -9,7 +9,7 @@ import { isCustomCategoryIcon } from '@/domain/categories';
 import type { PlanInput } from '@/domain/plan';
 import { setCategoryData } from '@/domain/service';
 import type { VehicleInput } from '@/domain/vehicle';
-import { iconToStore, planIcon } from '@/theme/accents';
+import { planIcon } from '@/theme/accents';
 import { createTestDb } from '@/test-utils/node-db';
 import { createOldVehicle } from '@/test-utils/old-vehicle';
 
@@ -131,7 +131,7 @@ describe('icona e gruppo del lavoro', () => {
     expect(copied?.icon).toBe('soap');
   });
 
-  it('«Sposta» cambia il gruppo del lavoro, che tiene la sua icona; gli interventi restano dove sono', async () => {
+  it('«Sposta» cambia il gruppo del lavoro, e l’icona di partenza lo segue; gli interventi restano dove sono', async () => {
     const { db, vehicleId } = await setup();
     const id = await createPlan(db, vehicleId, { ...PLAN, name: 'Batteria', category: 'batteria', intervalMonths: 48 });
     const { id: serviceId } = await saveServiceRecord(db, {
@@ -145,10 +145,11 @@ describe('icona e gruppo del lavoro', () => {
     const before = (await getPlan(db, id))!;
     expect(planIcon(before)).toBe('battery_charging_full');
 
-    await movePlanToGroup(db, id, 'altro', iconToStore(planIcon(before), { category: 'altro', templateItemKey: null }));
+    // Icona mai scelta: segue il gruppo nuovo.
+    await movePlanToGroup(db, id, 'altro', before.icon ?? null);
     const after = (await getPlan(db, id))!;
-    expect(after).toMatchObject({ category: 'altro', icon: 'battery_charging_full' });
-    expect(planIcon(after)).toBe('battery_charging_full');
+    expect(after).toMatchObject({ category: 'altro', icon: null });
+    expect(planIcon(after)).toBe(planIcon({ category: 'altro', templateItemKey: null }));
     const service = await db.getFirstAsync<{ category: string }>('SELECT category FROM service_records WHERE id = ?', [serviceId]);
     expect(service?.category).toBe('batteria');
 

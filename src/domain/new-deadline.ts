@@ -11,6 +11,7 @@ import type { IsoDate } from './clock';
 import { validateDeadlineDraft, type DeadlineInput } from './deadline';
 import type { Reading } from './odometer';
 import { describeInterval, validatePlanDraft, type PlanInput } from './plan';
+import type { ServiceCategory } from './service';
 import type { FuelType } from './vehicle';
 import { ADMIN_LABELS, TYRE_TYPES, type AdminType } from './schedule';
 import { proposePlans, type ServiceSlot, type VehicleParts } from './standard-plans';
@@ -154,6 +155,8 @@ export interface OtherDraft {
   intervalKmText: string;
   lastDate: IsoDate | null;
   lastKmText: string;
+  /** Il gruppo del lavoro (solo «ogni tot mesi o km»). */
+  category: ServiceCategory;
 }
 
 export const EMPTY_OTHER: OtherDraft = {
@@ -165,6 +168,7 @@ export const EMPTY_OTHER: OtherDraft = {
   intervalKmText: '',
   lastDate: null,
   lastKmText: '',
+  category: 'altro',
 };
 
 export type OtherField = keyof OtherDraft;
@@ -177,7 +181,7 @@ export type OtherValidation =
 /**
  * Controlla «Altro…». Un giorno preciso diventa una scadenza «Altro» con il suo titolo (data
  * facoltativa: senza resta «da completare»); ogni tot mesi o km diventa una scadenza a km o a tempo,
- * nel gruppo Altro, con l'ultima volta facoltativa.
+ * nel gruppo scelto (in partenza Altro), con l'ultima volta facoltativa.
  */
 export function validateOtherDraft(
   draft: OtherDraft,
@@ -206,7 +210,7 @@ export function validateOtherDraft(
     const result = validatePlanDraft(
       {
         name,
-        category: 'altro',
+        category: draft.category,
         intervalKmText: draft.intervalKmText,
         intervalMonthsText: draft.intervalMonthsText,
         baselineDate: draft.lastDate,
