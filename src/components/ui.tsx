@@ -352,7 +352,8 @@ export function ChoiceField<T extends string>({
   extra,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  /** Con `icon` la scelta mostra sempre la sua icona, anche da selezionata, al posto della spunta. */
+  options: readonly { value: T; label: string; icon?: IconName }[];
   value: T | null;
   onChange: (value: T) => void;
   error?: string;
@@ -382,7 +383,11 @@ export function ChoiceField<T extends string>({
                   borderColor: selected ? palette.primary : error ? palette.danger : palette.border,
                 },
               ]}>
-              {selected ? <Icon name="check" size={16} color={palette.onPrimary} /> : null}
+              {option.icon ? (
+                <Icon name={option.icon} size={18} color={selected ? palette.onPrimary : palette.text} />
+              ) : selected ? (
+                <Icon name="check" size={16} color={palette.onPrimary} />
+              ) : null}
               <Text style={{ color: selected ? palette.onPrimary : palette.text, fontSize: 15 }}>{option.label}</Text>
             </Pressable>
           );

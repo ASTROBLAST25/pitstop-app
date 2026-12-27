@@ -10,9 +10,9 @@ export const THEME_PREFERENCES: readonly ThemePreference[] = ['sistema', 'chiaro
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'sistema';
 
 export const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
-  { value: 'sistema', label: 'Come il telefono' },
   { value: 'chiaro', label: 'Chiaro' },
   { value: 'scuro', label: 'Scuro' },
+  { value: 'sistema', label: 'Di sistema' },
 ];
 
 /** Valore salvato → scelta valida; qualsiasi altra cosa (vuoto, vecchio, rovinato) = come il telefono. */
@@ -40,6 +40,6 @@ export function describeThemePreference(preference: ThemePreference): string {
     case 'scuro':
       return 'Sempre scuro';
     default:
-      return 'Come il telefono: chiaro o scuro';
+      return 'Di sistema: chiaro o scuro';
   }
 }

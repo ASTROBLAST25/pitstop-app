@@ -7,8 +7,8 @@ import {
   THEME_OPTIONS,
 } from '../theme';
 
-test('le tre scelte, "come il telefono" per prima e predefinita', () => {
-  expect(THEME_OPTIONS.map((o) => o.label)).toEqual(['Come il telefono', 'Chiaro', 'Scuro']);
+test('le tre scelte: Chiaro, Scuro, Di sistema (predefinita)', () => {
+  expect(THEME_OPTIONS.map((o) => o.label)).toEqual(['Chiaro', 'Scuro', 'Di sistema']);
   expect(DEFAULT_THEME_PREFERENCE).toBe('sistema');
 });
 
@@ -28,7 +28,7 @@ test('valore per React Native', () => {
 });
 
 test('testo nelle Impostazioni', () => {
-  expect(describeThemePreference('sistema')).toBe('Come il telefono: chiaro o scuro');
+  expect(describeThemePreference('sistema')).toBe('Di sistema: chiaro o scuro');
   expect(describeThemePreference('chiaro')).toBe('Sempre chiaro');
   expect(describeThemePreference('scuro')).toBe('Sempre scuro');
 });

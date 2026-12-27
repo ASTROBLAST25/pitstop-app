@@ -32,6 +32,59 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.7.0',
+    items: [
+      {
+        icon: 'show_chart',
+        accent: 'teal',
+        title: 'Spesa prevista',
+        text: "Nei Costi tocca «Spesa prevista»: vedi quanto potresti spendere nei prossimi 12 mesi, tra scadenze, lavori e carburante. Se di una voce PitStop non conosce il prezzo, te lo dice.",
+      },
+      {
+        icon: 'event',
+        accent: 'indigo',
+        title: 'Scadenze più chiare',
+        text: 'Lo stato si legge meglio e, se manca la data di qualche voce, vedi quali sono. Toccando una riga in Home o nel widget si apre subito quella scadenza.',
+      },
+      {
+        icon: 'cloud_sync',
+        accent: 'blue',
+        title: 'Backup automatico su misura',
+        text: 'Ogni giorno, ogni settimana, ogni mese o mai: in Impostazioni → Backup e ripristino, «Backup automatico». Parte solo se i dati sono cambiati. Serve Google Drive collegato.',
+      },
+      {
+        icon: 'photo_camera',
+        accent: 'pink',
+        title: "Foto già in «Nuova auto»",
+        text: "Quando aggiungi un'auto puoi scattare o scegliere subito la sua foto.",
+      },
+      {
+        icon: 'category',
+        accent: 'purple',
+        title: 'Candele e cinghia in «Motore»',
+        text: 'Candele, candelette e cinghia di distribuzione ora stanno nel gruppo «Motore». Tra le icone da scegliere ce ne sono cinque nuove, come il disco freno e la batteria.',
+      },
+      {
+        icon: 'local_gas_station',
+        accent: 'brown',
+        title: 'Meno errori nei rifornimenti',
+        text: 'Se il consumo sembra impossibile, PitStop ti chiede di controllare km e litri. Se il consumo manca, ti dice perché.',
+      },
+      {
+        icon: 'touch_app',
+        accent: 'sky',
+        title: 'Piccoli miglioramenti',
+        text: 'Dopo «Salva» un avviso conferma che è andato tutto bene. Officine e distributori già usati compaiono appena tocchi la casella. Nella scelta del tema ci sono le icone, e «Come il telefono» ora si chiama «Di sistema». Tante scritte sono più semplici.',
+      },
+      {
+        icon: 'warning',
+        accent: 'brown',
+        title: 'I backup della 1.7 vanno aperti con la 1.7',
+        text: 'Per ripristinarli su un altro telefono, installa lì PitStop 1.7 o più nuova. I backup vecchi si aprono come prima.',
+      },
+    ],
+  },
+  {
     version: '1.6.0',
     items: [
       {
