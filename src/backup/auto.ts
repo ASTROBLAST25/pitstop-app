@@ -2,19 +2,46 @@
  * Quando parte il backup automatico su Drive (SPEC.md §9.4, scelta P13). Solo calcoli, per i test.
  *
  * Parte all'apertura dell'app o al ritorno in primo piano se TUTTE queste condizioni sono vere:
- * Drive collegato, automatico attivo, ci sono dati, sono passati almeno 7 giorni dall'ultimo
- * backup su Drive riuscito, i dati sono cambiati da allora, c'è il Wi-Fi (se "solo Wi-Fi").
+ * Drive collegato, automatico non disattivato, ci sono dati, è passato abbastanza tempo dall'ultimo
+ * backup su Drive riuscito (secondo la frequenza scelta, P95), i dati sono cambiati da allora,
+ * c'è il Wi-Fi (se "solo Wi-Fi").
  * "Adesso" è l'orologio vero del telefono, mai la data simulata.
  */
-export const AUTO_BACKUP_EVERY_DAYS = 7;
-/** Dopo tanti fallimenti di fila compare un avviso in Home. */
-export const AUTO_BACKUP_WARN_AFTER_FAILURES = 3;
+export type BackupFrequency = 'disattivato' | 'giornaliero' | 'settimanale' | 'mensile';
+
+export const BACKUP_FREQUENCIES: readonly { value: BackupFrequency; label: string }[] = [
+  { value: 'disattivato', label: 'Disattivato' },
+  { value: 'giornaliero', label: 'Giornaliero' },
+  { value: 'settimanale', label: 'Settimanale' },
+  { value: 'mensile', label: 'Mensile' },
+];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Mensile è di 28 giorni: a 30 la Home avvisa che il backup è vecchio, e si sovrapporrebbero. */
+const EVERY_DAYS = { settimanale: 7, mensile: 28 } as const;
+
+/**
+ * La scelta salvata. Fino alla 1.6 era un interruttore (true/false): chi l'aveva spento resta
+ * "disattivato", tutti gli altri "settimanale".
+ */
+export function parseBackupFrequency(stored: unknown): BackupFrequency {
+  if (stored === false) return 'disattivato';
+  return BACKUP_FREQUENCIES.find((f) => f.value === stored)?.value ?? 'settimanale';
+}
+
+/** Giornaliero: un altro giorno di calendario (non 24 ore, altrimenti salterebbe dei giorni). */
+function tooSoon(frequency: Exclude<BackupFrequency, 'disattivato'>, last: number, now: Date): boolean {
+  if (frequency === 'giornaliero') return new Date(last).toDateString() === now.toDateString();
+  return now.getTime() - last < EVERY_DAYS[frequency] * DAY_MS;
+}
+
+/** Dopo tanti fallimenti di fila compare un avviso in Home. */
+export const AUTO_BACKUP_WARN_AFTER_FAILURES = 3;
+
 export interface AutoBackupInput {
   connected: boolean;
-  autoEnabled: boolean;
+  frequency: BackupFrequency;
   /** false prima del primo veicolo o del ripristino: un backup vuoto non serve a nessuno. */
   hasData: boolean;
   /** Ultimo backup su Drive riuscito (ISO 8601), o null. */
@@ -38,11 +65,11 @@ export type AutoBackupDecision =
 
 export function autoBackupDecision(input: AutoBackupInput): AutoBackupDecision {
   if (!input.connected) return 'non_collegato';
-  if (!input.autoEnabled) return 'disattivato';
+  if (input.frequency === 'disattivato') return 'disattivato';
   if (!input.hasData) return 'nessun_dato';
   if (input.lastDriveBackupAt) {
     const last = Date.parse(input.lastDriveBackupAt);
-    if (!Number.isNaN(last) && input.now.getTime() - last < AUTO_BACKUP_EVERY_DAYS * DAY_MS) return 'troppo_presto';
+    if (!Number.isNaN(last) && tooSoon(input.frequency, last, input.now)) return 'troppo_presto';
   }
   if (input.fingerprintAtLastBackup !== null && input.fingerprintAtLastBackup === input.currentFingerprint) {
     return 'nessuna_modifica';

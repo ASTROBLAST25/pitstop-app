@@ -7,15 +7,17 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
-import { AppText, Button, Card, Icon, Screen, SwitchRow } from '@/components/ui';
+import { AppText, Button, Card, Icon, ListRow, Screen, SwitchRow } from '@/components/ui';
 import { useDb } from '@/db/provider';
 import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
 import { useAppState } from '@/state/app-state';
+import { useLock } from '@/security/lock';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { BACKUP_FREQUENCIES, type BackupFrequency } from '@/backup/auto';
 import { driveFolderName } from '@/backup/drive';
 import { confirmAndRestore, errorMessage, formatInstant } from '@/backup/restore-ui';
 import {
@@ -41,6 +43,9 @@ export default function BackupScreen() {
   const [drive, setDrive] = useState<DriveState | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  // Con l'app bloccata nessuna finestra sopra la schermata di blocco.
+  const { locked } = useLock();
 
   const reload = useCallback(async () => {
     setLast({
@@ -157,8 +162,14 @@ export default function BackupScreen() {
     if (ok) await run('Scollego…', () => disconnect(db));
   };
 
-  const toggle = async (key: typeof SETTING_KEYS.driveAutoBackup | typeof SETTING_KEYS.driveWifiOnly, value: boolean) => {
-    await setSetting(db, key, value);
+  const toggleWifiOnly = async (value: boolean) => {
+    await setSetting(db, SETTING_KEYS.driveWifiOnly, value);
+    await reload();
+  };
+
+  const chooseFrequency = async (value: BackupFrequency) => {
+    setChoosing(false);
+    await setSetting(db, SETTING_KEYS.driveAutoBackup, value);
     await reload();
   };
 
@@ -251,17 +262,27 @@ export default function BackupScreen() {
             {onboardingDone ? (
               <>
                 <Button label="Backup su Drive ora" icon="cloud_upload" onPress={onDriveBackup} disabled={working} />
-                <SwitchRow
-                  label="Backup automatico"
-                  subtitle="Almeno ogni 7 giorni se i dati sono cambiati, anche ad app chiusa. Si tengono gli ultimi 10."
-                  checked={drive.autoEnabled}
-                  onToggle={() => toggle(SETTING_KEYS.driveAutoBackup, !drive.autoEnabled)}
-                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setChoosing(true)}
+                  android_ripple={{ color: palette.surfaceAlt }}
+                  style={styles.frequency}>
+                  <View style={styles.title}>
+                    <AppText style={styles.flex}>Backup automatico</AppText>
+                    <AppText variant="label">{BACKUP_FREQUENCIES.find((f) => f.value === drive.frequency)?.label}</AppText>
+                    <Icon name="chevron_right" color={palette.muted} />
+                  </View>
+                  <AppText variant="caption">
+                    {drive.frequency === 'disattivato'
+                      ? 'Nessuna copia automatica: usa «Backup su Drive ora».'
+                      : 'Solo se i dati sono cambiati, anche ad app chiusa. Si tengono gli ultimi 10.'}
+                  </AppText>
+                </Pressable>
                 <SwitchRow
                   label="Solo con il Wi-Fi"
                   subtitle="Il backup automatico aspetta il Wi-Fi."
                   checked={drive.wifiOnly}
-                  onToggle={() => toggle(SETTING_KEYS.driveWifiOnly, !drive.wifiOnly)}
+                  onToggle={() => toggleWifiOnly(!drive.wifiOnly)}
                 />
               </>
             ) : null}
@@ -283,6 +304,28 @@ export default function BackupScreen() {
           <AppText variant="caption">{busy ?? 'Backup automatico su Drive in corso…'}</AppText>
         </View>
       ) : null}
+
+      <Modal visible={choosing && !locked} transparent animationType="fade" onRequestClose={() => setChoosing(false)}>
+        <Pressable accessibilityLabel="Chiudi" style={styles.backdrop} onPress={() => setChoosing(false)}>
+          <Pressable onPress={() => undefined}>
+            <Card>
+              <AppText variant="subtitle">Backup automatico</AppText>
+              <View>
+                {BACKUP_FREQUENCIES.map((f) => (
+                  <ListRow
+                    key={f.value}
+                    title={f.label}
+                    selected={drive?.frequency === f.value}
+                    trailing={null}
+                    onPress={() => chooseFrequency(f.value)}
+                  />
+                ))}
+              </View>
+              <Button label="Annulla" variant="ghost" onPress={() => setChoosing(false)} />
+            </Card>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Screen>
   );
 }
@@ -290,6 +333,8 @@ export default function BackupScreen() {
 const styles = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   flex: { flex: 1 },
+  frequency: { paddingVertical: SPACING.sm, gap: 2 },
+  backdrop: { flex: 1, justifyContent: 'center', padding: SPACING.xl, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
   folderRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   busy: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, justifyContent: 'center' },
 });

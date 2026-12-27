@@ -419,13 +419,14 @@ export function ListRow({
   onPress?: () => void;
   disabled?: boolean;
   selected?: boolean;
-  /** L'icona in fondo alle righe che si toccano: la freccia, o il cestino se il tocco elimina. */
-  trailing?: IconName;
+  /** L'icona in fondo alle righe che si toccano: la freccia, il cestino se il tocco elimina, o nessuna. */
+  trailing?: IconName | null;
 }) {
   const palette = usePalette();
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={selected ? { selected: true } : undefined}
       disabled={disabled || !onPress}
       onPress={onPress}
       android_ripple={onPress ? { color: palette.surfaceAlt } : undefined}
@@ -443,7 +444,7 @@ export function ListRow({
       </View>
       {right ? <AppText variant="label">{right}</AppText> : null}
       {selected ? <Icon name="check" color={palette.primary} /> : null}
-      {onPress && !selected ? <Icon name={trailing} color={palette.muted} /> : null}
+      {onPress && !selected && trailing ? <Icon name={trailing} color={palette.muted} /> : null}
     </Pressable>
   );
 }

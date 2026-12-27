@@ -27,7 +27,10 @@ export const SETTING_KEYS = {
   /** Backup automatici su Drive falliti di fila e ultimo messaggio d'errore. */
   driveFailures: 'drive_failures',
   driveLastError: 'drive_last_error',
-  /** Interruttori del backup automatico (predefiniti: attivi). */
+  /**
+   * Backup automatico: la frequenza (P95; fino alla 1.6 era true/false, vedi parseBackupFrequency;
+   * predefinita: settimanale) e l'interruttore "Solo con il Wi-Fi" (predefinito: acceso).
+   */
   driveAutoBackup: 'drive_auto_backup',
   driveWifiOnly: 'drive_wifi_only',
   /** Cartella del telefono scelta per "Salva sul telefono" (indirizzo content:// di Android). */

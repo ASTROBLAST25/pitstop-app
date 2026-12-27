@@ -13,7 +13,7 @@ import { deleteSetting, getSetting, setSetting, SETTING_KEYS } from '@/db/settin
 import { now, nowTimestamp } from '@/domain/clock';
 import { requestReschedule } from '@/notifications/scheduler';
 
-import { autoBackupDecision } from './auto';
+import { autoBackupDecision, parseBackupFrequency, type BackupFrequency } from './auto';
 import { folderLabel } from './folder';
 import { BackupError, dataFingerprint } from './data';
 import { clearCacheBackups, createCacheBackup, performRestore, prepareRestore, type PreparedRestore } from './device-files';
@@ -164,7 +164,7 @@ export interface DriveState {
   configured: boolean;
   email: string | null;
   lastDriveBackupAt: string | null;
-  autoEnabled: boolean;
+  frequency: BackupFrequency;
   wifiOnly: boolean;
   failures: number;
   lastError: string | null;
@@ -175,7 +175,7 @@ export async function loadDriveState(db: Db): Promise<DriveState> {
     configured: isDriveConfigured(),
     email: await getSetting<string>(db, SETTING_KEYS.driveAccountEmail),
     lastDriveBackupAt: await getSetting<string>(db, SETTING_KEYS.lastDriveBackupAt),
-    autoEnabled: (await getSetting<boolean>(db, SETTING_KEYS.driveAutoBackup)) ?? true,
+    frequency: parseBackupFrequency(await getSetting<unknown>(db, SETTING_KEYS.driveAutoBackup)),
     wifiOnly: (await getSetting<boolean>(db, SETTING_KEYS.driveWifiOnly)) ?? true,
     failures: (await getSetting<number>(db, SETTING_KEYS.driveFailures)) ?? 0,
     lastError: await getSetting<string>(db, SETTING_KEYS.driveLastError),
@@ -286,7 +286,7 @@ export async function maybeAutoBackup(db: Db): Promise<boolean> {
   const vehicles = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM vehicles');
   const decision = autoBackupDecision({
     connected: state.email !== null,
-    autoEnabled: state.autoEnabled,
+    frequency: state.frequency,
     hasData: (vehicles?.n ?? 0) > 0,
     lastDriveBackupAt: state.lastDriveBackupAt,
     fingerprintAtLastBackup: await getSetting<string>(db, SETTING_KEYS.driveBackupFingerprint),

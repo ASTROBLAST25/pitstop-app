@@ -2,13 +2,20 @@
  * Quando parte il backup automatico su Drive (SPEC.md §9.4, P13) e quando compare l'avviso
  * "nessun backup da più di 30 giorni".
  */
-import { autoBackupDecision, describeBackupMoment, isBackupOld, isBackupRecent, type AutoBackupInput } from '../auto';
+import {
+  autoBackupDecision,
+  describeBackupMoment,
+  isBackupOld,
+  isBackupRecent,
+  parseBackupFrequency,
+  type AutoBackupInput,
+} from '../auto';
 
 const NOW = new Date('2026-12-07T10:00:00Z');
 
 const BASE: AutoBackupInput = {
   connected: true,
-  autoEnabled: true,
+  frequency: 'settimanale',
   hasData: true,
   lastDriveBackupAt: '2026-11-29T10:00:00Z', // 8 giorni fa
   fingerprintAtLastBackup: 'vecchia',
@@ -30,7 +37,7 @@ describe('backup automatico su Drive', () => {
 
   test('ogni condizione mancante lo ferma', () => {
     expect(autoBackupDecision({ ...BASE, connected: false })).toBe('non_collegato');
-    expect(autoBackupDecision({ ...BASE, autoEnabled: false })).toBe('disattivato');
+    expect(autoBackupDecision({ ...BASE, frequency: 'disattivato' })).toBe('disattivato');
     expect(autoBackupDecision({ ...BASE, hasData: false })).toBe('nessun_dato');
     expect(autoBackupDecision({ ...BASE, currentFingerprint: 'vecchia' })).toBe('nessuna_modifica');
     expect(autoBackupDecision({ ...BASE, onWifi: false })).toBe('serve_wifi');
@@ -42,6 +49,41 @@ describe('backup automatico su Drive', () => {
 
   test('mai fatto un backup su Drive: parte subito', () => {
     expect(autoBackupDecision({ ...BASE, lastDriveBackupAt: null, fingerprintAtLastBackup: null })).toBe('parti');
+  });
+});
+
+describe('frequenza del backup automatico (P95)', () => {
+  const local = (d: number, h: number) => new Date(2026, 11, d, h);
+  const daily = (last: Date, now: Date) =>
+    autoBackupDecision({ ...BASE, frequency: 'giornaliero', lastDriveBackupAt: last.toISOString(), now });
+
+  test('giornaliero: una volta per giorno di calendario, anche se non sono passate 24 ore', () => {
+    expect(daily(local(7, 8), local(7, 23))).toBe('troppo_presto');
+    expect(daily(local(7, 23), local(8, 1))).toBe('parti');
+    expect(daily(local(1, 10), local(8, 10))).toBe('parti');
+  });
+
+  test('mensile: 28 giorni', () => {
+    const monthly = (lastDriveBackupAt: string) => autoBackupDecision({ ...BASE, frequency: 'mensile', lastDriveBackupAt });
+    expect(monthly('2026-11-09T11:00:00Z')).toBe('troppo_presto');
+    expect(monthly('2026-11-09T10:00:00Z')).toBe('parti');
+  });
+
+  test('con dati invariati non parte, qualunque sia la frequenza', () => {
+    for (const frequency of ['giornaliero', 'settimanale', 'mensile'] as const) {
+      const input = { ...BASE, frequency, lastDriveBackupAt: '2026-10-01T10:00:00Z', currentFingerprint: 'vecchia' };
+      expect(autoBackupDecision(input)).toBe('nessuna_modifica');
+    }
+  });
+
+  test('il vecchio interruttore: spento resta disattivato, acceso o mai toccato diventa settimanale', () => {
+    expect(parseBackupFrequency(false)).toBe('disattivato');
+    expect(parseBackupFrequency(true)).toBe('settimanale');
+    expect(parseBackupFrequency(null)).toBe('settimanale');
+    expect(parseBackupFrequency('ogni tanto')).toBe('settimanale');
+    for (const value of ['disattivato', 'giornaliero', 'settimanale', 'mensile'] as const) {
+      expect(parseBackupFrequency(value)).toBe(value);
+    }
   });
 });
 
