@@ -75,7 +75,13 @@ export function FilterChips({
   if (options.length < 2 && !extra) return null;
   const allSelected = value === null && !extra?.selected;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel={label}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      // La fila arriva fino ai bordi dello schermo: si vede che continua.
+      style={styles.bleed}
+      contentContainerStyle={styles.chips}
+      accessibilityLabel={label}>
       <Chip label={allLabel} selected={allSelected} onPress={() => onChange(null)} />
       {options.map((option) => (
         <Chip key={option.value} label={option.label} selected={option.value === value} onPress={() => onChange(option.value)} />
@@ -204,7 +210,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: SPACING.sm },
-  chips: { gap: SPACING.sm },
+  bleed: { marginHorizontal: -SPACING.lg },
+  chips: { gap: SPACING.sm, paddingHorizontal: SPACING.lg },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

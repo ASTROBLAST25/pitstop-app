@@ -9,6 +9,9 @@
  * - Si va al campo segnato più in alto, solo se non si vede già. Gli errori di uno stesso
  *   salvataggio arrivano insieme: si aspetta il disegno e si misura una volta sola.
  * - Fuori da una `Screen` che scorre (finestre, schermate fisse) non succede niente.
+ *
+ * Con lo stesso scorritore `useRevealWhile` tiene in vista una casella con i suoi suggerimenti,
+ * anche quando la tastiera stringe la pagina.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView, View } from 'react-native';
@@ -28,6 +31,8 @@ interface ErrorScroller {
   remove: (field: FieldRef) => void;
   /** Scorre al campo segnato più in alto (al prossimo disegno). */
   scroll: () => void;
+  /** Il blocco da tenere in vista, anche quando cambia l'altezza della pagina; `null` per smettere. */
+  reveal: (block: FieldRef | null) => void;
 }
 
 const ErrorScrollContext = createContext<ErrorScroller | null>(null);
@@ -56,6 +61,7 @@ export function useErrorScroller() {
   const viewport = useRef({ offset: 0, height: 0 });
   const fields = useRef(new Set<FieldRef>());
   const scheduled = useRef(false);
+  const revealed = useRef<FieldRef | null>(null);
 
   const scroller = useMemo<ErrorScroller>(
     () => ({
@@ -64,6 +70,26 @@ export function useErrorScroller() {
       },
       remove: (field) => {
         fields.current.delete(field);
+      },
+      reveal: (block) => {
+        revealed.current = block;
+        if (!block) return;
+        requestAnimationFrame(() => {
+          const content = contentRef.current;
+          if (!content) return;
+          revealed.current?.current?.measureLayout(
+            content,
+            (_x: number, y: number, _width: number, blockHeight: number) => {
+              const { offset, height } = viewport.current;
+              const bottom = y + blockHeight;
+              if (bottom <= offset + height) return;
+              // Quanto basta per vederne il fondo, senza far uscire in alto l'etichetta.
+              const target = Math.min(bottom + MARGIN - height, y - MARGIN);
+              scrollRef.current?.scrollTo({ y: Math.max(0, target), animated: true });
+            },
+            () => {},
+          );
+        });
       },
       scroll: () => {
         if (scheduled.current) return;
@@ -94,8 +120,22 @@ export function useErrorScroller() {
   };
   const onLayout = (e: LayoutChangeEvent) => {
     viewport.current.height = e.nativeEvent.layout.height;
+    // La tastiera si è aperta o chiusa: il blocco da mostrare va ricontrollato.
+    scroller.reveal(revealed.current);
   };
   return { scroller, scrollRef, contentRef, onScroll, onLayout };
+}
+
+/** Finché `active`, tiene in vista il contenitore su cui si mette il riferimento. */
+export function useRevealWhile(active: boolean): FieldRef {
+  const ref = useRef<ViewNode>(null);
+  const scroller = useContext(ErrorScrollContext);
+  useEffect(() => {
+    if (!active || !scroller) return;
+    scroller.reveal(ref);
+    return () => scroller.reveal(null);
+  }, [active, scroller]);
+  return ref;
 }
 
 /** Per i campi: il riferimento da mettere sul loro contenitore. */

@@ -72,12 +72,14 @@ export default function KmHistoryScreen() {
   const shown = chartReadings(readings, range, today(), flagged);
   const years = kmByYear(readings);
   const readingYears = [...new Set(readings.map((r) => r.date.slice(0, 4)))].sort().reverse();
+  // Si può scegliere anche un anno senza letture ma con km stimati.
+  const chipYears = [...new Set([...readingYears, ...years.map((y) => y.year)])].sort().reverse();
   const activeYear =
     year === undefined
-      ? readingYears.length > 1
+      ? chipYears.length > 1
         ? readingYears[0]
         : null
-      : year !== null && readingYears.includes(year)
+      : year !== null && chipYears.includes(year)
         ? year
         : null;
   const list = sortReadings(readings)
@@ -121,11 +123,11 @@ export default function KmHistoryScreen() {
         </View>
       ) : null}
 
-      {readingYears.length > 1 ? (
+      {chipYears.length > 1 ? (
         <FilterChips
           label="Anno"
           allLabel="Tutti gli anni"
-          options={readingYears.map((y) => ({ value: y, label: y }))}
+          options={chipYears.map((y) => ({ value: y, label: y }))}
           value={activeYear}
           onChange={setYear}
         />

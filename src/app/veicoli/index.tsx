@@ -17,6 +17,7 @@ function VehicleRow({ vehicle }: { vehicle: VehicleWithKm }) {
     <ListRow
       leading={<VehicleAvatar photoFile={vehicle.photoFile} size={36} icon={vehicle.archived ? 'inventory_2' : 'directions_car'} />}
       title={vehicle.name}
+      titleLines={2}
       subtitle={[vehicleDescription(vehicle), vehicle.plate].filter(Boolean).join(' · ')}
       right={vehicle.currentKm !== null ? formatKm(vehicle.currentKm) : undefined}
       onPress={() => router.push({ pathname: '/veicoli/[id]', params: { id: vehicle.id } })}
@@ -34,7 +35,7 @@ export default function VehiclesScreen() {
       <Button label="Aggiungi auto" icon="add" onPress={() => router.push('/veicoli/nuovo')} />
 
       <View>
-        <SectionTitle>Attivi</SectionTitle>
+        <SectionTitle>Attive</SectionTitle>
         {active.length === 0 ? <AppText variant="caption">Nessuna auto attiva.</AppText> : null}
         {active.map((v) => (
           <VehicleRow key={v.id} vehicle={v} />
@@ -44,7 +45,10 @@ export default function VehiclesScreen() {
       {archived.length > 0 ? (
         <View>
           <SectionTitle>Archiviate</SectionTitle>
-          <AppText variant="caption">Storico conservato; non compaiono nel selettore e non danno avvisi.</AppText>
+          <AppText variant="caption">
+            Storico conservato; non compaiono nel selettore e non danno avvisi. Per rivederlo, tocca l&apos;auto e scegli
+            «Ripristina auto».
+          </AppText>
           {archived.map((v) => (
             <VehicleRow key={v.id} vehicle={v} />
           ))}

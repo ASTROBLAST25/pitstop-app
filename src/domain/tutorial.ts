@@ -24,7 +24,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     tab: 'scadenze',
     target: 'prossima',
-    text: "Qui c'è la cosa più urgente. Quando l'hai fatta, segnala come fatta: PitStop calcola la volta dopo.",
+    text: "In cima c'è la scadenza più urgente. Quando l'hai fatta, segnala come fatta: PitStop calcola quando tocca di nuovo.",
   },
   { tab: 'scadenze', target: 'aggiungi', text: 'Da qui aggiungi bollo, assicurazione, gomme e altro.' },
   { tab: 'rifornimenti', target: 'aggiungi', text: "Segna ogni pieno: vedi quanto consuma l'auto." },

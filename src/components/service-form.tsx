@@ -95,6 +95,7 @@ import { DocumentRow } from './document-row';
 import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
 import { RepeatReminder } from './repeat-reminder';
+import { useRevealWhile } from './scroll-to-error';
 import { dueThisTime, type TagliandoContext } from './tagliando-plans';
 import { AppText, Button, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -518,6 +519,7 @@ export function ServiceForm(props: Props) {
   };
 
   const suggestions = workshopFocused ? filterWorkshopSuggestions(workshops, draft.workshop) : [];
+  const workshopRef = useRevealWhile(suggestions.length > 0);
 
   if (selection === null) {
     return <AppText variant="caption">Carico i lavori…</AppText>;
@@ -614,7 +616,7 @@ export function ServiceForm(props: Props) {
       </Card>
 
       <Card style={{ gap: SPACING.lg }}>
-        <View style={{ gap: SPACING.sm }}>
+        <View ref={workshopRef} collapsable={false} style={{ gap: SPACING.sm }}>
           <TextField
             label="Officina"
             value={draft.workshop}
@@ -622,6 +624,9 @@ export function ServiceForm(props: Props) {
               setWorkshopFocused(true);
               update('workshop', t);
             }}
+            // I suggerimenti compaiono appena si entra nella casella.
+            onFocus={() => setWorkshopFocused(true)}
+            onBlur={() => setWorkshopFocused(false)}
             error={errors.workshop}
             autoCapitalize="words"
             maxLength={60}
@@ -755,6 +760,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
+    // Alti abbastanza da toccarli con il dito.
+    minHeight: 44,
+    justifyContent: 'center',
   },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, paddingTop: SPACING.sm },
   photoButtons: { flexDirection: 'row', gap: SPACING.sm },

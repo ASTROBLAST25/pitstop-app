@@ -202,7 +202,11 @@ export default function EditTagliandoScreen() {
             <CheckRow
               key={p.id}
               label={p.name}
-              subtitle={ticked.has(p.id) ? 'a ogni tagliando' : describeInterval(p)}
+              subtitle={
+                ticked.has(p.id)
+                  ? 'a ogni tagliando'
+                  : `${describeInterval(p)} · ${p.serviceSlot === 'parte' ? 'a parte' : 'se serve'}`
+              }
               checked={ticked.has(p.id)}
               onToggle={() => toggle(p.id)}
             />

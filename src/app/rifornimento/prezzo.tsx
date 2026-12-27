@@ -134,10 +134,8 @@ export default function FuelPriceScreen() {
             )}
             <View style={[styles.selected, { backgroundColor: palette.surfaceAlt }]}>
               <AppText variant="label">{`${formatDate(selected.date)} · ${formatMilliPerLiter(selected.milli)}`}</AppText>
-              <AppText variant="caption">
-                {selected.station ? selected.station : 'Distributore non scritto'}
-                {points.length > 1 ? ' · tocca un altro punto per vederlo' : ''}
-              </AppText>
+              <AppText variant="caption">{selected.station ? selected.station : 'Distributore non scritto'}</AppText>
+              {points.length > 1 ? <AppText variant="caption">Tocca un altro punto per vedere quel rifornimento.</AppText> : null}
             </View>
             {points.length > 1 ? (
               <View style={styles.extremes}>

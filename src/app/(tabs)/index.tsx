@@ -132,6 +132,8 @@ export default function HomeScreen() {
   const others = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
   const noPlansYet = dues !== null && dues.plans.length + dues.inactivePlans.length === 0;
   const undated = dues && dues.incompleteCount > 0 ? undatedText(dues.undated) : null;
+  // Auto senza niente: basta l'avviso «Nessuna scadenza», senza il riquadro vuoto che ripete la cosa.
+  const nothingYet = noPlansYet && dues?.next.length === 0;
   const kmStale = !!dues && dues.kmStale && dues.lastReadingDate !== null;
 
   return (
@@ -259,31 +261,33 @@ export default function HomeScreen() {
       ) : null}
       {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="home" /> : null}
 
-      <Card>
-        <View style={styles.cardTitle}>
-          <Icon name="event" color={palette.textSecondary} />
-          <AppText variant="subtitle" style={styles.flex}>
-            Prossime scadenze
-          </AppText>
-        </View>
-        {dues === null ? null : dues.next.length === 0 ? (
-          <AppText color={palette.textSecondary}>
-            {undated
-              ? 'Nessuna scadenza con una data. Tocca «Completa» qui sopra per inserire le date.'
-              : 'Nessuna scadenza con una data. Aggiungile dalla scheda Scadenze con il pulsante «+».'}
-          </AppText>
-        ) : (
-          dues.next.map((due) => (
-            <DueLine
-              key={`${due.kind}-${due.id}`}
-              due={due}
-              today={dues.today}
-              onPress={() => openDue(due, selectedVehicle.id)}
-            />
-          ))
-        )}
-        <Button label={dues ? allDuesLabel(dues) : 'Tutte le scadenze'} variant="ghost" onPress={() => router.push('/scadenze')} />
-      </Card>
+      {nothingYet ? null : (
+        <Card>
+          <View style={styles.cardTitle}>
+            <Icon name="event" color={palette.textSecondary} />
+            <AppText variant="subtitle" style={styles.flex}>
+              Prossime scadenze
+            </AppText>
+          </View>
+          {dues === null ? null : dues.next.length === 0 ? (
+            <AppText color={palette.textSecondary}>
+              {undated
+                ? 'Nessuna scadenza con una data. Tocca «Completa» qui sopra per inserire le date.'
+                : 'Nessuna scadenza con una data. Aggiungile dalla scheda Scadenze con il pulsante «+».'}
+            </AppText>
+          ) : (
+            dues.next.map((due) => (
+              <DueLine
+                key={`${due.kind}-${due.id}`}
+                due={due}
+                today={dues.today}
+                onPress={() => openDue(due, selectedVehicle.id)}
+              />
+            ))
+          )}
+          <Button label={dues ? allDuesLabel(dues) : 'Tutte le scadenze'} variant="ghost" onPress={() => router.push('/scadenze')} />
+        </Card>
+      )}
 
       {others.length > 0 ? (
         <View>

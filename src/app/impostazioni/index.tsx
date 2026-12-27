@@ -71,7 +71,7 @@ export default function SettingsScreen() {
 
       <View>
         <SectionTitle>App</SectionTitle>
-        <ListRow icon="info" title="Informazioni" onPress={() => router.push('/impostazioni/informazioni')} />
+        <ListRow icon="info" title="Informazioni" subtitle="Versione, novità, tutorial e feedback" onPress={() => router.push('/impostazioni/informazioni')} />
         {__DEV__ ? (
           <ListRow
             icon="construction"

@@ -24,6 +24,7 @@ export default function VehicleSelectorScreen() {
             key={v.id}
             leading={<VehicleAvatar photoFile={v.photoFile} size={36} />}
             title={v.name}
+            titleLines={2}
             subtitle={[vehicleDescription(v), v.plate].filter(Boolean).join(' · ')}
             right={v.currentKm !== null ? formatKm(v.currentKm) : undefined}
             selected={v.id === selectedVehicleId}

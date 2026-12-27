@@ -28,6 +28,8 @@ export default function NewDeadlineChoiceScreen() {
   const palette = usePalette();
   const { selectedVehicle, vehicles } = useAppState();
   const [items, setItems] = useState<CatalogItem[] | null>(null);
+  // Se qualcosa è nascosto perché l'auto l'ha già, si dice.
+  const [hidden, setHidden] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -37,7 +39,9 @@ export default function NewDeadlineChoiceScreen() {
         .then(([plans, openDeadlines]) => {
           if (!active) return;
           const all = newDeadlineCatalog({ fuel: selectedVehicle.fuelType, parts: selectedVehicle, openDeadlines, plans });
-          setItems(all.filter((i) => i.existing === null));
+          const missing = all.filter((i) => i.existing === null);
+          setItems(missing);
+          setHidden(missing.length < all.length);
         })
         .catch(() => active && setItems([]));
       return () => {
@@ -64,6 +68,7 @@ export default function NewDeadlineChoiceScreen() {
             Questa auto ha già tutte quelle in lista. Per una cosa diversa usa «Altro…».
           </AppText>
         ) : null}
+        {items.length > 0 && hidden ? <AppText variant="caption">Quelle che questa auto ha già non compaiono.</AppText> : null}
         {items.map((item) => (
           <Pressable
             key={item.key}

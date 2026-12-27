@@ -122,6 +122,38 @@ export function jobsFound(query: string, title: string, jobNames: readonly strin
   return (all.length > 0 ? all : candidates.filter((j) => words.some((w) => j.n.includes(w)))).map((j) => j.name);
 }
 
+/**
+ * Il pezzo di nota in cui sta la parola cercata, da scrivere sotto il risultato («Nota: …»). Solo
+ * se quella parola non si legge già in quello che la riga mostra (`shown`).
+ */
+export function noteSnippet(
+  query: string,
+  notes: string | null,
+  shown: readonly (string | null | undefined)[],
+  around = 30,
+): string | null {
+  if (!notes) return null;
+  const visible = normalizeSearch(shown.filter((t): t is string => !!t).join('\n'));
+  const text = notes.replace(/\s+/g, ' ').trim();
+  // normalizeSearch non cambia la lunghezza: le posizioni valgono anche per il testo originale.
+  const haystack = normalizeSearch(text);
+  const word = searchWords(query).find((w) => !visible.includes(w) && haystack.includes(w));
+  if (!word) return null;
+  const at = haystack.indexOf(word);
+  let start = Math.max(0, at - around);
+  let end = Math.min(text.length, at + word.length + around);
+  // Le parole ai bordi non si tagliano a metà.
+  if (start > 0) {
+    const space = text.indexOf(' ', start - 1);
+    if (space !== -1 && space < at) start = space + 1;
+  }
+  if (end < text.length) {
+    const space = text.lastIndexOf(' ', end);
+    if (space >= at + word.length) end = space;
+  }
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+}
+
 /* ---------- Rifornimenti ---------- */
 
 export interface FuelFilters {

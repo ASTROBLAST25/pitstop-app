@@ -86,7 +86,7 @@ export default function DriveBackupsScreen() {
               key={b.id}
               icon="cloud_download"
               title={formatInstant(b.createdTime)}
-              subtitle={`${b.name} · ${formatSize(b.sizeBytes)}`}
+              subtitle={formatSize(b.sizeBytes)}
               onPress={working ? undefined : () => choose(b)}
             />
           ))}

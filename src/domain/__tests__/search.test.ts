@@ -9,6 +9,7 @@ import {
   matchesSearch,
   NO_FUEL_FILTERS,
   NO_SERVICE_FILTERS,
+  noteSnippet,
   normalizePeriod,
   normalizeSearch,
   periodLabel,
@@ -130,5 +131,27 @@ describe('filtri dei rifornimenti', () => {
     expect(ids(filterFuel(entries, { ...NO_FUEL_FILTERS, year: '2026', fuel: 'gpl' }))).toEqual(['c']);
     expect(fuelFiltersActive(NO_FUEL_FILTERS)).toBe(false);
     expect(fuelFiltersActive({ ...NO_FUEL_FILTERS, fuel: 'gpl' })).toBe(true);
+  });
+});
+
+describe('noteSnippet', () => {
+  const notes = 'Cambiate le pastiglie anteriori, controllare i dischi al prossimo giro';
+
+  it('mostra il pezzo di nota con la parola cercata', () => {
+    expect(noteSnippet('dischi', notes, ['Tagliando'], 15)).toBe('…controllare i dischi al prossimo…');
+  });
+
+  it('niente se la parola si legge già nella riga', () => {
+    expect(noteSnippet('dischi', notes, ['Dischi freni'])).toBeNull();
+  });
+
+  it('niente senza ricerca, senza note o se la parola non è nelle note', () => {
+    expect(noteSnippet('', notes, [])).toBeNull();
+    expect(noteSnippet('dischi', null, [])).toBeNull();
+    expect(noteSnippet('cinghia', notes, [])).toBeNull();
+  });
+
+  it('nota corta: intera, senza puntini, anche con accenti e a capo', () => {
+    expect(noteSnippet('perche', 'Perché\nrumore', [])).toBe('Perché rumore');
   });
 });

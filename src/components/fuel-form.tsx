@@ -41,6 +41,7 @@ import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
+import { useRevealWhile } from './scroll-to-error';
 import { AppText, Card, CheckRow, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
 
@@ -195,6 +196,7 @@ export function FuelForm(props: Props) {
   const lastKmHint =
     props.mode === 'create' && lastKm ? ` Ultimo dato: ${formatKm(lastKm.km)} ${withArticle('il', lastKm.date)}.` : '';
   const suggestions = stationFocused ? filterWorkshopSuggestions(stations, draft.station) : [];
+  const stationRef = useRevealWhile(suggestions.length > 0);
 
   return (
     <View style={{ gap: SPACING.lg }}>
@@ -275,7 +277,7 @@ export function FuelForm(props: Props) {
       </Card>
 
       <Card style={{ gap: SPACING.lg }}>
-        <View style={{ gap: SPACING.sm }}>
+        <View ref={stationRef} collapsable={false} style={{ gap: SPACING.sm }}>
           <TextField
             label="Distributore"
             value={draft.station}
@@ -283,6 +285,9 @@ export function FuelForm(props: Props) {
               setStationFocused(true);
               update('station', t);
             }}
+            // I suggerimenti compaiono appena si entra nella casella.
+            onFocus={() => setStationFocused(true)}
+            onBlur={() => setStationFocused(false)}
             error={errors.station}
             autoCapitalize="words"
             maxLength={60}
@@ -332,5 +337,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
+    // Alti abbastanza da toccarli con il dito.
+    minHeight: 44,
+    justifyContent: 'center',
   },
 });

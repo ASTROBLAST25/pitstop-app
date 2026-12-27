@@ -40,7 +40,7 @@ export function DocumentRow({
         style={styles.main}>
         <Icon name={missing ? 'draft' : kind === 'pdf' ? 'picture_as_pdf' : 'image'} color={missing ? palette.muted : palette.primary} />
         <View style={styles.text}>
-          <AppText numberOfLines={1}>
+          <AppText numberOfLines={2}>
             {name}
           </AppText>
           <AppText variant="caption">{detail}</AppText>

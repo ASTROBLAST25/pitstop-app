@@ -22,15 +22,14 @@ import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+// Corte apposta: il promemoria dei km e il controllo del mese sono già spiegati nei loro interruttori.
 const RULES = [
-  'Scadenze a data (revisione, assicurazione, bollo, lavori a tempo): 30 giorni prima, 7 giorni prima e il giorno stesso.',
-  'Scadenze che si ripetono ogni 1 o 2 mesi (es. assicurazione pagata a rate mensili): 7 giorni prima e il giorno stesso.',
-  'Lavori a km: quando mancano circa 2.000 km e quando forse li hai raggiunti, secondo la tua media.',
-  'Tagliando: un solo avviso per tutto il tagliando. I lavori che si fanno al tagliando (olio, filtri, controllo freni…) non avvisano da soli, a meno che scadano prima del tagliando.',
-  'Scadenze superate: un promemoria ogni 7 giorni, finché non le segni come fatte.',
-  'Km non aggiornati da 30 giorni (se il promemoria è acceso qui sopra): un promemoria, poi ogni 30 giorni. Toccandolo si apre «Aggiorna km».',
-  'Controllo del mese, se lo accendi qui sopra: il primo sabato di ogni mese.',
-  'Al massimo una notifica al giorno: se gli avvisi sono più di uno, arrivano tutti insieme.',
+  'A data (revisione, bollo…): 30 e 7 giorni prima, e il giorno stesso.',
+  'Ogni 1 o 2 mesi (es. rate): 7 giorni prima e il giorno stesso.',
+  'A km: quando mancano circa 2.000 km e quando forse li hai raggiunti, secondo la tua media.',
+  'Tagliando: un solo avviso. I suoi lavori avvisano da soli solo se scadono prima.',
+  'Scadute: ogni 7 giorni, finché non le segni come fatte.',
+  'Al massimo una notifica al giorno, con tutti gli avvisi insieme.',
 ];
 
 export default function NotificationsScreen() {
@@ -163,11 +162,22 @@ export default function NotificationsScreen() {
       </Card>
 
       <Card style={{ gap: SPACING.sm }}>
+        <AppText variant="subtitle">Quando arrivano gli avvisi</AppText>
+        {RULES.map((rule) => (
+          <View key={rule} style={styles.bullet}>
+            <AppText color={palette.textSecondary}>•</AppText>
+            <AppText style={styles.flex}>{rule}</AppText>
+          </View>
+        ))}
+        <AppText variant="caption">Senza data non arrivano avvisi: li vedi solo nell&apos;app.</AppText>
+      </Card>
+
+      <Card style={{ gap: SPACING.sm }}>
         <AppText variant="subtitle">Promemoria dei km</AppText>
         {kmReminder !== null ? (
           <SwitchRow
             label="Ricordami di aggiornare i km"
-            subtitle="Se non inserisci i km di un'auto da 30 giorni, un avviso; toccandolo si apre «Aggiorna km». Solo per le auto con lavori a km."
+            subtitle="Se non inserisci i km di un'auto da 30 giorni, un avviso, poi ogni 30 giorni; toccandolo si apre «Aggiorna km». Solo per le auto con lavori a km."
             checked={kmReminder}
             onToggle={toggleKmReminder}
           />
@@ -204,17 +214,6 @@ export default function NotificationsScreen() {
       </Card>
 
       <Button label="Invia notifica di prova" icon="send" variant="secondary" onPress={sendTest} />
-
-      <Card style={{ gap: SPACING.sm }}>
-        <AppText variant="subtitle">Quando arrivano gli avvisi</AppText>
-        {RULES.map((rule) => (
-          <View key={rule} style={styles.bullet}>
-            <AppText color={palette.textSecondary}>•</AppText>
-            <AppText style={styles.flex}>{rule}</AppText>
-          </View>
-        ))}
-        <AppText variant="caption">Lavori e scadenze senza data non mandano avvisi: compaiono solo nell&apos;app.</AppText>
-      </Card>
 
       <Card style={{ gap: SPACING.sm }}>
         <AppText variant="subtitle">Se le notifiche non arrivano</AppText>

@@ -20,6 +20,7 @@ import {
   filterServices,
   jobsFound,
   NO_SERVICE_FILTERS,
+  noteSnippet,
   periodLabel,
   serviceFilterCategory,
   serviceFiltersActive,
@@ -133,7 +134,11 @@ export default function InterventionsScreen() {
             </AppText>
           </View>
         )}
-        renderItem={({ item }) => <ServiceRow item={item} found={jobsFound(active.query, item.title, item.jobNames)} />}
+        renderItem={({ item }) => {
+          const found = jobsFound(active.query, item.title, item.jobNames);
+          const note = noteSnippet(active.query, item.notes, [item.title, item.workshop, ...found]);
+          return <ServiceRow item={item} found={found} note={note} />;
+        }}
         ListEmptyComponent={
           <View style={styles.emptyList}>
             <Icon name="build" size={48} color={palette.muted} />
@@ -163,7 +168,7 @@ function countAndCost(list: readonly ServiceListItem[]): string {
   return `${count} · ${formatEuro(list.reduce((sum, r) => sum + (r.costCents ?? 0), 0))}`;
 }
 
-function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] }) {
+function ServiceRow({ item, found, note }: { item: ServiceListItem; found: string[]; note: string | null }) {
   const palette = usePalette();
   const details = [formatDate(item.date), formatKm(item.km), item.workshop].filter(Boolean).join(' · ');
   // Trovato per un lavoro spuntato (v1.1): si dice quale, perché il titolo non lo mostra.
@@ -173,13 +178,13 @@ function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] })
       accessibilityRole="button"
       accessibilityLabel={`${item.title}, ${details}${item.costCents !== null ? `, ${formatEuro(item.costCents)}` : ''}${
         item.photoCount > 0 ? `, ${item.photoCount} foto` : ''
-      }${item.documentCount > 0 ? `, ${item.documentCount} file` : ''}${foundText ? `. ${foundText}` : ''}`}
+      }${item.documentCount > 0 ? `, ${item.documentCount} file` : ''}${foundText ? `. ${foundText}` : ''}${note ? `. Nota: ${note}` : ''}`}
       onPress={() => router.push({ pathname: '/intervento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
       <CategoryBubble category={item.category} />
       <View style={styles.rowText}>
-        <AppText numberOfLines={1}>{item.title}</AppText>
+        <AppText numberOfLines={2}>{item.title}</AppText>
         <AppText variant="caption" numberOfLines={1}>
           {`${formatDate(item.date)} · ${formatKm(item.km)}`}
         </AppText>
@@ -192,6 +197,11 @@ function ServiceRow({ item, found }: { item: ServiceListItem; found: string[] })
         {foundText ? (
           <AppText variant="caption" color={palette.primary} numberOfLines={2}>
             {foundText}
+          </AppText>
+        ) : null}
+        {note ? (
+          <AppText variant="caption" color={palette.primary} numberOfLines={2}>
+            {`Nota: ${note}`}
           </AppText>
         ) : null}
       </View>

@@ -39,7 +39,7 @@ import {
   type FuelSummary,
 } from '@/domain/fuel';
 import { formatDate, formatEuro, formatKm, groupThousands } from '@/domain/format';
-import { filterFuel, fuelFiltersActive, NO_FUEL_FILTERS, type FuelFilters } from '@/domain/search';
+import { filterFuel, fuelFiltersActive, NO_FUEL_FILTERS, noteSnippet, type FuelFilters } from '@/domain/search';
 import { useAppState } from '@/state/app-state';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -188,6 +188,7 @@ export default function FuelScreen() {
         }}
         renderItem={({ item }) => (
           <FuelRow
+            note={noteSnippet(active.query, item.notes, [item.station])}
             item={item}
             segment={segmentByEnd.get(item.id) ?? null}
             noConsumption={segmentByEnd.has(item.id) ? null : missingConsumptionReason(entries, item.id)}
@@ -273,10 +274,12 @@ function FuelRow({
   item,
   segment,
   noConsumption,
+  note,
 }: {
   item: FuelEntry;
   segment: ConsumptionSegment | null;
   noConsumption: string | null;
+  note: string | null;
 }) {
   const palette = usePalette();
   const title = `${FUEL_KIND_LABELS[item.fuel]} · ${formatLiters(item.litersCl)} · ${item.isFull ? 'pieno' : 'parziale'}`;
@@ -286,7 +289,7 @@ function FuelRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${details}, ${formatEuro(item.totalCents)}, ${price}${consumption ? `, consumo ${consumption}` : noConsumption ? `, ${noConsumption}` : ''}`}
+      accessibilityLabel={`${title}, ${details}, ${formatEuro(item.totalCents)}, ${price}${consumption ? `, consumo ${consumption}` : noConsumption ? `, ${noConsumption}` : ''}${note ? `. Nota: ${note}` : ''}`}
       onPress={() => router.push({ pathname: '/rifornimento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
@@ -303,6 +306,11 @@ function FuelRow({
         ) : noConsumption ? (
           <AppText variant="caption" numberOfLines={1}>
             {noConsumption}
+          </AppText>
+        ) : null}
+        {note ? (
+          <AppText variant="caption" color={palette.primary} numberOfLines={2}>
+            {`Nota: ${note}`}
           </AppText>
         ) : null}
       </View>

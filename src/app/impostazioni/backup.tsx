@@ -206,6 +206,10 @@ export default function BackupScreen() {
             </View>
           ) : null}
           <Button label="Crea backup e condividi" icon="share" variant="secondary" onPress={onShare} disabled={working} />
+          <AppText variant="caption">
+            Con «Crea backup e condividi» la data dell&apos;ultimo backup non cambia: l&apos;app non può sapere se il file è
+            stato salvato davvero.
+          </AppText>
         </Card>
       ) : (
         <Card>
@@ -224,10 +228,13 @@ export default function BackupScreen() {
             Ripristino
           </AppText>
         </View>
-        <AppText variant="caption">
-          Il ripristino sostituisce tutti i dati attuali con quelli del backup e non si può annullare. Solo se si
-          interrompe o dà errore, tornano da soli i dati di prima.
-        </AppText>
+        {/* Al primo avvio non ci sono dati da sostituire. */}
+        {onboardingDone ? (
+          <AppText variant="caption">
+            Il ripristino sostituisce tutti i dati attuali con quelli del backup e non si può annullare. Solo se si
+            interrompe o dà errore, tornano da soli i dati di prima.
+          </AppText>
+        ) : null}
         <Button label="Ripristina da file" icon="folder_open" variant="secondary" onPress={onRestoreFromFile} disabled={working} />
       </Card>
 

@@ -151,6 +151,11 @@ export function JobPicker({
         />
         {checked && job.children.length > 0 ? (
           <View style={[styles.children, { borderLeftColor: palette.border }]}>
+            {job.category === 'tagliando' ? (
+              <AppText variant="caption" style={styles.childrenHint}>
+                Togli la spunta a quello che non è stato fatto.
+              </AppText>
+            ) : null}
             {job.children.map((plan) => (
               <JobRow
                 key={plan.id}
@@ -208,6 +213,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   indent: { paddingLeft: SPACING.md },
   children: { marginLeft: 11, borderLeftWidth: 2, marginBottom: SPACING.xs },
+  childrenHint: { paddingLeft: SPACING.md, paddingTop: SPACING.xs },
   extra: { paddingLeft: SPACING.md, paddingBottom: SPACING.sm },
   more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, minHeight: 44 },
   moreText: { fontWeight: '600' },

@@ -284,10 +284,14 @@ export function TextField({
   maxLength,
   multiline = false,
   required = false,
+  onFocus,
+  onBlur,
 }: {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   error?: string;
   hint?: string;
   placeholder?: string;
@@ -306,6 +310,8 @@ export function TextField({
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         placeholderTextColor={palette.muted}
         keyboardType={keyboardType}
@@ -415,8 +421,11 @@ export function ListRow({
   disabled = false,
   selected = false,
   trailing = 'chevron_right',
+  titleLines = 1,
 }: {
   title: string;
+  /** Righe concesse al titolo: 2 dove è un nome scelto dall'utente (es. l'auto). */
+  titleLines?: number;
   subtitle?: string;
   right?: string;
   icon?: IconName;
@@ -439,7 +448,7 @@ export function ListRow({
       style={[styles.row, { borderBottomColor: palette.border, opacity: disabled ? 0.5 : 1 }]}>
       {leading ?? (icon ? <Icon name={icon} color={palette.textSecondary} /> : null)}
       <View style={styles.rowText}>
-        <AppText variant="body" numberOfLines={1}>
+        <AppText variant="body" numberOfLines={titleLines}>
           {title}
         </AppText>
         {subtitle ? (

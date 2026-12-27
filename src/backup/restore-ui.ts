@@ -3,6 +3,7 @@
  */
 import { confirm, notify } from '@/components/confirm';
 import type { Db } from '@/db/database';
+import { getSetting, SETTING_KEYS } from '@/db/settings';
 
 import { RestoreFailedError } from './device-files';
 import { BackupError, DriveError, restore, type PreparedRestore } from './service';
@@ -30,9 +31,13 @@ export function errorMessage(error: unknown): string {
  * @returns true se il ripristino è andato a buon fine
  */
 export async function confirmAndRestore(db: Db, prepared: PreparedRestore, refresh: () => Promise<void>): Promise<boolean> {
+  // Al primo avvio non ci sono dati da sostituire: si mostra solo il contenuto del backup.
+  const hasData = (await getSetting<boolean>(db, SETTING_KEYS.onboardingDone)) === true;
   const ok = await confirm(
     'Ripristinare questo backup?',
-    `${prepared.summary}\n\nI dati attuali verranno sostituiti e non potrai tornare indietro: controlla che sia il backup giusto. Se il ripristino si interrompe o dà errore, tornano da soli i dati di prima.`,
+    hasData
+      ? `${prepared.summary}\n\nI dati attuali verranno sostituiti e non potrai tornare indietro: controlla che sia il backup giusto. Se il ripristino si interrompe o dà errore, tornano da soli i dati di prima.`
+      : prepared.summary,
     { confirmLabel: 'Ripristina', destructive: true },
   );
   if (!ok) {
