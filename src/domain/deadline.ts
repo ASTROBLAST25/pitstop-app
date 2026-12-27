@@ -154,6 +154,15 @@ export function validateDeadlineDraft(draft: DeadlineDraft, options: { today: Is
   };
 }
 
+/**
+ * Il bollo è quasi sempre uguale: «Segna come pagato» propone l'ultimo importo scritto (scelta dell'utente
+ * del 27/12/2026). `history` va dalla più recente; le voci senza importo si saltano.
+ */
+export function lastBolloAmount(history: readonly AdminDeadline[]): string | null {
+  const paid = history.find((d) => d.type === 'bollo' && (d.amountCents ?? 0) > 0);
+  return paid ? (paid.amountCents! / 100).toFixed(2).replace('.', ',') : null;
+}
+
 /** Modulo "Segna come pagata/fatta". */
 export interface DoneDraft {
   doneDate: IsoDate | null;

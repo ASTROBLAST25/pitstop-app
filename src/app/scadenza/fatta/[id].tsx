@@ -3,6 +3,7 @@
  * - Assicurazione, bollo, altro: scadenza precedente + ricorrenza (non la data di pagamento).
  * - Revisione: fine del mese, 24 mesi dopo la data in cui è stata fatta.
  * - Serbatoio GPL: 10 anni dopo la data del nuovo collaudo.
+ * Il bollo propone anche l'importo dell'ultima volta (27/12/2026), modificabile.
  * La data proposta resta modificabile; cambiando la data sopra viene ricalcolata,
  * finché l'utente non la cambia a mano.
  * Dopo il salvataggio (v1.1, scelta dell'utente del 09/12/2026) un avviso dice la prossima scadenza
@@ -18,7 +19,7 @@ import { View } from 'react-native';
 import { confirm, notify, notifyCheckData, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { AppText, Card, SaveButton, Screen, TextField } from '@/components/ui';
-import { getDeadline, markDeadlineDone } from '@/db/deadlines';
+import { getDeadline, listDeadlineHistory, markDeadlineDone } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
 import { checkServiceKm, markDoneWithService } from '@/db/services';
 import { today, type IsoDate } from '@/domain/clock';
@@ -26,6 +27,7 @@ import {
   deadlineTitle,
   DONE_DATE_LABELS,
   doneVerb,
+  lastBolloAmount,
   validateDoneDraft,
   validateDoneKm,
   type AdminDeadline,
@@ -51,6 +53,8 @@ export default function MarkDoneScreen() {
   // Revisione e serbatoio GPL: i km per l'intervento che si crea insieme (P82).
   const [kmText, setKmText] = useState('');
   const [kmError, setKmError] = useState<string | undefined>(undefined);
+  // Bollo: l'importo dell'ultima volta, già scritto nel campo.
+  const [proposed, setProposed] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof DoneDraft, string>>>({});
   const [saving, setSaving] = useState(false);
   // "Uscire senza salvare?" se l'utente ha scritto qualcosa (v1.1).
@@ -59,17 +63,20 @@ export default function MarkDoneScreen() {
 
   useEffect(() => {
     let active = true;
-    getDeadline(db, id).then((found) => {
+    getDeadline(db, id).then(async (found) => {
       if (!active) return;
       if (!found || found.status !== 'aperta') {
         setMissing(true);
         return;
       }
+      const last = found.type === 'bollo' ? lastBolloAmount(await listDeadlineHistory(db, found).catch(() => [])) : null;
+      if (!active) return;
       const day = today();
+      setProposed(last);
       setDeadline(found);
       setDraft({
         doneDate: day,
-        amountText: '',
+        amountText: last ?? '',
         nextDueDate: proposeNextDue(found.type, found.dueDate, day, found.recurrenceMonths),
       });
     });
@@ -220,7 +227,13 @@ export default function MarkDoneScreen() {
           error={errors.amountText}
           keyboardType="decimal-pad"
           placeholder="Es. 350,00"
-          hint={withService ? "Facoltativo. Conterà nei costi, con l'intervento." : 'Facoltativo. Conterà nei costi.'}
+          hint={
+            withService
+              ? "Facoltativo. Conterà nei costi, con l'intervento."
+              : proposed !== null && draft.amountText === proposed
+                ? "Come l'ultima volta. Cambialo se è diverso."
+                : 'Facoltativo. Conterà nei costi.'
+          }
         />
       </Card>
       <Card style={{ gap: SPACING.sm }}>

@@ -1,7 +1,7 @@
 /**
  * Controllo dei moduli di piano, scadenza e "segna come fatta".
  */
-import { newDeadlineTypes, validateDeadlineDraft, validateDoneDraft, validatePaymentDraft, type DeadlineDraft } from '../deadline';
+import { lastBolloAmount, newDeadlineTypes, validateDeadlineDraft, validateDoneDraft, validatePaymentDraft, type AdminDeadline, type DeadlineDraft } from '../deadline';
 import { canCountFromRegistration, describeInterval, validatePlanDraft, type PlanDraft } from '../plan';
 
 describe('tipi proposti da «+ Scadenza»', () => {
@@ -216,5 +216,19 @@ describe("«Mai fatta: conta dall'immatricolazione»", () => {
   it("intervallo non ancora scritto o km sconosciuti: si giudica solo su quello che c'è", () => {
     expect(canCountFromRegistration(base)).toBe(true);
     expect(canCountFromRegistration({ ...base, currentKm: null, intervalKm: 15_000 })).toBe(true);
+  });
+});
+
+describe('importo proposto per il bollo', () => {
+  const paid = (amountCents: number | null, type = 'bollo') => ({ type, amountCents }) as AdminDeadline;
+
+  it("è l'ultimo scritto, saltando le voci senza importo o a zero", () => {
+    expect(lastBolloAmount([paid(null), paid(0), paid(18_540), paid(17_000)])).toBe('185,40');
+  });
+
+  it('senza un importo precedente, o per un altro tipo, non propone niente', () => {
+    expect(lastBolloAmount([])).toBeNull();
+    expect(lastBolloAmount([paid(null)])).toBeNull();
+    expect(lastBolloAmount([paid(35_000, 'assicurazione')])).toBeNull();
   });
 });
