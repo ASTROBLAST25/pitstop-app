@@ -1,10 +1,8 @@
 /**
- * Link del widget "Prossime scadenze" (v1.1, SPEC.md §9.7): toccando una riga si apre la scheda
- * Scadenze e, sopra, il dettaglio di quella scadenza o di quel piano; così "Indietro" riporta
- * all'elenco delle scadenze (scelta dell'utente). Il link è "scadenze?apri=piano-<id>".
- * Il tagliando come voce sola (v1.1, dal 09/12/2026) apre invece la scheda Scadenze con la
- * tendina "Tagliando" aperta: "scadenze?apri=tagliando-<id del piano>". Dalla Home invece il
- * tagliando si apre direttamente (scelta dell'utente del 27/12/2026).
+ * Link del widget "Prossime scadenze" (v1.1, SPEC.md §9.7): toccando una riga si apre il dettaglio
+ * di quella scadenza, di quel piano o del tagliando, con la Home sotto: "Indietro" porta lì
+ * (scelta dell'utente del 27/12/2026, prima tornava all'elenco delle scadenze). Il link è
+ * "scadenze?apri=piano-<id>": passa dalla scheda Scadenze, che apre la pagina.
  */
 export type WidgetTargetKind = 'piano' | 'scadenza' | 'tagliando';
 
@@ -13,7 +11,7 @@ export interface WidgetTarget {
   id: string;
 }
 
-/** Percorso da aggiungere a "<schema>://" per aprire il dettaglio dalla scheda Scadenze. */
+/** Percorso da aggiungere a "<schema>://" per aprire il dettaglio. */
 export function widgetTargetPath(target: WidgetTarget): string {
   return `scadenze?apri=${target.kind}-${encodeURIComponent(target.id)}`;
 }

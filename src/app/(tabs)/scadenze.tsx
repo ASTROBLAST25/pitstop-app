@@ -9,7 +9,7 @@
  * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa"); il tagliando
  *   senza data resta anche in fondo a «Dopo», per aprire la sua pagina (P50).
  * Dal widget arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
- * "?apri=tagliando-<id>": la pagina si apre sopra questa scheda, così "Indietro" torna all'elenco.
+ * "?apri=tagliando-<id>": la pagina si apre sopra la Home, così "Indietro" porta lì.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -52,6 +52,8 @@ export default function DeadlinesScreen() {
     if (!target || !vehicleId) return;
     // Tolto subito, per non riaprire la pagina tornando su questa scheda.
     router.setParams({ apri: undefined });
+    // Sotto il dettaglio va la Home, così "Indietro" porta lì (scelta dell'utente del 27/12/2026).
+    router.navigate('/');
     if (target.kind === 'tagliando') router.push({ pathname: '/tagliando/[vehicleId]', params: { vehicleId } });
     else if (target.kind === 'piano') router.push({ pathname: '/piano/[id]', params: { id: target.id } });
     else router.push({ pathname: '/scadenza/[id]', params: { id: target.id } });
