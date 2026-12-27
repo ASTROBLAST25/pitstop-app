@@ -15,7 +15,7 @@ import { EditInHeader } from '@/components/header-buttons';
 import { AppText, Button, Card, Screen, SectionTitle } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { nextDueSummary, type PlanDue, type TagliandoDue } from '@/db/dues';
-import { describeInterval } from '@/domain/plan';
+import { describeBase, describeInterval } from '@/domain/plan';
 import { explainPlan } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { useVehicleDues } from '@/state/use-dues';
@@ -95,6 +95,7 @@ export default function TagliandoScreen() {
         </View>
         <AppText color={palette.textSecondary}>{describeInterval(tagliando.plan).replace(/^o/, 'O')}</AppText>
         <AppText>{explainPlan(tagliando.schedule)}</AppText>
+        <AppText variant="caption">{describeBase(tagliando.schedule.base)}</AppText>
         {group.lead !== tagliando ? <AppText variant="caption">{`Prima: ${nextDueSummary(due, dues.today)}`}</AppText> : null}
       </Card>
 

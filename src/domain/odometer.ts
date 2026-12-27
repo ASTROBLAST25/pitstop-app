@@ -21,13 +21,15 @@ export interface Reading {
   km: number;
   /** true se l'utente ha confermato un salto grande con «Sì, sono giusti» (22/12/2026, P86). */
   confirmed?: boolean;
+  /** Da dove viene: per dire dove si corregge (P102). */
+  source?: ReadingSource;
 }
 
 export const SUSPICIOUS_KM_PER_DAY = 1500;
 
 export type ReadingCheck =
   | { ok: true; suspicious: null | { kmPerDay: number; previous: Reading } }
-  | { ok: false; reason: 'futuro' | 'troppo-bassa' | 'troppo-alta'; message: string; conflict?: Reading };
+  | { ok: false; reason: 'futuro' | 'troppo-bassa' | 'troppo-alta'; message: string; conflict?: Reading; onlyReading?: boolean };
 
 /** Ordina per data e, a parità di data, per km. */
 export function sortReadings<T extends Reading>(readings: readonly T[]): T[] {
@@ -41,6 +43,28 @@ export function currentKm(readings: readonly Reading[]): { km: number; date: Iso
   const last = sorted[sorted.length - 1];
   const maxKm = Math.max(...readings.map((r) => r.km));
   return { km: maxKm, date: last.date };
+}
+
+/** Sotto il campo dei km dopo «Correggi»: la schermata torna lì (scroll-to-error.tsx). */
+export const CHECK_KM = 'Controlla i km.';
+
+/** Dove si corregge il dato già salvato, secondo da dove viene. */
+const FIX_OLD: Record<ReadingSource, string> = {
+  iniziale: 'correggi i km iniziali da «Modifica auto»',
+  manuale: 'eliminalo dallo Storico dei km',
+  intervento: "correggi l'intervento di quel giorno",
+  rifornimento: 'correggi il rifornimento di quel giorno',
+};
+
+/**
+ * Il messaggio di «Km non coerenti» per chi sta inserendo dei km: aggiunge dove si corregge il dato
+ * vecchio, se è quello sbagliato (P102). I km iniziali si cambiano solo finché sono l'unica lettura
+ * (db/vehicles.ts, getEditableInitialReading): dopo non si dice niente.
+ */
+export function conflictText(check: Extract<ReadingCheck, { ok: false }>): string {
+  const source = check.conflict?.source;
+  if (!source || (source === 'iniziale' && !check.onlyReading)) return check.message;
+  return `${check.message} Se è sbagliato quel dato, ${FIX_OLD[source]}.`;
 }
 
 /**
@@ -63,9 +87,12 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
       ok: false,
       reason: 'troppo-bassa',
       conflict: highestBefore,
+      onlyReading: others.length === 1,
       message:
         `${withArticle('Il', highestBefore.date)} risultano ${groupThousands(highestBefore.km)} km: ` +
-        `una lettura successiva non può avere ${groupThousands(candidate.km)} km.`,
+        (highestBefore.date === candidate.date
+          ? `lo stesso giorno non possono essere ${groupThousands(candidate.km)}.`
+          : `una lettura successiva non può avere ${groupThousands(candidate.km)} km.`),
     };
   }
 
@@ -75,6 +102,7 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
       ok: false,
       reason: 'troppo-alta',
       conflict: lowestAfter,
+      onlyReading: others.length === 1,
       message:
         `${withArticle('Il', lowestAfter.date)} risultano ${groupThousands(lowestAfter.km)} km: ` +
         `una lettura precedente non può averne ${groupThousands(candidate.km)}.`,

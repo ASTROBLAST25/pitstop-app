@@ -20,7 +20,7 @@ import type { AdminType } from '@/domain/schedule';
 import { isInTagliando } from '@/domain/tagliando';
 
 import type { Db } from './database';
-import { loadVehicleDues, type AdminDue, type NextDue, type PlanDue, type TagliandoDue } from './dues';
+import { loadVehicleDues, type AdminDue, type NextDue, type PlanDue, type TagliandoDue, type Undated } from './dues';
 
 /** Una voce della previsione, con la scadenza da cui viene (icona, nome e pagina da aprire). */
 export interface DueForecastSource extends ForecastSource {
@@ -29,7 +29,7 @@ export interface DueForecastSource extends ForecastSource {
 }
 
 export interface VehicleForecastData extends ForecastVehicle<DueForecastSource> {
-  undated: { plans: number; deadlines: number };
+  undated: Undated;
 }
 
 async function listPricedServices(db: Db, vehicleId: string): Promise<PricedService[]> {

@@ -17,7 +17,7 @@ import { listVehicles } from '@/db/vehicles';
 import type { IsoDate } from '@/domain/clock';
 import { isCustomCategoryIcon } from '@/domain/categories';
 import { deadlineTitle } from '@/domain/deadline';
-import { planSummary } from '@/domain/due-text';
+import { afterStatusLabel, planSummary } from '@/domain/due-text';
 import { adminFeminine, statusLabel, type DueStatus } from '@/domain/schedule';
 import { categoryInfo, resolveCategories, type CategoryInfo } from '@/domain/service';
 import { ADMIN_ACCENTS, ADMIN_ICONS, planIcon } from '@/theme/accents';
@@ -36,7 +36,7 @@ export interface WidgetRow {
   status: DueStatus;
   /** "Scaduta", "In arrivo", "OK"… */
   statusText: string;
-  /** Quanto manca e la data, tutte e due (scelta dell'utente): "tra 9 giorni · 17/12/2026". */
+  /** Quanto manca e la data, tutte e due (scelta dell'utente): "tra 9 giorni · 17/12/2026"; senza ripetere «scaduta» dell'etichetta. */
   summary: string;
   /** Icona (Material Symbols) e colore dell'ambito; null = grigio, come "Altro" e le categorie tue. */
   icon: IconName;
@@ -82,7 +82,7 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
       title: piece ? `Tagliando · ${piece.plan.name}` : 'Tagliando',
       status: due.status,
       statusText: statusLabel(due.status, { dueToday: lead.schedule.dueToday }),
-      summary: piece ? planSummary(piece.schedule, today) : summary,
+      summary: afterStatusLabel(piece ? planSummary(piece.schedule, today) : summary),
       icon: planIcon(tagliando.plan, infoOf),
       accent: infoOf(tagliando.plan.category).accent,
     };
@@ -94,7 +94,7 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
       title: due.plan.name,
       status: due.status,
       statusText: statusLabel(due.status, { dueToday: due.schedule.dueToday }),
-      summary,
+      summary: afterStatusLabel(summary),
       icon: planIcon(due.plan, infoOf),
       accent: infoOf(due.plan.category).accent,
     };
@@ -106,7 +106,7 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
     title: deadlineTitle(d),
     status: due.status,
     statusText: statusLabel(due.status, { feminine: adminFeminine(d.type), dueToday: due.schedule.dueToday }),
-    summary,
+    summary: afterStatusLabel(summary),
     icon: ADMIN_ICONS[d.type],
     accent: ADMIN_ACCENTS[d.type],
   };

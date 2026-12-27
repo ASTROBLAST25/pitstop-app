@@ -281,6 +281,43 @@ export function consumptionSegments(entries: readonly ConsumptionEntry[]): Consu
   return segments;
 }
 
+/** Consumo fuori da questo intervallo (km/l): si chiede conferma (P102). */
+export const KM_PER_LITER_MIN = 3;
+export const KM_PER_LITER_MAX = 50;
+
+/**
+ * Il consumo impossibile che nascerebbe salvando `candidate`, o null. Si guardano solo i tratti nuovi
+ * o cambiati: modificando le note di un rifornimento vecchio non si chiede di nuovo. La benzina di
+ * un'auto a GPL non conta: tra due pieni di benzina si va quasi sempre a gas.
+ */
+export function oddConsumption(
+  existing: readonly ConsumptionEntry[],
+  candidate: ConsumptionEntry,
+  vehicleFuel: FuelType,
+): ConsumptionSegment | null {
+  const key = (s: ConsumptionSegment) => [s.fromId, s.toId, s.distanceKm, s.litersCl].join('|');
+  const before = new Set(consumptionSegments(existing).map(key));
+  const after = consumptionSegments([...existing.filter((e) => e.id !== candidate.id), candidate]);
+  return (
+    after.find((s) => {
+      if (before.has(key(s)) || (vehicleFuel === 'benzina_gpl' && s.fuel === 'benzina')) return false;
+      const kmPerLiter = (s.distanceKm * 100) / s.litersCl;
+      return kmPerLiter < KM_PER_LITER_MIN || kmPerLiter > KM_PER_LITER_MAX;
+    }) ?? null
+  );
+}
+
+/** "Tra un pieno e l'altro sarebbero 776 km con 1,00 l, cioè 776,0 km/l: …" */
+export function oddConsumptionText(segment: ConsumptionSegment): string {
+  const facts =
+    `Tra un pieno e l'altro sarebbero ${groupThousands(segment.distanceKm)} km con ${formatLiters(segment.litersCl)}, ` +
+    `cioè ${oneDecimal(kmPerLiterTenths(segment))} km/l: un consumo insolito. Controlla km e litri.`;
+  // Troppi km per quei litri: di solito manca un rifornimento.
+  return (segment.distanceKm * 100) / segment.litersCl > KM_PER_LITER_MAX
+    ? `${facts} Se ti sei dimenticato di registrare un rifornimento, spunta «Ho saltato un rifornimento prima di questo».`
+    : facts;
+}
+
 /** Somma di distanze e litri: base delle medie di un periodo. */
 export interface Consumption {
   distanceKm: number;

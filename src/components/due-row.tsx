@@ -152,17 +152,20 @@ function nextAction(due: NextDue, vehicleId: string): { label: string; onPress: 
  * Il riquadro «Prossima» in cima alle Scadenze (v1.1, SPEC.md P49): la voce più urgente, con quanto
  * manca e la data. Se è vicina c'è il pulsante giusto ("Segna come pagata", "Ho fatto il tagliando"…);
  * se è lontana, "Prima di questa non c'è niente da fare" (scelte dell'utente del 09/12 e del 13/12/2026). Toccando la parte
- * in alto si apre la sua pagina. `children`: sotto, le altre scadute.
+ * in alto si apre la sua pagina. `children`: sotto, le altre scadute. Con voci senza data la frase non si
+ * mostra: forse da fare c'è (P102).
  */
 export function NextDueCard({
   due,
   today,
   vehicleId,
+  hasUndated,
   children,
 }: {
   due: NextDue;
   today: IsoDate;
   vehicleId: string;
+  hasUndated: boolean;
   children?: ReactNode;
 }) {
   const palette = usePalette();
@@ -203,7 +206,7 @@ export function NextDueCard({
       </Pressable>
       {action ? (
         <Button label={action.label} icon="check" onPress={action.onPress} />
-      ) : (
+      ) : hasUndated ? null : (
         <AppText variant="caption">Prima di questa non c&apos;è niente da fare.</AppText>
       )}
       {children}

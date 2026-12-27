@@ -143,7 +143,7 @@ export default function DeadlinesScreen() {
             {/* Il titolo più staccato dal riquadro sotto (scelta dell'utente del 13/12/2026). */}
             <SectionTitle style={styles.nextTitle}>Prossima</SectionTitle>
             <TourTarget name="prossima">
-              <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id}>
+              <NextDueCard due={next} today={dues.today} vehicleId={selectedVehicle.id} hasUndated={undated !== null}>
                 {overdue.length > 0 ? (
                   <View>
                     <Pressable

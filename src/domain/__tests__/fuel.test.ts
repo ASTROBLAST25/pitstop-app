@@ -15,6 +15,8 @@ import {
   groupFuelByYear,
   inLastTwelveMonths,
   isSuspiciousPrice,
+  oddConsumption,
+  oddConsumptionText,
   parseLitersInput,
   totalConsumption,
   validateFuelDraft,
@@ -324,5 +326,47 @@ describe('sezioni per anno', () => {
       ['2026', 300, 2],
       ['2025', 50, 1],
     ]);
+  });
+});
+
+describe('consumo impossibile (P102)', () => {
+  const list = [entry('2026-11-01', 10_000, 4000, { id: 'p1', fuel: 'benzina' }), entry('2026-11-20', 10_600, 4000, { id: 'p2', fuel: 'benzina' })];
+  const odd = (e: ConsumptionEntry, existing: ConsumptionEntry[] = list) => oddConsumption(existing, e, 'benzina');
+
+  it('chiede solo fuori da 3-50 km/l', () => {
+    expect(odd(entry('2026-12-01', 11_200, 4000, { fuel: 'benzina' }))).toBeNull();
+    expect(odd(entry('2026-12-01', 12_600, 4000, { fuel: 'benzina' }))).toBeNull(); // 50 giusti
+    expect(odd(entry('2026-12-01', 10_720, 4000, { fuel: 'benzina' }))).toBeNull(); // 3 giusti
+    expect(odd(entry('2026-12-01', 10_700, 4000, { fuel: 'benzina' }))?.distanceKm).toBe(100);
+    expect(odd(entry('2026-12-01', 13_000, 4000, { fuel: 'benzina' }))?.distanceKm).toBe(2400);
+  });
+  it('un parziale, il primo pieno o «ho saltato» non danno un consumo', () => {
+    expect(odd(entry('2026-12-01', 20_000, 100, { fuel: 'benzina', full: false }))).toBeNull();
+    expect(odd(entry('2026-12-01', 20_000, 100, { fuel: 'benzina', missed: true }))).toBeNull();
+    expect(odd(entry('2026-12-01', 20_000, 100, { fuel: 'benzina' }), [])).toBeNull();
+  });
+  it('vale anche per uno inserito in mezzo, che cambia il tratto dopo', () => {
+    // 595 km con 40 l prima, poi 5 km con 40 l.
+    expect(odd(entry('2026-11-19', 10_595, 4000, { fuel: 'benzina' }))).toMatchObject({ toId: 'p2', distanceKm: 5 });
+  });
+  it('modificando solo le note di uno già strano non si chiede di nuovo', () => {
+    const strange = entry('2026-12-01', 20_000, 100, { id: 'p3', fuel: 'benzina' });
+    expect(odd({ ...strange }, [...list, strange])).toBeNull();
+    expect(odd({ ...strange, litersCl: 200 }, [...list, strange])).toMatchObject({ toId: 'p3', litersCl: 200 });
+  });
+  it('la benzina di un\'auto a GPL non conta, il GPL sì', () => {
+    expect(oddConsumption(list, entry('2026-12-01', 20_000, 4000, { fuel: 'benzina' }), 'benzina_gpl')).toBeNull();
+    const gpl = [entry('2026-11-01', 10_000, 3000, { fuel: 'gpl' })];
+    expect(oddConsumption(gpl, entry('2026-12-01', 20_000, 3000, { fuel: 'gpl' }), 'benzina_gpl')).not.toBeNull();
+  });
+  it('il testo dice i numeri, e «ho saltato» solo se i km sono troppi', () => {
+    const base = { fuel: 'benzina', fromId: 'a', toId: 'b', endDate: '2026-12-01' } as const;
+    expect(oddConsumptionText({ ...base, distanceKm: 776, litersCl: 100 })).toBe(
+      "Tra un pieno e l'altro sarebbero 776 km con 1,00 l, cioè 776,0 km/l: un consumo insolito. Controlla km e litri. " +
+        'Se ti sei dimenticato di registrare un rifornimento, spunta «Ho saltato un rifornimento prima di questo».',
+    );
+    expect(oddConsumptionText({ ...base, distanceKm: 5, litersCl: 4000 })).toBe(
+      "Tra un pieno e l'altro sarebbero 5 km con 40,00 l, cioè 0,1 km/l: un consumo insolito. Controlla km e litri.",
+    );
   });
 });

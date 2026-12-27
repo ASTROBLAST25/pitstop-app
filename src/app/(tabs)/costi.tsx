@@ -40,7 +40,7 @@ import {
   type CostEntry,
   type YearComparison,
 } from '@/domain/costs';
-import { buildForecast, unknownText } from '@/domain/forecast';
+import { buildForecast, missingText, NO_PRICES } from '@/domain/forecast';
 import { formatEuro } from '@/domain/format';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { useForecast } from '@/state/use-forecast';
@@ -193,21 +193,24 @@ function ForecastCard({ vehicleId }: { vehicleId: string | null }) {
   if (!data) return null;
   const { totalCents, monthlyCents, unknownCount } = buildForecast(data.vehicles, 'mesi12', data.today);
   const known = totalCents > 0;
+  // Se manca qualcosa il totale è un minimo: «Almeno 250 €» (P102).
+  const missing = missingText(unknownCount, data.vehicles.reduce((sum, v) => sum + v.undated.names.length, 0));
+  const total = `${missing ? 'Almeno ' : ''}${formatEuroRounded(totalCents)}`;
   const lines = [
-    known ? `Prossimi 12 mesi, circa ${formatEuroRounded(monthlyCents ?? 0)} al mese` : 'Non ho ancora prezzi per calcolarla',
-    ...(unknownCount > 0 ? [unknownText(unknownCount)] : []),
+    known ? `Prossimi 12 mesi, ${missing ? 'almeno' : 'circa'} ${formatEuroRounded(monthlyCents ?? 0)} al mese` : NO_PRICES,
+    ...(missing ? [missing] : []),
   ];
   return (
     <Card>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Spesa prevista${known ? `: ${formatEuroRounded(totalCents)}` : ''}. ${lines.join('. ')}. Apri`}
+        accessibilityLabel={`Spesa prevista${known ? `: ${total}` : ''}. ${lines.join('. ')}. Apri`}
         onPress={() => router.push({ pathname: '/spesa-prevista', params: { veicolo: vehicleId ?? 'tutti' } })}
         android_ripple={{ color: palette.surfaceAlt }}
         style={styles.forecast}>
         <View style={styles.forecastText}>
           <AppText variant="subtitle">Spesa prevista</AppText>
-          {known ? <AppText variant="title">{formatEuroRounded(totalCents)}</AppText> : null}
+          {known ? <AppText variant="title">{total}</AppText> : null}
           {lines.map((line) => (
             <AppText key={line} variant="caption">
               {line}

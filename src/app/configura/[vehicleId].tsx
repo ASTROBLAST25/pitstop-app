@@ -360,7 +360,7 @@ function PlanStep({
             error={errors.km}
             keyboardType="number-pad"
             placeholder="Es. 182000"
-            hint="Li trovi sulla fattura o sul talloncino dell'officina."
+            hint="Li trovi sulla fattura o sul talloncino dell'officina. Va bene anche un numero indicativo."
           />
         ) : null}
         {followers.length > 0 ? (

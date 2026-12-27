@@ -87,7 +87,7 @@ describe('tagliando dal database', () => {
 
     const widget = await loadWidgetModel(db, TODAY);
     expect(widget.kind === 'vehicle' && widget.rows[0]).toMatchObject({ kind: 'tagliando', title: 'Tagliando · Filtro aria', status: 'scaduto' });
-    expect(widget.kind === 'vehicle' && widget.rows[0].summary).toMatch(/^scaduto da /);
+    expect(widget.kind === 'vehicle' && widget.rows[0].summary).toMatch(/^da /);
 
     const lines = planNotifications(await loadNotificationVehicles(db), NOW).flatMap((n) => n.lines);
     expect(lines.some((l) => l.startsWith('Punto · Tagliando: Filtro aria scaduto'))).toBe(true);

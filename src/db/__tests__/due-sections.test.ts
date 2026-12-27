@@ -1,5 +1,5 @@
 /** Test: scheda Scadenze con «Prossima», «Poi» e la riga "senza data" (v1.1, SPEC.md P49). Solo calcoli. */
-import { dueLayout, isNear, nextDueSummary, undatedText, type NextDue } from '../dues';
+import { allDuesLabel, dueLayout, isNear, nextDueSummary, otherCarText, undatedText, type NextDue } from '../dues';
 
 const TODAY = '2026-12-09';
 
@@ -62,14 +62,34 @@ describe('dueLayout', () => {
 });
 
 describe('undatedText', () => {
-  test('voci; testo per manutenzioni, scadenze o entrambe', () => {
-    expect(undatedText({ plans: 0, deadlines: 0 })).toBeNull();
-    // Con una voce sola il testo è al singolare (scelta dell'utente del 13/12/2026).
-    expect(undatedText({ plans: 1, deadlines: 0 })).toEqual({ title: '1 voce senza data', caption: "Dimmi quando l'hai fatta l'ultima volta" });
-    expect(undatedText({ plans: 2, deadlines: 0 })).toEqual({ title: '2 voci senza data', caption: "Dimmi quando le hai fatte l'ultima volta" });
-    expect(undatedText({ plans: 0, deadlines: 1 })).toEqual({ title: '1 voce senza data', caption: 'Dimmi quando scade' });
-    expect(undatedText({ plans: 0, deadlines: 3 })).toEqual({ title: '3 voci senza data', caption: 'Dimmi quando scadono' });
-    expect(undatedText({ plans: 2, deadlines: 1 })?.caption).toBe("Dimmi quando le hai fatte l'ultima volta e quando scadono");
+  test('quante, i primi due nomi e cosa succede (P102)', () => {
+    const text = (...names: string[]) => undatedText({ names });
+    expect(text()).toBeNull();
+    expect(text('Bollo')).toEqual({ title: '1 voce senza data', caption: 'Bollo: finché manca la data non ti avviso' });
+    expect(text('Tagliando', 'Bollo')).toEqual({ title: '2 voci senza data', caption: 'Tagliando e Bollo: finché manca la data non ti avviso' });
+    expect(text('Tagliando', 'Bollo', 'Freni')?.caption).toBe("Tagliando, Bollo e un'altra: finché manca la data non ti avviso");
+    expect(text('Tagliando', 'Bollo', 'Freni', 'Revisione')).toEqual({
+      title: '4 voci senza data',
+      caption: 'Tagliando, Bollo e altre 2: finché manca la data non ti avviso',
+    });
+  });
+});
+
+describe('Home (P102)', () => {
+  test('«Altre auto»: prima le urgenti, poi le voci senza data', () => {
+    expect(otherCarText({ urgent: 1, undated: 4 })).toBe('1 scadenza urgente');
+    expect(otherCarText({ urgent: 3, undated: 0 })).toBe('3 scadenze urgenti');
+    expect(otherCarText({ urgent: 0, undated: 7 })).toBe('7 voci senza data');
+    expect(otherCarText({ urgent: 0, undated: 0 })).toBe('nessuna scadenza urgente');
+  });
+
+  test('il pulsante conta le urgenti che non stanno nelle 5 righe', () => {
+    const next = ['scaduto', 'scaduto', 'probabile', 'in_arrivo', 'in_arrivo'].map((s, i) => item('scadenza', String(i), s as NextDue['status']));
+    expect(allDuesLabel({ urgentCount: 9, next })).toBe('Tutte le scadenze (altre 4 urgenti)');
+    expect(allDuesLabel({ urgentCount: 6, next })).toBe("Tutte le scadenze (un'altra urgente)");
+    expect(allDuesLabel({ urgentCount: 5, next })).toBe('Tutte le scadenze');
+    expect(allDuesLabel({ urgentCount: 0, next: [item('scadenza', 'a', 'ok')] })).toBe('Tutte le scadenze');
+    expect(allDuesLabel({ urgentCount: 0, next: [] })).toBe('Tutte le scadenze');
   });
 });
 

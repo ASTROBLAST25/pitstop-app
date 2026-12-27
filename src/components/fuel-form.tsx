@@ -5,6 +5,7 @@
  *   meglio leggerli sul contachilometri che riusare quelli attuali); sotto si mostra l'ultimo dato.
  * - Carburante: solo per le auto bifuel (GPL o benzina, proposto l'ultimo usato).
  * - Prezzo al litro calcolato mentre si scrive; se è insolito (fuori da 0,30–4,00 €/l) si chiede conferma.
+ * - Se il consumo tra due pieni diventa impossibile (fuori da 3-50 km/l) si chiede conferma (P102).
  * - "Pieno" spuntato di serie (SPEC.md §12, P20).
  * - I km vengono controllati rispetto alle altre letture (§7.1).
  * - In modifica c'è anche "Elimina".
@@ -12,16 +13,18 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { checkFuelKm, listStations, saveFuelEntry } from '@/db/fuel';
+import { checkFuelKm, listFuelEntries, listStations, saveFuelEntry } from '@/db/fuel';
 import { getCurrentKm } from '@/db/odometer';
 import { useDb } from '@/db/provider';
-import { today } from '@/domain/clock';
+import { nowTimestamp, today } from '@/domain/clock';
 import {
   defaultFuel,
   formatPricePerLiter,
   FUEL_KIND_LABELS,
   fuelKindsFor,
   isSuspiciousPrice,
+  oddConsumption,
+  oddConsumptionText,
   parseLitersInput,
   validateFuelDraft,
   type FuelDraft,
@@ -30,6 +33,7 @@ import {
   type FuelKind,
 } from '@/domain/fuel';
 import { formatKm, groupThousands, parseEuroInput, withArticle } from '@/domain/format';
+import { CHECK_KM, conflictText } from '@/domain/odometer';
 import { filterWorkshopSuggestions } from '@/domain/service';
 import type { FuelType } from '@/domain/vehicle';
 import { RADIUS, SPACING } from '@/theme/colors';
@@ -132,8 +136,8 @@ export function FuelForm(props: Props) {
     try {
       const check = await checkFuelKm(db, vehicleId, { date: input.date, km: input.km }, entryId, today());
       if (!check.ok) {
-        setErrors({ kmText: check.message });
-        notify('Km non coerenti', check.message, 'warning');
+        setErrors({ kmText: conflictText(check) });
+        notify('Km non coerenti', conflictText(check), 'warning');
         return;
       }
       if (check.suspicious) {
@@ -141,17 +145,37 @@ export function FuelForm(props: Props) {
         const proceed = await confirm(
           'Sei sicuro dei km?',
           `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
         );
-        if (!proceed) return;
+        if (!proceed) {
+          setErrors({ kmText: CHECK_KM });
+          return;
+        }
       }
       if (isSuspiciousPrice(input.totalCents, input.litersCl)) {
         const proceed = await confirm(
           'Sei sicuro di litri e importo?',
           `Il prezzo risulta ${formatPricePerLiter(input.totalCents, input.litersCl)}, un valore insolito. Controlla di non aver scambiato i litri con l'importo o scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
         );
         if (!proceed) return;
+      }
+      const odd = oddConsumption(
+        await listFuelEntries(db, vehicleId),
+        // Uno nuovo va dopo quelli dello stesso giorno e con gli stessi km, come una volta salvato.
+        { ...input, id: entryId ?? '', createdAt: props.mode === 'edit' ? props.entry.createdAt : nowTimestamp() },
+        props.vehicleFuel,
+      );
+      if (odd) {
+        const proceed = await confirm('Sei sicuro di km e litri?', oddConsumptionText(odd), {
+          confirmLabel: 'Sì, sono giusti',
+          cancelLabel: 'Correggi',
+          tone: 'warning',
+        });
+        if (!proceed) {
+          setErrors({ kmText: CHECK_KM, litersText: 'Controlla i litri.' });
+          return;
+        }
       }
       const id = await saveFuelEntry(db, { id: entryId, vehicleId, input, kmConfirmed: check.suspicious !== null });
       allowExit();

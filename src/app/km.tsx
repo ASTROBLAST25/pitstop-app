@@ -8,7 +8,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { confirm, notify } from '@/components/confirm';
+import { confirm, notify, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
 import { ReadingRow, removeReading } from '@/components/readings';
 import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
@@ -16,7 +16,7 @@ import { addManualReading, checkNewReading, listReadings, type StoredReading } f
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatKm, groupThousands, parseIntegerInput, withArticle } from '@/domain/format';
-import { sortReadings } from '@/domain/odometer';
+import { conflictText, sortReadings } from '@/domain/odometer';
 import { readingsToCheck } from '@/domain/odometer-history';
 import { describeRate, kmContextFrom } from '@/domain/schedule';
 import { MAX_KM } from '@/domain/vehicle';
@@ -84,8 +84,8 @@ export default function UpdateKmScreen() {
     try {
       const check = await checkNewReading(db, selectedVehicle.id, { date, km: value }, today());
       if (!check.ok) {
-        setError(check.message);
-        notify('Km non coerenti', check.message, 'warning');
+        setError(conflictText(check));
+        notify('Km non coerenti', conflictText(check), 'warning');
         return;
       }
       if (check.suspicious) {
@@ -93,7 +93,7 @@ export default function UpdateKmScreen() {
         const proceed = await confirm(
           'Sei sicuro dei km?',
           `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
         );
         if (!proceed) return;
       }
@@ -101,6 +101,7 @@ export default function UpdateKmScreen() {
       await refresh();
       allowExit();
       router.back();
+      toast('Km aggiornati');
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {

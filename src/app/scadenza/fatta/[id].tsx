@@ -32,6 +32,7 @@ import {
   type DoneDraft,
 } from '@/domain/deadline';
 import { formatDate, formatKm, groupThousands, withArticle } from '@/domain/format';
+import { CHECK_KM, conflictText } from '@/domain/odometer';
 import { isDeadlineJobCategory } from '@/domain/service';
 import { isTyreType, monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
@@ -118,8 +119,8 @@ export default function MarkDoneScreen() {
         // Gli stessi controlli dei km del modulo dell'intervento.
         const check = await checkServiceKm(db, deadline.vehicleId, { date: result.value.doneDate, km: km.km }, null, today());
         if (!check.ok) {
-          setKmError(check.message);
-          notify('Km non coerenti', check.message, 'warning');
+          setKmError(conflictText(check));
+          notify('Km non coerenti', conflictText(check), 'warning');
           return;
         }
         if (check.suspicious) {
@@ -127,9 +128,12 @@ export default function MarkDoneScreen() {
           const proceed = await confirm(
             'Sei sicuro dei km?',
             `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-            { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
+            { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
           );
-          if (!proceed) return;
+          if (!proceed) {
+            setKmError(CHECK_KM);
+            return;
+          }
         }
         nextId = await markDoneWithService(
           db,

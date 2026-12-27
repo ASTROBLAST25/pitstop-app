@@ -28,9 +28,9 @@ import {
 } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
-import { formatDate, formatKm, withArticle } from '@/domain/format';
-import { describeInterval } from '@/domain/plan';
-import { explainPlan, type PlanBase } from '@/domain/schedule';
+import { formatDate, formatKm } from '@/domain/format';
+import { describeBase, describeInterval } from '@/domain/plan';
+import { explainPlan } from '@/domain/schedule';
 import { inferServiceSlot, SERVICE_SLOT_LABELS } from '@/domain/standard-plans';
 import { isInTagliando } from '@/domain/tagliando';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
@@ -45,14 +45,6 @@ interface Loaded {
   today: IsoDate;
   /** Il tagliando dell'auto (piano attivo "È il tagliando"), se c'è e non è questo piano. */
   tagliando: PlanWithLastService | null;
-}
-
-function describeBase(base: PlanBase | null): string {
-  if (!base) return 'Ultima volta: non indicata.';
-  const km = base.km !== null ? ` a ${formatKm(base.km)}` : '';
-  return base.source === 'intervento'
-    ? `Ultima volta: intervento ${withArticle('del', base.date)}${km}.`
-    : `Ultima volta: ${formatDate(base.date)}${km} (inserita a mano).`;
 }
 
 export default function PlanScreen() {

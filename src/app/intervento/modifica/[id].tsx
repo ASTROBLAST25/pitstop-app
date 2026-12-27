@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { toast } from '@/components/confirm';
 import { ServiceForm } from '@/components/service-form';
 import { AppText, Screen } from '@/components/ui';
 import { listServicePlans } from '@/db/plans';
@@ -65,6 +66,7 @@ export default function EditServiceScreen() {
           await refresh();
           allowExit();
           router.back();
+          toast('Intervento salvato');
         }}
       />
     </Screen>

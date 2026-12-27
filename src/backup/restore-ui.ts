@@ -32,7 +32,7 @@ export function errorMessage(error: unknown): string {
 export async function confirmAndRestore(db: Db, prepared: PreparedRestore, refresh: () => Promise<void>): Promise<boolean> {
   const ok = await confirm(
     'Ripristinare questo backup?',
-    `${prepared.summary}\n\nI dati attuali verranno sostituiti. Prima verrà salvata una copia di sicurezza.`,
+    `${prepared.summary}\n\nI dati attuali verranno sostituiti e non potrai tornare indietro: controlla che sia il backup giusto. Se il ripristino si interrompe o dà errore, tornano da soli i dati di prima.`,
     { confirmLabel: 'Ripristina', destructive: true },
   );
   if (!ok) {

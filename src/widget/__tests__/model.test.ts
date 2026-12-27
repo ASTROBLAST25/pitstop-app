@@ -220,7 +220,7 @@ describe('widget: cosa mostra', () => {
     await plan('Filtro aria', 'ogni', '2025-12-20');
     expect(await rows()).toEqual([['Tagliando · Filtro aria', 'in_arrivo', 'tra 12 giorni · 20/12/2026 o tra 15.000 km']]);
     await plan('Candele', 'ogni', '2025-12-01');
-    expect(await rows()).toEqual([['Tagliando · Candele', 'scaduto', 'scaduto da 7 giorni · 01/12/2026']]);
+    expect(await rows()).toEqual([['Tagliando · Candele', 'scaduto', 'da 7 giorni · 01/12/2026']]);
   });
 
   test('quante scadenze entrano in base all\'altezza', () => {

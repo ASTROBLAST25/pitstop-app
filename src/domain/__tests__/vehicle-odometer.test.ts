@@ -1,7 +1,7 @@
 /**
  * Test: validazione del veicolo e coerenza delle letture km (SPEC.md §5.3, §7.1, CA-20).
  */
-import { checkReading, currentKm, type Reading } from '../odometer';
+import { checkReading, conflictText, currentKm, type Reading } from '../odometer';
 import { normalizePlate, validateVehicleDraft, type VehicleDraft } from '../vehicle';
 
 const TODAY = '2026-12-07';
@@ -117,8 +117,24 @@ describe('letture km', () => {
     const result = checkReading(same, { id: '', date: '2026-12-14', km: 248000 }, '2026-12-14');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.message).toBe('Il 14/12/2026 risultano 248.382 km: una lettura successiva non può avere 248.000 km.');
+      expect(result.message).toBe('Il 14/12/2026 risultano 248.382 km: lo stesso giorno non possono essere 248.000.');
     }
+  });
+
+  it('dice dove si corregge il dato vecchio, secondo da dove viene (P102)', () => {
+    const text = (list: Reading[]) => {
+      const result = checkReading(list, { id: '', date: '2026-12-05', km: 100 }, TODAY);
+      return result.ok ? null : conflictText(result);
+    };
+    const old = (source: Reading['source']): Reading => ({ id: 's', date: '2026-12-01', km: 193000, source });
+    const message = 'Il 01/12/2026 risultano 193.000 km: una lettura successiva non può avere 100 km.';
+    expect(text([old('manuale')])).toBe(`${message} Se è sbagliato quel dato, eliminalo dallo Storico dei km.`);
+    expect(text([old('intervento')])).toBe(`${message} Se è sbagliato quel dato, correggi l'intervento di quel giorno.`);
+    expect(text([old('rifornimento')])).toBe(`${message} Se è sbagliato quel dato, correggi il rifornimento di quel giorno.`);
+    // I km iniziali si correggono solo se non c'è altro.
+    expect(text([old('iniziale')])).toBe(`${message} Se è sbagliato quel dato, correggi i km iniziali da «Modifica auto».`);
+    expect(text([old('iniziale'), { id: 'x', date: '2026-12-02', km: 50 }])).toBe(message);
+    expect(text(readings)).toBe(message);
   });
 
   it('rifiuta una lettura passata più alta di una successiva', () => {

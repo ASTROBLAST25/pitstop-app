@@ -115,6 +115,9 @@ describe('voci senza data (P49)', () => {
     const dues = await loadVehicleDues(db, id, '2026-12-09');
     expect(dues.plans.filter((p) => p.status === 'da_completare')).toHaveLength(7);
     expect(dues.undated.plans).toBe(2);
+    // I nomi, nell'ordine delle domande di «Completa» (P102).
+    expect(dues.undated.names).toHaveLength(dues.incompleteCount);
+    expect(dues.undated.names[0]).toBe('Tagliando');
     expect(dues.incompleteCount).toBe(2 + dues.undated.deadlines);
   });
 });

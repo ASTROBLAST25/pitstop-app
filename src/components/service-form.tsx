@@ -7,6 +7,7 @@
  *   finiscono in allegati/ solo quando si salva. Se si esce senza salvare vengono cancellate.
  * - I km vengono controllati rispetto alle altre letture (§7.1): bloccati se incoerenti,
  *   conferma se il salto è sospetto.
+ *   Se si salva senza toccare i km proposti e l'ultimo dato non è di oggi, si chiede conferma (P102).
  * - "Cosa hai fatto?" (v1.1, P43): i lavori da spuntare, al posto di categoria, descrizione e
  *   "piani eseguiti" (components/job-picker.tsx, domain/jobs.ts). Categoria e titolo li scrive l'app.
  *   Un nuovo intervento può partire con un lavoro già spuntato ("Ho fatto questo lavoro").
@@ -16,6 +17,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { getCurrentKm } from '@/db/odometer';
 import { listPlans, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { listOpenDeadlines } from '@/db/deadlines';
@@ -48,6 +50,7 @@ import {
   type JobSelection,
   type OpenTyreDeadline,
 } from '@/domain/jobs';
+import { CHECK_KM, conflictText } from '@/domain/odometer';
 import { EMPTY_REMINDER, reminderTargets, validateReminders, type ReminderDraft } from '@/domain/reminder';
 import { isTyreType } from '@/domain/schedule';
 import {
@@ -181,6 +184,7 @@ export function ServiceForm(props: Props) {
   // In un nuovo intervento i km proposti sono quelli attuali: valgono solo se la data è oggi.
   const defaultKmText = props.mode === 'create' && props.defaultKm !== null ? String(props.defaultKm) : '';
   const [kmTouched, setKmTouched] = useState(props.mode === 'edit');
+  const [lastKm, setLastKm] = useState<{ km: number; date: string } | null>(null);
   const [plans, setPlans] = useState<PlanWithLastService[] | null>(null);
   const [initialLinked] = useState<string[]>(() => (props.mode === 'edit' ? props.linkedPlanIds : []));
   // null finché non sono caricate le manutenzioni: poi le spunte di partenza.
@@ -222,6 +226,7 @@ export function ServiceForm(props: Props) {
   const isCreate = props.mode === 'create';
   useEffect(() => {
     if (!isCreate) return;
+    getCurrentKm(db, vehicleId).then(setLastKm, () => setLastKm(null));
     listOpenDeadlines(db, vehicleId).then(
       (open) => {
         setOpenTyres(
@@ -438,8 +443,9 @@ export function ServiceForm(props: Props) {
     try {
       const check = await checkServiceKm(db, vehicleId, { date: input.date, km: input.km }, recordId, today());
       if (!check.ok) {
+        // Il campo è stretto: qui il motivo, dove correggere lo dice la finestra.
         setErrors({ kmText: check.message });
-        notify('Km non coerenti', check.message, 'warning');
+        notify('Km non coerenti', conflictText(check), 'warning');
         return;
       }
       if (check.suspicious) {
@@ -447,9 +453,26 @@ export function ServiceForm(props: Props) {
         const proceed = await confirm(
           'Sei sicuro dei km?',
           `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', tone: 'warning' },
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
         );
-        if (!proceed) return;
+        if (!proceed) {
+          setErrors({ kmText: CHECK_KM });
+          return;
+        }
+      }
+      if (isCreate && !kmTouched && input.date === today()) {
+        const last = await getCurrentKm(db, vehicleId);
+        if (last && last.date !== today()) {
+          const proceed = await confirm(
+            'I km sono ancora questi?',
+            `${formatKm(input.km)} è l'ultimo dato, ${withArticle('del', last.date)}. Se da allora hai usato l'auto, scrivi i km di oggi.`,
+            { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi' },
+          );
+          if (!proceed) {
+            setErrors({ kmText: CHECK_KM });
+            return;
+          }
+        }
       }
 
       const added = await commitPhotos(pending);
@@ -573,9 +596,10 @@ export function ServiceForm(props: Props) {
             </View>
           </View>
           <AppText variant="caption">
-            {isPastDate
+            {(isPastDate
               ? `Scrivi i km che segnava il contachilometri ${withArticle('il', draft.date as string)}.`
-              : "I km segnati sul contachilometri il giorno dell'intervento."}
+              : "I km segnati sul contachilometri il giorno dell'intervento.") +
+              (isCreate && lastKm ? ` Ultimo dato: ${formatKm(lastKm.km)} ${withArticle('il', lastKm.date)}.` : '')}
           </AppText>
         </View>
         <TextField

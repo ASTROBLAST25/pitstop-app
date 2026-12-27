@@ -10,7 +10,7 @@ import {
   planNext,
   planPrice,
   tagliandoPrice,
-  unknownText,
+  missingText,
   type ForecastSource,
   type PricedService,
 } from '../forecast';
@@ -198,6 +198,18 @@ describe('totale', () => {
     expect(f.items.map((i) => i.source.id)).toEqual(['scaduta', 'ignota', 'futura']);
     expect(f).toMatchObject({ totalCents: 24_000, monthlyCents: 2_000, unknownCount: 2, fuelCents: null, fuelUnknown: ['v'], withoutEstimate: 1 });
   });
+  it('una spesa che si ripete conta una volta sola tra quelle non note (P102)', () => {
+    const monthly = source({
+      id: 'rata', cents: null, first: { state: 'futura', date: '2027-01-10', estimated: false },
+      next: adminNext('assicurazione', 1),
+    });
+    const f = buildForecast([{ id: 'v', fuel: [], sources: [monthly] }], 'mesi12', TODAY);
+    expect(f.items.length).toBeGreaterThan(5);
+    expect(f.unknownCount).toBe(2); // la rata e il carburante
+  });
+  it('senza prezzi né scadenze non c\'è niente da contare (P102)', () => {
+    expect(buildForecast([{ id: 'v', fuel: [], sources: [] }], 'mesi12', TODAY)).toMatchObject({ totalCents: 0, unknownCount: 0, fuelUnknown: ['v'] });
+  });
   it('fino al 31 dicembre non c\'è la media al mese', () => {
     expect(buildForecast([vehicle], 'anno', TODAY)).toMatchObject({ totalCents: 14_000, monthlyCents: null });
   });
@@ -217,8 +229,12 @@ describe('testi', () => {
     expect(forecastWhen({ state: 'probabile', date: '2026-12-20', estimated: false }, false)).toBe('forse già raggiunto · 20/12/2026');
     expect(forecastWhen({ state: 'futura', date: '2027-03-14', estimated: true }, false)).toBe('14/03/2027 (stimata)');
   });
-  it('voci senza importo, al singolare e al plurale', () => {
-    expect(unknownText(1)).toBe('Manca 1 voce con importo non noto');
-    expect(unknownText(3)).toBe('Mancano 3 voci con importo non noto');
+  it('cosa manca nel totale, al singolare e al plurale', () => {
+    expect(missingText(0, 0)).toBeNull();
+    expect(missingText(1, 0)).toBe('Manca 1 voce con importo non noto');
+    expect(missingText(3, 0)).toBe('Mancano 3 voci con importo non noto');
+    expect(missingText(0, 1)).toBe('Manca 1 voce senza data');
+    expect(missingText(3, 2)).toBe('Mancano 3 voci con importo non noto e 2 voci senza data');
+    expect(missingText(1, 1)).toBe('Mancano 1 voce con importo non noto e 1 voce senza data');
   });
 });

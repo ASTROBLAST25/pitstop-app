@@ -3,7 +3,7 @@
  * I calcoli della scadenza sono in schedule.ts.
  */
 import { isValidIsoDate, type IsoDate } from './clock';
-import { groupThousands, parseIntegerInput, withArticle } from './format';
+import { formatDate, formatKm, groupThousands, parseIntegerInput, withArticle } from './format';
 import { checkReading, type Reading } from './odometer';
 import { plusMonths, type PlanBase } from './schedule';
 import { categoryLabel, isServiceCategory, type ServiceCategory } from './service';
@@ -74,6 +74,15 @@ export type PlanValidation =
 /** La base inserita a mano ("ultima esecuzione"), se c'è. */
 export function manualBase(plan: Pick<MaintenancePlan, 'baselineDate' | 'baselineKm'>): PlanBase | null {
   return plan.baselineDate ? { date: plan.baselineDate, km: plan.baselineKm, source: 'manuale' } : null;
+}
+
+/** «Ultima volta»: da quale data si conta (pagina del lavoro e del tagliando). */
+export function describeBase(base: PlanBase | null): string {
+  if (!base) return 'Ultima volta: non indicata.';
+  const km = base.km !== null ? ` a ${formatKm(base.km)}` : '';
+  return base.source === 'intervento'
+    ? `Ultima volta: intervento ${withArticle('del', base.date)}${km}.`
+    : `Ultima volta: ${formatDate(base.date)}${km} (inserita a mano).`;
 }
 
 function emptyToNull(text: string): string | null {

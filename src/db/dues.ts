@@ -6,7 +6,7 @@
  * della schermata: così la data simulata e il cambio di giorno ricalcolano davvero gli stati.
  */
 import type { IsoDate } from '@/domain/clock';
-import type { AdminDeadline } from '@/domain/deadline';
+import { deadlineTitle, type AdminDeadline } from '@/domain/deadline';
 import { planSummary, whenText } from '@/domain/due-text';
 import { manualBase } from '@/domain/plan';
 import { groupTagliando, setupPlanQuestions, type TagliandoGroup } from '@/domain/tagliando';
@@ -99,10 +99,17 @@ export interface VehicleDues {
   next: NextDue[];
   /** Tutte le voci, ordinate per urgenza, con il tagliando come voce sola (scheda Scadenze, v1.1). */
   grouped: NextDue[];
-  /** Quante manutenzioni e quante scadenze amministrative sono senza data, contate come incompleteCount. */
-  undated: { plans: number; deadlines: number };
+  /** Le voci senza data, contate come incompleteCount: quante manutenzioni e scadenze, e i nomi. */
+  undated: Undated;
   /** Km non aggiornati da più di 30 giorni. */
   kmStale: boolean;
+}
+
+/** Le voci senza data: i nomi nell'ordine di «Completa», prima le manutenzioni (P102). */
+export interface Undated {
+  plans: number;
+  deadlines: number;
+  names: string[];
 }
 
 export const URGENT: readonly DueStatus[] = ['scaduto', 'probabile', 'in_arrivo'];
@@ -172,10 +179,21 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
   // Senza data, come le chiede «Completa» (configura/[vehicleId].tsx): il tagliando una volta sola.
   const undatedPlans = setupPlanQuestions(
     plans.map((p) => p.plan),
-    plans.filter((p) => p.status === 'da_completare').map((p) => p.plan),
+    plans
+      .filter((p) => p.status === 'da_completare')
+      .map((p) => p.plan)
+      .sort((a, b) => a.position - b.position),
     false,
-  ).asked.length;
-  const undatedDeadlines = deadlines.filter((d) => d.status === 'da_completare').length;
+  ).asked;
+  const undatedDeadlines = deadlines.filter((d) => d.status === 'da_completare').map((d) => d.deadline);
+  const undated: Undated = {
+    plans: undatedPlans.length,
+    deadlines: undatedDeadlines.length,
+    names: [
+      ...undatedPlans.map((p) => (p.id === group?.tagliando.id ? 'Tagliando' : p.name)),
+      ...undatedDeadlines.map(deadlineTitle),
+    ],
+  };
 
   return {
     vehicleId,
@@ -188,18 +206,32 @@ export async function loadVehicleDues(db: Db, vehicleId: string, today: IsoDate)
     otherPlans: others,
     inactivePlans: allPlans.filter((p) => !p.active),
     deadlines,
-    incompleteCount: undatedPlans + undatedDeadlines,
+    incompleteCount: undated.plans + undated.deadlines,
     urgentCount: grouped.filter((d) => URGENT.includes(d.status)).length,
     next: grouped.filter((d) => d.status !== 'da_completare').slice(0, 5),
     grouped,
-    undated: { plans: undatedPlans, deadlines: undatedDeadlines },
+    undated,
     kmStale: lastReadingDate !== null && daysBetween(lastReadingDate, today) > STALE_KM_DAYS,
   };
 }
 
-/** Solo il numero di scadenze urgenti (riquadro "Altri veicoli" della Home). */
-export async function countUrgent(db: Db, vehicleId: string, today: IsoDate): Promise<number> {
-  return (await loadVehicleDues(db, vehicleId, today)).urgentCount;
+/** Quante scadenze urgenti e quante voci senza data («Altre auto» della Home). */
+export async function countDues(db: Db, vehicleId: string, today: IsoDate): Promise<{ urgent: number; undated: number }> {
+  const { urgentCount, incompleteCount } = await loadVehicleDues(db, vehicleId, today);
+  return { urgent: urgentCount, undated: incompleteCount };
+}
+
+/** «Altre auto»: "2 scadenze urgenti"; senza, le voci senza data; altrimenti "nessuna scadenza urgente" (P102). */
+export function otherCarText({ urgent, undated }: { urgent: number; undated: number }): string {
+  if (urgent > 0) return urgent === 1 ? '1 scadenza urgente' : `${urgent} scadenze urgenti`;
+  return undated > 0 ? undatedTitle(undated) : 'nessuna scadenza urgente';
+}
+
+/** Il pulsante in fondo alle 5 della Home: dice quante urgenti restano fuori (P102). */
+export function allDuesLabel(dues: Pick<VehicleDues, 'urgentCount' | 'next'>): string {
+  const hidden = dues.urgentCount - dues.next.filter(isNear).length;
+  if (hidden <= 0) return 'Tutte le scadenze';
+  return `Tutte le scadenze (${hidden === 1 ? "un'altra urgente" : `altre ${hidden} urgenti`})`;
 }
 
 /* ---------- Scheda Scadenze: «Prossima» e «Dopo» (v1.1, SPEC.md P49) ---------- */
@@ -244,26 +276,26 @@ export function isNear(due: NextDue): boolean {
   return URGENT.includes(due.status);
 }
 
+/** "1 voce senza data", "3 voci senza data". */
+function undatedTitle(count: number): string {
+  return count === 1 ? '1 voce senza data' : `${count} voci senza data`;
+}
+
 /**
- * La riga in fondo e l'avviso in Home: "3 voci senza data" e sotto cosa serve. Le scadenze si
- * chiedono "quando scadono", le manutenzioni "quando le hai fatte". Null se non ce ne sono.
+ * La riga in fondo e l'avviso in Home: "3 voci senza data" e sotto quali sono (i primi due nomi) e
+ * cosa succede finché restano così (P102; prima "Dimmi quando…"). Null se non ce ne sono.
  */
-export function undatedText(undated: { plans: number; deadlines: number }): { title: string; caption: string } | null {
-  const total = undated.plans + undated.deadlines;
-  if (total === 0) return null;
-  const title = total === 1 ? '1 voce senza data' : `${total} voci senza data`;
-  // Con una voce sola, al singolare (scelta dell'utente del 13/12/2026).
-  const caption =
-    undated.deadlines === 0
-      ? total === 1
-        ? "Dimmi quando l'hai fatta l'ultima volta"
-        : "Dimmi quando le hai fatte l'ultima volta"
-      : undated.plans === 0
-        ? total === 1
-          ? 'Dimmi quando scade'
-          : 'Dimmi quando scadono'
-        : "Dimmi quando le hai fatte l'ultima volta e quando scadono";
-  return { title, caption };
+export function undatedText({ names }: Pick<Undated, 'names'>): { title: string; caption: string } | null {
+  if (names.length === 0) return null;
+  const [first, second] = names;
+  const others = names.length - 2;
+  const which =
+    second === undefined
+      ? first
+      : others === 0
+        ? `${first} e ${second}`
+        : `${first}, ${second} e ${others === 1 ? "un'altra" : `altre ${others}`}`;
+  return { title: undatedTitle(names.length), caption: `${which}: finché manca la data non ti avviso` };
 }
 
 /**

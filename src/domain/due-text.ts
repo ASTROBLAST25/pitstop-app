@@ -5,7 +5,7 @@
  */
 import type { IsoDate } from './clock';
 import { formatDate, groupThousands } from './format';
-import { daysBetween, describePlan, type PlanSchedule } from './schedule';
+import { DAYS_WARNING, daysBetween, describePlan, type PlanSchedule } from './schedule';
 
 /** "9 giorni", "5 mesi", "2 anni": fino a 60 giorni in giorni, poi in mesi, da 2 anni in anni. */
 export function spanText(days: number): string {
@@ -35,12 +35,24 @@ export function afterStatusLabel(text: string): string {
   return text.replace(/^scadut[oa] (?=da )/, '');
 }
 
-/** Come describePlan della Home, ma con quanto manca e la data insieme. */
+/** true se a decidere la scadenza sono i km: ci si arriva prima della data, o (senza la media) sono quelli vicini. */
+function kmFirst({ status, dueDate, effectiveDate, estDueDate }: PlanSchedule, today: IsoDate): boolean {
+  if (dueDate === null || effectiveDate === null) return false;
+  if (estDueDate === null) return status === 'in_arrivo' && daysBetween(today, dueDate) > DAYS_WARNING;
+  return effectiveDate < dueDate;
+}
+
+/**
+ * Come describePlan della Home, ma con quanto manca e la data insieme. Per primo quello che decide
+ * (P102): "tra 1 km o tra 32 giorni · 28/01/2027" se i km arrivano prima della data.
+ */
 export function planSummary(schedule: PlanSchedule, today: IsoDate): string {
   const kmLeft = schedule.kmLeft;
   if (schedule.status === 'scaduto' && schedule.dueDate !== null && today > schedule.dueDate) return whenText(schedule.dueDate, today);
   if (schedule.status !== 'in_arrivo' && schedule.status !== 'ok') return describePlan(schedule, today);
   if (schedule.dueDate === null) return kmLeft !== null ? `mancano ${groupThousands(kmLeft)} km` : describePlan(schedule, today);
   const date = whenText(schedule.dueDate, today);
-  return kmLeft !== null ? `${date} o tra ${groupThousands(kmLeft)} km` : date;
+  if (kmLeft === null) return date;
+  const km = `tra ${groupThousands(kmLeft)} km`;
+  return kmFirst(schedule, today) ? `${km} o ${date}` : `${date} o ${km}`;
 }

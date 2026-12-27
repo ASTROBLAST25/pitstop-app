@@ -229,7 +229,10 @@ export interface Forecast<T extends ForecastSource = ForecastSource> {
   /** Le auto di cui non si sa il carburante. */
   fuelUnknown: string[];
   totalCents: number;
-  /** Quante voci non entrano nel totale perché non si sa il prezzo (il carburante conta per auto). */
+  /**
+   * Quante spese non entrano nel totale perché non si sa il prezzo: ognuna una volta, anche se si
+   * ripete (P102). Il carburante conta per auto. Zero se non c'è ancora niente da calcolare.
+   */
   unknownCount: number;
   /** «circa … al mese»: solo per i 12 mesi. */
   monthlyCents: number | null;
@@ -265,6 +268,7 @@ export function buildForecast<T extends ForecastSource>(
     else fuelCents = (fuelCents ?? 0) + cents;
   }
 
+  const unknownIds = new Set(items.filter((i) => i.source.cents === null).map((i) => i.source.id));
   const totalCents = items.reduce((sum, i) => sum + (i.source.cents ?? 0), 0) + (fuelCents ?? 0);
   return {
     end,
@@ -272,7 +276,7 @@ export function buildForecast<T extends ForecastSource>(
     fuelCents,
     fuelUnknown,
     totalCents,
-    unknownCount: items.filter((i) => i.source.cents === null).length + fuelUnknown.length,
+    unknownCount: items.length === 0 && fuelCents === null ? 0 : unknownIds.size + fuelUnknown.length,
     monthlyCents: period === 'mesi12' ? Math.round(totalCents / 12) : null,
     withoutEstimate: sources.filter((s) => s.first.state === 'futura' && s.first.date === null).length,
   };
@@ -286,7 +290,22 @@ export function forecastWhen(item: Pick<ForecastItem, 'state' | 'date' | 'estima
   return late ? `${late} · ${date}` : date;
 }
 
-/** «Mancano 3 voci con importo non noto»: quelle che non entrano nel totale. */
-export function unknownText(count: number): string {
-  return count === 1 ? 'Manca 1 voce con importo non noto' : `Mancano ${count} voci con importo non noto`;
+/**
+ * Quello che non entra nel totale: «Mancano 3 voci con importo non noto e 2 voci senza data» (P102).
+ * Null se c'è tutto.
+ */
+export function missingText(unknown: number, undated: number): string | null {
+  if (unknown + undated === 0) return null;
+  const parts = [
+    ...(unknown > 0 ? [`${voices(unknown)} con importo non noto`] : []),
+    ...(undated > 0 ? [`${voices(undated)} senza data`] : []),
+  ];
+  return `${unknown + undated === 1 ? 'Manca' : 'Mancano'} ${parts.join(' e ')}`;
 }
+
+function voices(count: number): string {
+  return count === 1 ? '1 voce' : `${count} voci`;
+}
+
+/** La scritta quando non si conosce nessun prezzo. */
+export const NO_PRICES = 'Non ho ancora prezzi per calcolarla';

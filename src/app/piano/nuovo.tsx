@@ -5,6 +5,7 @@
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 
+import { toast } from '@/components/confirm';
 import { PlanForm } from '@/components/plan-form';
 import { AppText, Screen } from '@/components/ui';
 import { allowExit } from '@/components/unsaved';
@@ -32,10 +33,11 @@ export default function NewPlanScreen() {
         mode="create"
         vehicleId={selectedVehicle.id}
         standard={standard}
-        onSaved={async () => {
+        onSaved={async (_id, inTagliando) => {
           await refresh();
           allowExit();
           router.dismissTo('/scadenze');
+          toast(inTagliando ? 'Aggiunta: la trovi nel Tagliando' : 'Scadenza aggiunta');
         }}
       />
     </Screen>

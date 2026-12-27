@@ -24,6 +24,7 @@ import { canCountFromRegistration, describeInterval, validatePlanDraft, type Mai
 import { MAX_CUSTOM_CATEGORIES } from '@/domain/categories';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
 import { SERVICE_SLOT_LABELS, serviceSlotChoices, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
+import { isInTagliando } from '@/domain/tagliando';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { newIconRequest, onIconChosen } from '@/state/icon-events';
@@ -46,7 +47,7 @@ const SLOT_HINTS: Record<ServiceSlot, string> = {
 };
 
 type Props =
-  | { mode: 'create'; vehicleId: string; standard?: StandardPlan | null; onSaved: (id: string) => void }
+  | { mode: 'create'; vehicleId: string; standard?: StandardPlan | null; onSaved: (id: string, inTagliando: boolean) => void }
   | { mode: 'edit'; plan: MaintenancePlan; lastService: { date: string; km: number } | null; onSaved: (id: string) => void };
 
 function initialDraft(props: Props): PlanDraft {
@@ -213,7 +214,8 @@ export function PlanForm(props: Props) {
         const newId = await createPlan(db, vehicleId, result.value, props.standard?.key ?? null);
         allowExit();
         setDirty(false);
-        props.onSaved(newId);
+        // Senza un tagliando attivo, il lavoro sta tra le altre scadenze (domain/tagliando.ts, groupTagliando).
+        props.onSaved(newId, tagliando !== null && isInTagliando(result.value.serviceSlot));
       } else {
         await updatePlan(db, props.plan.id, result.value);
         allowExit();
@@ -325,11 +327,6 @@ export function PlanForm(props: Props) {
 
       <Card style={{ gap: SPACING.lg }}>
         <AppText variant="subtitle">{isCreate ? "Quando l'hai fatta l'ultima volta?" : 'Ultima volta'}</AppText>
-        {isCreate ? null : (
-          <AppText variant="caption">
-            Quando è stato fatto l&apos;ultima volta. Se non lo sai, lascia vuoto: la scadenza resta senza data.
-          </AppText>
-        )}
         {lastService ? (
           <AppText variant="caption">
             {`C'è un intervento collegato ${withArticle('del', lastService.date)} a ${formatKm(lastService.km)}: se è più recente, conta quello.`}
@@ -363,10 +360,13 @@ export function PlanForm(props: Props) {
           placeholder="Es. 182000"
           hint={(followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim()) ? 'Servono perché la scadenza è a km.' : undefined}
         />
-        <View style={{ gap: SPACING.xs }}>
-          <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />
-          <AppText variant="caption">Conta da oggi, con i km di oggi.</AppText>
-        </View>
+        {/* Con un intervento registrato la data si sa: «Non lo so» sposterebbe in avanti la scadenza (P102). */}
+        {lastService ? null : (
+          <View style={{ gap: SPACING.xs }}>
+            <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />
+            <AppText variant="caption">Conta da oggi, con i km di oggi.</AppText>
+          </View>
+        )}
         {canCountFromRegistration({
           registrationDate: vehicle?.registrationDate ?? null,
           intervalKm: followsTagliando && tagliando ? tagliando.intervalKm : parseIntegerInput(draft.intervalKmText),

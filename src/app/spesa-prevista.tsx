@@ -15,7 +15,7 @@ import { AdminBubble, CategoryBubble, CostBubble } from '@/components/visuals';
 import type { DueForecastSource } from '@/db/forecast';
 import { undatedText } from '@/db/dues';
 import { formatEuroRounded } from '@/domain/costs';
-import { buildForecast, forecastWhen, unknownText, type ForecastItem, type ForecastPeriod } from '@/domain/forecast';
+import { buildForecast, forecastWhen, missingText, NO_PRICES, type ForecastItem, type ForecastPeriod } from '@/domain/forecast';
 import { formatDate, formatEuro } from '@/domain/format';
 import { adminFeminine } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
@@ -54,6 +54,8 @@ export default function ForecastScreen() {
     const text = undatedText(v.undated);
     return text ? [{ id: v.id, ...text }] : [];
   });
+  // Se manca qualcosa il totale è un minimo: «Almeno 250 €» (P102).
+  const missing = missingText(forecast.unknownCount, data.vehicles.reduce((sum, v) => sum + v.undated.names.length, 0));
 
   return (
     <Screen>
@@ -69,13 +71,16 @@ export default function ForecastScreen() {
         />
         <View style={styles.total}>
           <AppText variant="caption">{single ? chosen[0].name : 'Tutte le auto, senza quelle archiviate'}</AppText>
-          <AppText variant="big">{formatEuroRounded(forecast.totalCents)}</AppText>
+          {forecast.totalCents > 0 ? (
+            <AppText variant="big">{`${missing ? 'Almeno ' : ''}${formatEuroRounded(forecast.totalCents)}`}</AppText>
+          ) : (
+            <AppText variant="subtitle">{NO_PRICES}</AppText>
+          )}
           {forecast.monthlyCents !== null && forecast.monthlyCents > 0 ? (
-            <AppText variant="caption">{`circa ${formatEuroRounded(forecast.monthlyCents)} al mese`}</AppText>
+            <AppText variant="caption">{`${missing ? 'almeno' : 'circa'} ${formatEuroRounded(forecast.monthlyCents)} al mese`}</AppText>
           ) : null}
-          {forecast.unknownCount > 0 ? (
-            <AppText variant="caption">{unknownText(forecast.unknownCount)}</AppText>
-          ) : null}
+          {missing ? <AppText variant="caption">{missing}</AppText> : null}
+          <AppText variant="caption">Per ogni voce vale l&apos;ultimo prezzo che hai pagato.</AppText>
         </View>
       </Card>
 
@@ -121,7 +126,7 @@ export default function ForecastScreen() {
       ))}
 
       <AppText variant="caption">
-        {`Fino al ${formatDate(forecast.end)}. Per ogni voce vale l'ultimo prezzo che hai pagato.`}
+        {`Fino al ${formatDate(forecast.end)}.`}
         {jobUnknown ? " Se in un intervento c'erano più lavori con un costo solo, il prezzo del singolo lavoro non si può sapere." : null}
       </AppText>
     </Screen>

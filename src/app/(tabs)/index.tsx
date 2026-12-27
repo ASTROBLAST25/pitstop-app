@@ -23,7 +23,7 @@ import { TourTarget } from '@/components/tour-target';
 import { UndatedCard } from '@/components/undated-card';
 import { VehicleAvatar } from '@/components/vehicle-photo';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
-import { countUrgent, undatedText } from '@/db/dues';
+import { allDuesLabel, countDues, otherCarText, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
 import { getSetting, SETTING_KEYS } from '@/db/settings';
 import { now, today } from '@/domain/clock';
@@ -44,7 +44,7 @@ export default function HomeScreen() {
   const { selectedVehicle, activeVehicles, vehicles, selectVehicle, dataVersion } = useAppState();
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues } = useVehicleDues(vehicleId);
-  const [urgentByVehicle, setUrgentByVehicle] = useState<Record<string, number>>({});
+  const [duesByVehicle, setDuesByVehicle] = useState<Record<string, { urgent: number; undated: number }>>({});
   const { permission, activate } = useNotificationPermission();
   const backupActivity = useBackupActivity();
   const [backupWarning, setBackupWarning] = useState<{ old: boolean; failures: number; error: string | null }>({
@@ -98,9 +98,9 @@ export default function HomeScreen() {
       let active = true;
       (async () => {
         const day = today();
-        const counts: Record<string, number> = {};
-        for (const id of otherIds ? otherIds.split(',') : []) counts[id] = await countUrgent(db, id, day);
-        if (active) setUrgentByVehicle(counts);
+        const counts: Record<string, { urgent: number; undated: number }> = {};
+        for (const id of otherIds ? otherIds.split(',') : []) counts[id] = await countDues(db, id, day);
+        if (active) setDuesByVehicle(counts);
       })();
       return () => {
         active = false;
@@ -279,14 +279,14 @@ export default function HomeScreen() {
             />
           ))
         )}
-        <Button label="Tutte le scadenze" variant="ghost" onPress={() => router.push('/scadenze')} />
+        <Button label={dues ? allDuesLabel(dues) : 'Tutte le scadenze'} variant="ghost" onPress={() => router.push('/scadenze')} />
       </Card>
 
       {others.length > 0 ? (
         <View>
           <SectionTitle>Altre auto</SectionTitle>
           {others.map((v) => {
-            const urgent = urgentByVehicle[v.id] ?? 0;
+            const counts = duesByVehicle[v.id] ?? { urgent: 0, undated: 0 };
             return (
               <ListRow
                 key={v.id}
@@ -294,7 +294,7 @@ export default function HomeScreen() {
                 title={v.name}
                 subtitle={[
                   v.currentKm !== null ? formatKm(v.currentKm) : null,
-                  urgent > 0 ? `${urgent} ${urgent === 1 ? 'scadenza urgente' : 'scadenze urgenti'}` : 'nessuna scadenza urgente',
+                  otherCarText(counts),
                 ]
                   .filter(Boolean)
                   .join(' · ')}

@@ -83,7 +83,8 @@ describe('spesa prevista dal database', () => {
     expect(f.items.map((i) => [i.source.title, i.source.cents])).toEqual([['Tagliando', null]]);
     expect(f).toMatchObject({ totalCents: 0, fuelCents: null, unknownCount: 2 });
     const open = (await listOpenDeadlines(db, id)).filter((d) => d.dueDate === null).length;
-    expect(data.undated).toEqual({ plans: 0, deadlines: open });
+    expect(data.undated).toMatchObject({ plans: 0, deadlines: open });
+    expect(data.undated.names).toHaveLength(open);
   });
 
   it('un pezzo del tagliando messo in pausa non cambia il prezzo del tagliando', async () => {

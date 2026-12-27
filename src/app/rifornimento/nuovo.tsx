@@ -1,6 +1,7 @@
 /** Nuovo rifornimento per il veicolo selezionato (SPEC.md §6.2, S10). */
 import { router } from 'expo-router';
 
+import { toast } from '@/components/confirm';
 import { FuelForm } from '@/components/fuel-form';
 import { AppText, Screen } from '@/components/ui';
 import { fuelLogEnabled } from '@/domain/fuel';
@@ -36,6 +37,7 @@ export default function NewFuelScreen() {
           await refresh();
           allowExit();
           router.back();
+          toast('Rifornimento salvato');
         }}
       />
     </Screen>

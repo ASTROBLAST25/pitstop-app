@@ -225,8 +225,8 @@ export default function BackupScreen() {
           </AppText>
         </View>
         <AppText variant="caption">
-          Il ripristino sostituisce tutti i dati attuali con quelli del backup. Prima viene salvata una copia di
-          sicurezza: se qualcosa va storto, tornano i dati di prima.
+          Il ripristino sostituisce tutti i dati attuali con quelli del backup e non si può annullare. Solo se si
+          interrompe o dà errore, tornano da soli i dati di prima.
         </AppText>
         <Button label="Ripristina da file" icon="folder_open" variant="secondary" onPress={onRestoreFromFile} disabled={working} />
       </Card>

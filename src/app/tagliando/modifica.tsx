@@ -18,8 +18,9 @@ import { getCurrentKm, listReadings } from '@/db/odometer';
 import { listPlans, saveTagliando, type PlanWithLastService } from '@/db/plans';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
-import { formatKm, withArticle } from '@/domain/format';
+import { formatKm, parseIntegerInput, withArticle } from '@/domain/format';
 import { describeInterval, validatePlanDraft, type PlanDraft, type PlanField } from '@/domain/plan';
+import { chooseBase } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 
@@ -81,6 +82,14 @@ export default function EditTagliandoScreen() {
     );
   }
   const { tagliando, others } = loaded;
+  // Da dove si conta: il tagliando registrato o la data scritta qui, il più recente (P102).
+  const registered = tagliando.lastService;
+  const registeredWins =
+    registered !== null &&
+    chooseBase(
+      draft.baselineDate ? { date: draft.baselineDate, km: parseIntegerInput(draft.baselineKmText), source: 'manuale' } : null,
+      { date: registered.date, km: registered.km, source: 'intervento' },
+    )?.source === 'intervento';
 
   const update = <K extends keyof typeof draft>(field: K, value: (typeof draft)[K]) => {
     setDirty(true);
@@ -155,9 +164,11 @@ export default function EditTagliandoScreen() {
 
       <Card style={{ gap: SPACING.lg }}>
         <AppText variant="subtitle">Ultima volta</AppText>
-        {tagliando.lastService ? (
+        {registered ? (
           <AppText variant="caption">
-            {`C'è un tagliando registrato ${withArticle('il', tagliando.lastService.date)} a ${formatKm(tagliando.lastService.km)}: se è più recente, conta quello.`}
+            {registeredWins
+              ? `Conta il tagliando ${withArticle('del', registered.date)} a ${formatKm(registered.km)}, tra gli interventi. La data qui sotto vale solo se è più recente.`
+              : `Conta la data qui sotto: è più recente del tagliando registrato ${withArticle('il', registered.date)}.`}
           </AppText>
         ) : null}
         <DateField
@@ -175,10 +186,12 @@ export default function EditTagliandoScreen() {
           keyboardType="number-pad"
           placeholder="Es. 182000"
         />
-        <View style={{ gap: SPACING.xs }}>
-          <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />
-          <AppText variant="caption">Conta da oggi, con i km di oggi.</AppText>
-        </View>
+        {registered ? null : (
+          <View style={{ gap: SPACING.xs }}>
+            <Button label="Non lo so" icon="today" variant="secondary" onPress={countFromToday} />
+            <AppText variant="caption">Conta da oggi, con i km di oggi.</AppText>
+          </View>
+        )}
       </Card>
 
       {others.length > 0 ? (

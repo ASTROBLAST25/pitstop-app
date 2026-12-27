@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { toast } from '@/components/confirm';
 import { FuelForm } from '@/components/fuel-form';
 import { AppText, Screen } from '@/components/ui';
 import { getFuelEntry } from '@/db/fuel';
@@ -49,6 +50,7 @@ export default function FuelEntryScreen() {
     await refresh();
     allowExit();
     router.back();
+    toast('Rifornimento salvato');
   };
 
   return (
