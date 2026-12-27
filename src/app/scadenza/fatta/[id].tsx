@@ -231,7 +231,7 @@ export default function MarkDoneScreen() {
             withService
               ? "Facoltativo. Conterà nei costi, con l'intervento."
               : proposed !== null && draft.amountText === proposed
-                ? "Come l'ultima volta. Cambialo se è diverso."
+                ? "L'ultimo importo che hai scritto. Cambialo se è diverso."
                 : 'Facoltativo. Conterà nei costi.'
           }
         />
