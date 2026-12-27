@@ -11,7 +11,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { requestWidgetUpdate, type WidgetTaskHandler } from 'react-native-android-widget';
 
-import { DATABASE_NAME, wrapExpoDatabase, type Db } from '@/db/database';
+import { DATABASE_NAME, WAIT_IF_BUSY, wrapExpoDatabase, type Db } from '@/db/database';
 import { today } from '@/domain/clock';
 import { ensureWidgetPhoto, widgetPhotoDataUri } from '@/storage/vehicle-photo';
 
@@ -30,7 +30,7 @@ async function readOnlyModel(): Promise<WidgetModel> {
     // Connessione nuova: se l'app è aperta, la sua resta com'è (query_only vale solo per questa).
     const database = await openDatabaseAsync(DATABASE_NAME, { useNewConnection: true });
     try {
-      await database.execAsync('PRAGMA query_only = ON');
+      await database.execAsync(`${WAIT_IF_BUSY} PRAGMA query_only = ON;`);
       return await loadWidgetModel(wrapExpoDatabase(database), today());
     } finally {
       await database.closeAsync();

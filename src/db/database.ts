@@ -21,6 +21,12 @@ export interface Db {
 
 export const DATABASE_NAME = 'garage.db';
 
+/**
+ * Da eseguire per prima su ogni connessione: se il database è occupato (widget, lavoro ad app
+ * chiusa, un altro avvio), SQLite aspetta fino a 5 secondi invece di dare subito «database is locked».
+ */
+export const WAIT_IF_BUSY = 'PRAGMA busy_timeout = 5000;';
+
 function wrap(
   target: Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getFirstAsync' | 'getAllAsync'>,
 ): Omit<Db, 'transaction'> {
@@ -51,8 +57,11 @@ export function wrapExpoDatabase(database: SQLiteDatabase): Db {
         database.databasePath.slice(0, slash),
       );
       try {
+        await connection.execAsync(WAIT_IF_BUSY);
         await connection.execAsync('PRAGMA foreign_keys = ON;');
-        await connection.execAsync('BEGIN');
+        // IMMEDIATE: prenota la scrittura da subito. Con BEGIN semplice, una transazione che prima
+        // legge e poi scrive può fallire senza aspettare, se intanto ha scritto qualcun altro.
+        await connection.execAsync('BEGIN IMMEDIATE');
         const tx: Db = {
           ...wrap(connection),
           transaction: () => Promise.reject(new Error('Transazioni annidate non supportate')),
@@ -133,6 +142,8 @@ export async function runMigrations(
 
   for (const migration of pending) {
     await db.transaction(async (tx) => {
+      // Un altro avvio può averla già applicata mentre questo aspettava il suo turno.
+      if ((await getSchemaVersion(tx)) >= migration.version) return;
       await tx.execAsync(migration.sql);
       await tx.execAsync(`PRAGMA user_version = ${migration.version}`);
     });
@@ -146,6 +157,7 @@ export async function runMigrations(
  * altrimenti le cancellazioni a cascata (es. veicolo → letture km) non funzionano.
  */
 export async function prepareDatabase(db: Db, beforeMigrate?: (fromVersion: number) => Promise<void>): Promise<void> {
+  await db.execAsync(WAIT_IF_BUSY);
   await db.execAsync('PRAGMA foreign_keys = ON;');
   await db.execAsync('PRAGMA journal_mode = WAL;');
   await runMigrations(db, MIGRATIONS, beforeMigrate);
