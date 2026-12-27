@@ -99,8 +99,8 @@ describe('migrazione 11: ogni lavoro ha la sua icona', () => {
       'SELECT id, category, template_item_key, icon FROM maintenance_plans ORDER BY id',
     );
     const shown = Object.fromEntries(icons.map((r) => [r.id, planIcon({ category: r.category, templateItemKey: r.template_item_key, icon: r.icon })]));
-    // Prima della v1.1 l'icona scelta per il gruppo valeva per tutti i suoi lavori.
-    expect(shown).toEqual({ 'freni-mio': 'warning', gomme: 'tire_repair', lavaggio: 'local_car_wash', olio: 'oil_barrel', pastiglie: 'warning' });
+    // Prima della v1.1 l'icona scelta per il gruppo valeva per tutti i suoi lavori (l'olio ha il disegno nuovo del 28/12/2026).
+    expect(shown).toEqual({ 'freni-mio': 'warning', gomme: 'tire_repair', lavaggio: 'local_car_wash', olio: 'oil_can', pastiglie: 'warning' });
   });
 });
 
@@ -143,7 +143,7 @@ describe('icona e gruppo del lavoro', () => {
       planIds: [id],
     });
     const before = (await getPlan(db, id))!;
-    expect(planIcon(before)).toBe('battery_charging_full');
+    expect(planIcon(before)).toBe('car_battery');
 
     // Icona mai scelta: segue il gruppo nuovo.
     await movePlanToGroup(db, id, 'altro', before.icon ?? null);

@@ -46,27 +46,27 @@ export const ADMIN_ICONS: Record<AdminType, IconName> = {
 /** Icone dei singoli piani proposti e dei vecchi modelli (template_item_key), per distinguerli tra loro. */
 export const PLAN_ITEM_ICONS: Record<string, IconName> = {
   tagliando: 'build',
-  olio: 'oil_barrel',
-  candele: 'bolt',
+  olio: 'oil_can',
+  candele: 'spark_plug',
   'filtro-aria': 'air',
   'filtro-abitacolo': 'mode_fan',
   'filtro-gpl': 'filter_alt',
   punterie: 'tune',
-  'liquido-freni': 'water_drop',
-  distribuzione: 'settings',
+  'liquido-freni': 'brake_fluid',
+  distribuzione: 'timing_belt',
   'cinghia-servizi': 'settings',
   'liquido-refrigerante': 'thermostat',
   // Piani proposti per alimentazione (v1.1, domain/standard-plans.ts).
   'gpl-fase-liquida': 'filter_alt',
   valvole: 'tune',
   'filtro-gasolio': 'filter_alt',
-  fap: 'air',
-  candelette: 'thermostat',
+  fap: 'particulate_filter',
+  candelette: 'glow_plug',
   adblue: 'water_drop',
   // Freni nel tagliando (09/12/2026).
-  'controllo-freni': 'fact_check',
-  pastiglie: 'compress',
-  dischi: 'stop_circle',
+  'controllo-freni': 'brake_check',
+  pastiglie: 'brake_pad',
+  dischi: 'brake_disc',
 };
 
 /** Il colore di un ambito (null = grigio). Quello delle categorie sta nel loro CategoryInfo. */

@@ -12,7 +12,8 @@ import { allCategories, builtInDefaults, type BuiltInCategory } from './service'
 /**
  * Icone tra cui scegliere, divise in gruppi con un titolo (scelte dall'utente l'08/12/2026, P38;
  * il 10/12/2026 l'utente ne ha tolte 25 che non c'entrano con l'auto: RETIRED_CATEGORY_ICONS;
- * il 27/12/2026 ne ha aggiunte 5: Motore, Disco freno, Candela, Regolazioni, e Batteria auto, disegnata).
+ * il 27/12/2026 ne ha aggiunte 5: Motore, Disco freno, Candela, Regolazioni, e Batteria auto, disegnata;
+ * il 28/12/2026 ne ha tolte 8, aggiunte 3 e fatte ridisegnare 4).
  * Il nome italiano serve a TalkBack.
  */
 export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { icon: IconName; label: string }[] }[] = [
@@ -26,7 +27,7 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'engine', label: 'Motore' },
       { icon: 'settings', label: 'Ingranaggi' },
       { icon: 'tune', label: 'Regolazioni' },
-      { icon: 'oil_barrel', label: 'Olio' },
+      { icon: 'oil_can', label: 'Olio' },
       { icon: 'water_drop', label: 'Liquidi' },
       { icon: 'ac_unit', label: 'Clima' },
       { icon: 'mode_fan', label: 'Ventola' },
@@ -34,10 +35,10 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'air', label: 'Aria' },
       { icon: 'filter_alt', label: 'Filtro' },
       { icon: 'tire_repair', label: 'Gomme' },
-      { icon: 'stop_circle', label: 'Disco freno' },
+      { icon: 'brake_disc', label: 'Disco freno' },
       { icon: 'battery_charging_full', label: 'Batteria' },
       { icon: 'car_battery', label: 'Batteria auto' },
-      { icon: 'bolt', label: 'Candela' },
+      { icon: 'spark_plug', label: 'Candela' },
       { icon: 'electrical_services', label: 'Impianto elettrico' },
       { icon: 'electric_bolt', label: 'Elettricità' },
       { icon: 'lightbulb', label: 'Lampadine' },
@@ -51,7 +52,10 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'door_front', label: 'Portiere' },
       { icon: 'directions_car', label: 'Auto' },
       { icon: 'car_crash', label: 'Incidente' },
-      { icon: 'compress', label: 'Ammortizzatori' },
+      { icon: 'shock_absorber', label: 'Ammortizzatori' },
+      { icon: 'steering_wheel', label: 'Volante' },
+      { icon: 'windshield_wiper', label: 'Tergicristalli' },
+      { icon: 'muffler', label: 'Marmitta' },
     ],
   },
   {
@@ -61,12 +65,9 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'cleaning_services', label: 'Pulizia' },
       { icon: 'wash', label: 'Lavaggio a mano' },
       { icon: 'vacuum', label: 'Aspirapolvere' },
-      { icon: 'cleaning_bucket', label: 'Secchio' },
-      { icon: 'mop', label: 'Mocio' },
       { icon: 'auto_awesome', label: 'Lucidatura' },
       { icon: 'brush', label: 'Spazzola' },
       { icon: 'format_paint', label: 'Vernice' },
-      { icon: 'imagesearch_roller', label: 'Ritocchi' },
       { icon: 'air_freshener', label: 'Profumatore' },
       { icon: 'dry_cleaning', label: 'Tappezzeria' },
       { icon: 'eco', label: 'Ecologico' },
@@ -77,19 +78,14 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
     icons: [
       { icon: 'label', label: 'Etichetta' },
       { icon: 'receipt_long', label: 'Scontrino' },
-      { icon: 'receipt', label: 'Ricevuta' },
       { icon: 'description', label: 'Documento' },
       { icon: 'contract', label: 'Contratto' },
       { icon: 'fact_check', label: 'Controlli' },
-      { icon: 'assignment', label: 'Pratica' },
       { icon: 'folder', label: 'Cartella' },
       { icon: 'badge', label: 'Patente' },
-      { icon: 'id_card', label: 'Tessera' },
       { icon: 'payments', label: 'Contanti' },
       { icon: 'euro', label: 'Euro' },
-      { icon: 'savings', label: 'Risparmi' },
       { icon: 'request_quote', label: 'Preventivo' },
-      { icon: 'handshake', label: 'Accordo' },
       { icon: 'gavel', label: 'Multe' },
       { icon: 'local_police', label: 'Polizia' },
       { icon: 'shield', label: 'Assicurazione' },
@@ -117,7 +113,7 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
 ];
 
 /**
- * Icone che non si scelgono più (tolte dall'utente il 10/12/2026), ma restano valide: un gruppo o un
+ * Icone che non si scelgono più (tolte dall'utente il 10 e il 28/12/2026), ma restano valide: un gruppo o un
  * lavoro che le aveva già le tiene, e nella scelta compaiono a parte ("Scelta prima").
  */
 export const RETIRED_CATEGORY_ICONS: readonly { icon: IconName; label: string }[] = [
@@ -146,6 +142,20 @@ export const RETIRED_CATEGORY_ICONS: readonly { icon: IconName; label: string }[
   { icon: 'beach_access', label: 'Mare' },
   { icon: 'downhill_skiing', label: 'Neve' },
   { icon: 'phone_android', label: 'Telefono' },
+  // Tolte il 28/12/2026.
+  { icon: 'mop', label: 'Mocio' },
+  { icon: 'cleaning_bucket', label: 'Secchio' },
+  { icon: 'receipt', label: 'Ricevuta' },
+  { icon: 'assignment', label: 'Pratica' },
+  { icon: 'id_card', label: 'Tessera' },
+  { icon: 'savings', label: 'Risparmi' },
+  { icon: 'handshake', label: 'Accordo' },
+  { icon: 'imagesearch_roller', label: 'Ritocchi' },
+  // Sostituite il 28/12/2026 dai disegni di olio, disco freno, candela e ammortizzatori.
+  { icon: 'oil_barrel', label: 'Barile' },
+  { icon: 'stop_circle', label: 'Disco' },
+  { icon: 'bolt', label: 'Fulmine' },
+  { icon: 'compress', label: 'Compressione' },
 ];
 
 /** Le icone tra cui si sceglie oggi. */

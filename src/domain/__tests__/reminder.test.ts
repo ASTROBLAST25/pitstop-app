@@ -26,9 +26,9 @@ function sel(categories: string[], altroText = '', planIds: string[] = []): JobS
 
 test('Candele (26/12/2026): la scadenza nuova va in «Motore» con la sua icona', () => {
   const targets = reminderTargets(buildJobList(PLANS, CATS, false, [], ['candele']), sel(['candele']));
-  expect(targets).toEqual([{ key: 'candele', name: 'Candele', category: 'olio_filtri', icon: 'bolt' }]);
+  expect(targets).toEqual([{ key: 'candele', name: 'Candele', category: 'olio_filtri', icon: 'spark_plug' }]);
   const result = validateReminders(targets, { candele: { on: true, monthsText: '24', kmText: '' } }, '2026-12-26');
-  expect(result).toMatchObject({ ok: true, plans: [{ name: 'Candele', category: 'olio_filtri', icon: 'bolt', intervalMonths: 24 }] });
+  expect(result).toMatchObject({ ok: true, plans: [{ name: 'Candele', category: 'olio_filtri', icon: 'spark_plug', intervalMonths: 24 }] });
 });
 
 describe('reminderTargets', () => {

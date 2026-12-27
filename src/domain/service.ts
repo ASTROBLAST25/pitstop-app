@@ -63,8 +63,8 @@ export const SERVICE_CATEGORIES: readonly { key: BuiltInCategory; label: string;
   // sono più (migrazione 16).
   { key: 'olio_filtri', label: 'Motore', icon: 'engine', accent: 'brown' },
   { key: 'gomme', label: 'Gomme', icon: 'tire_repair', accent: 'slate' },
-  { key: 'freni', label: 'Freni', icon: 'stop_circle', accent: 'pink' },
-  { key: 'batteria', label: 'Batteria', icon: 'battery_charging_full', accent: 'olive' },
+  { key: 'freni', label: 'Freni', icon: 'brake_disc', accent: 'pink' },
+  { key: 'batteria', label: 'Batteria', icon: 'car_battery', accent: 'olive' },
   { key: 'impianto_gpl', label: 'Impianto GPL', icon: 'propane_tank', accent: 'sky' },
   { key: 'impianto_diesel', label: 'Impianto diesel', icon: 'local_gas_station', accent: 'slate' },
   { key: 'carrozzeria', label: 'Carrozzeria e vetri', icon: 'car_repair', accent: 'teal' },
@@ -258,8 +258,8 @@ export const MOTOR_CATEGORY = 'olio_filtri' satisfies BuiltInCategory;
 export type MotorJobKey = 'candele' | 'distribuzione';
 
 export const MOTOR_JOBS: Record<MotorJobKey, { label: string; icon: IconName }> = {
-  candele: { label: 'Candele', icon: 'bolt' },
-  distribuzione: { label: 'Cinghia di distribuzione', icon: 'settings' },
+  candele: { label: 'Candele', icon: 'spark_plug' },
+  distribuzione: { label: 'Cinghia di distribuzione', icon: 'timing_belt' },
 };
 
 /** Quelle che servono all'auto: niente candele nel diesel, niente cinghia con la catena. */

@@ -1,5 +1,5 @@
 /** Categorie (v1.1, SPEC.md P36 e P38): nome, icona, colore, ordine nei moduli, categorie nascoste. */
-import { iconToStore, planIcon } from '@/theme/accents';
+import { iconToStore, PLAN_ITEM_ICONS, planIcon } from '@/theme/accents';
 
 import {
   builtInChanges,
@@ -22,6 +22,7 @@ import {
   categoryLabel,
   categoryInfo,
   isServiceCategory,
+  MOTOR_JOBS,
   resolveCategories,
   setCategoryData,
   SERVICE_CATEGORIES,
@@ -110,7 +111,7 @@ describe('modulo della categoria', () => {
   test('tutte le icone proposte sono riconosciute, nei 4 gruppi scelti, senza doppioni', () => {
     expect(CUSTOM_CATEGORY_ICONS.every(isCustomCategoryIcon)).toBe(true);
     expect(new Set(CUSTOM_CATEGORY_ICONS).size).toBe(CUSTOM_CATEGORY_ICONS.length);
-    expect(CUSTOM_CATEGORY_ICONS).toHaveLength(103);
+    expect(CUSTOM_CATEGORY_ICONS).toHaveLength(110);
     expect(CATEGORY_ICON_GROUPS.map((g) => g.title)).toEqual([
       "Parti dell'auto",
       'Pulizia e cura',
@@ -121,9 +122,9 @@ describe('modulo della categoria', () => {
     expect(iconLabel('local_car_wash')).toBe('Autolavaggio');
   });
 
-  test('25 icone tolte dalle scelte il 10/12/2026: restano valide per chi le ha già', () => {
-    expect(OFFERED_CATEGORY_ICONS).toHaveLength(78);
-    expect(RETIRED_CATEGORY_ICONS).toHaveLength(25);
+  test('25 icone tolte dalle scelte il 10/12/2026 e 12 il 28/12: restano valide per chi le ha già', () => {
+    expect(OFFERED_CATEGORY_ICONS).toHaveLength(73);
+    expect(RETIRED_CATEGORY_ICONS).toHaveLength(37);
     for (const { icon } of RETIRED_CATEGORY_ICONS) {
       expect([icon, isOfferedCategoryIcon(icon)]).toEqual([icon, false]);
       expect([icon, isCustomCategoryIcon(icon)]).toEqual([icon, true]);
@@ -139,9 +140,28 @@ describe('modulo della categoria', () => {
 
   test('le 5 icone aggiunte il 27/12/2026 si scelgono, tra le parti dell\'auto', () => {
     const parts = CATEGORY_ICON_GROUPS[0].icons.map((i) => i.icon);
-    for (const icon of ['engine', 'stop_circle', 'bolt', 'tune', 'car_battery'] as const) expect(parts).toContain(icon);
+    for (const icon of ['engine', 'brake_disc', 'spark_plug', 'tune', 'car_battery'] as const) expect(parts).toContain(icon);
     expect(iconLabel('engine')).toBe('Motore');
     expect(validateCategoryDraft({ name: 'Cinghie', icon: 'engine', color: 'blue' }).ok).toBe(true);
+  });
+
+  test('28/12/2026: disegni nuovi tra le scelte; quelli di prima restano validi per chi li ha scelti', () => {
+    for (const icon of ['oil_can', 'shock_absorber', 'steering_wheel', 'windshield_wiper', 'muffler']) {
+      expect([icon, isOfferedCategoryIcon(icon)]).toEqual([icon, true]);
+    }
+    for (const icon of ['oil_barrel', 'stop_circle', 'bolt', 'compress', 'mop', 'savings'] as const) {
+      expect([icon, isOfferedCategoryIcon(icon)]).toEqual([icon, false]);
+      expect(planIcon({ category: 'olio_filtri', templateItemKey: 'olio', icon })).toBe(icon);
+    }
+    expect(planIcon({ category: 'freni', templateItemKey: 'pastiglie' })).toBe('brake_pad');
+    expect(categoryIcon('freni')).toBe('brake_disc');
+    // Nessun nome doppio: TalkBack deve distinguerle.
+    const labels = CATEGORY_ICON_GROUPS.flatMap((g) => g.icons.map((i) => i.label));
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  test('i lavori del «Motore» spuntati senza scadenza hanno la stessa icona della voce consigliata', () => {
+    for (const key of ['candele', 'distribuzione'] as const) expect(MOTOR_JOBS[key].icon).toBe(PLAN_ITEM_ICONS[key]);
   });
 
   test('le 24 icone della prima versione ci sono ancora (le categorie create prima le ritrovano)', () => {
@@ -192,7 +212,7 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
   });
 
   test("l'icona è di ogni lavoro: la sua, se no quella della voce consigliata, se no quella del gruppo", () => {
-    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele' })).toBe('bolt');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele' })).toBe('spark_plug');
     expect(planIcon({ category: 'olio_filtri', templateItemKey: 'filtro-aria' })).toBe('air');
     expect(planIcon({ category: 'olio_filtri', templateItemKey: null })).toBe('engine');
     // L'icona cambiata a un gruppo non vale più per i suoi lavori (v1.1, «Gruppi»)…
@@ -201,20 +221,20 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
     // …tranne per quelli senza voce consigliata, che non hanno un'icona propria.
     expect(planIcon({ category: 'olio_filtri', templateItemKey: null })).toBe('filter_alt');
     setCustomCategories([custom('c_1', 'Accensione', 'electric_bolt')]);
-    expect(planIcon({ category: 'c_1', templateItemKey: 'candele' })).toBe('bolt');
+    expect(planIcon({ category: 'c_1', templateItemKey: 'candele' })).toBe('spark_plug');
     expect(planIcon({ category: 'c_1', templateItemKey: null })).toBe('electric_bolt');
     // Quella scelta per il lavoro vale sopra tutto; una sconosciuta vale come quella di partenza.
     expect(planIcon({ category: 'c_1', templateItemKey: 'candele', icon: 'local_car_wash' })).toBe('local_car_wash');
     expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele', icon: 'stop_circle' })).toBe('stop_circle');
-    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele', icon: 'icona_del_futuro' })).toBe('bolt');
+    expect(planIcon({ category: 'olio_filtri', templateItemKey: 'candele', icon: 'icona_del_futuro' })).toBe('spark_plug');
   });
 
   test("iconToStore: null se è l'icona di partenza, così il lavoro segue la sua voce o il suo gruppo", () => {
-    expect(iconToStore('bolt', { category: 'olio_filtri', templateItemKey: 'candele' })).toBeNull();
+    expect(iconToStore('spark_plug', { category: 'olio_filtri', templateItemKey: 'candele' })).toBeNull();
     expect(iconToStore('electric_bolt', { category: 'olio_filtri', templateItemKey: 'candele' })).toBe('electric_bolt');
     expect(iconToStore('tire_repair', { category: 'gomme', templateItemKey: null })).toBeNull();
     // Spostando "Batteria" (icona del gruppo Batteria) in Altro, tiene la sua icona.
-    expect(iconToStore('battery_charging_full', { category: 'altro', templateItemKey: null })).toBe('battery_charging_full');
+    expect(iconToStore('car_battery', { category: 'altro', templateItemKey: null })).toBe('car_battery');
   });
 
   test('nessun gruppo è più nascosto (v1.1): anche quelli nascosti prima tornano nei moduli', () => {
@@ -230,7 +250,7 @@ describe('categorie già pronte cambiate dall\'utente (P38)', () => {
   });
 
   test('si salva solo quello che cambia: icona e colore di partenza → null', () => {
-    expect(builtInChanges('freni', { icon: 'stop_circle', color: 'pink' })).toEqual({ ok: true, value: { icon: null, color: null } });
+    expect(builtInChanges('freni', { icon: 'brake_disc', color: 'pink' })).toEqual({ ok: true, value: { icon: null, color: null } });
     expect(builtInChanges('freni', { icon: 'electric_bolt', color: 'teal' })).toEqual({
       ok: true,
       value: { icon: 'electric_bolt', color: 'teal' },

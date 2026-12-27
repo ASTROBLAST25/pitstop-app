@@ -5,6 +5,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CATEGORY_ICON_GROUPS, iconLabel, isCustomCategoryIcon, isOfferedCategoryIcon } from '@/domain/categories';
+import { isPlanIcon } from '@/theme/accents';
 import { ACCENT_CHOICES, RADIUS, SPACING, type AccentName } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -14,7 +15,7 @@ import { IconBubble } from './visuals';
 /**
  * Le icone a gruppi, con un titolo. `start`: l'icona di partenza; se non è tra quelle proposte
  * (es. il sole delle gomme estive) compare per prima in un gruppo a parte, per poterla riscegliere.
- * Lo stesso per l'icona scelta adesso, se è una di quelle tolte dalle scelte il 10/12/2026.
+ * Lo stesso per l'icona scelta adesso, se non è tra quelle proposte (RETIRED_CATEGORY_ICONS, o il disegno di un lavoro).
  */
 export function IconPicker({
   value,
@@ -31,8 +32,8 @@ export function IconPicker({
   const palette = usePalette();
   const extra: { title: string; icons: { icon: IconName; label: string }[] }[] = [];
   if (start && !isOfferedCategoryIcon(start)) extra.push({ title: 'Di partenza', icons: [{ icon: start, label: 'di partenza' }] });
-  if (value !== start && isCustomCategoryIcon(value) && !isOfferedCategoryIcon(value)) {
-    extra.push({ title: 'Scelta prima', icons: [{ icon: value, label: iconLabel(value) }] });
+  if (value !== start && isPlanIcon(value) && !isOfferedCategoryIcon(value)) {
+    extra.push({ title: 'Scelta prima', icons: [{ icon: value, label: isCustomCategoryIcon(value) ? iconLabel(value) : 'scelta prima' }] });
   }
   const groups = [...extra, ...CATEGORY_ICON_GROUPS];
   return (

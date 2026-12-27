@@ -117,7 +117,7 @@ describe('widget: cosa mostra', () => {
     await plan('Lavaggio completo', wash, '2026-11-01');
     const model = await loadWidgetModel(db, TODAY);
     expect(model.kind === 'vehicle' ? model.rows.map((r) => [r.title, r.icon, r.accent]) : null).toEqual([
-      ['Pastiglie', 'stop_circle', 'pink'],
+      ['Pastiglie', 'brake_disc', 'pink'],
       ['Lavaggio completo', 'local_car_wash', null],
     ]);
   });

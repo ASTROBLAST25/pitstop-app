@@ -28,7 +28,7 @@ import { isInTagliando } from '@/domain/tagliando';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { newCategoryRequest, onCategoryCreated } from '@/state/category-events';
 import { newIconRequest, onIconChosen } from '@/state/icon-events';
-import { accentColor, iconToStore, isPlanIcon, planIcon } from '@/theme/accents';
+import { accentColor, defaultPlanIcon, iconToStore, isPlanIcon, planIcon } from '@/theme/accents';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -168,10 +168,16 @@ export function PlanForm(props: Props) {
       }),
     [iconRequest],
   );
+  // `partenza` è l'icona di partenza vera, non quella già salvata: così si può sempre tornare indietro.
   const chooseIcon = () =>
     router.push({
       pathname: '/piano/icona',
-      params: { richiesta: iconRequest, icona: shownIcon, partenza: startIcon, colore: groupColor },
+      params: {
+        richiesta: iconRequest,
+        icona: shownIcon,
+        partenza: defaultPlanIcon({ category: shownCategory, templateItemKey }, categoryOf),
+        colore: groupColor,
+      },
     });
 
   // "+ Nuova" categoria: tornando qui, quella appena creata è già scelta (P38).
