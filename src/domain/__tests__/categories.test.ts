@@ -110,7 +110,7 @@ describe('modulo della categoria', () => {
   test('tutte le icone proposte sono riconosciute, nei 4 gruppi scelti, senza doppioni', () => {
     expect(CUSTOM_CATEGORY_ICONS.every(isCustomCategoryIcon)).toBe(true);
     expect(new Set(CUSTOM_CATEGORY_ICONS).size).toBe(CUSTOM_CATEGORY_ICONS.length);
-    expect(CUSTOM_CATEGORY_ICONS).toHaveLength(98);
+    expect(CUSTOM_CATEGORY_ICONS).toHaveLength(103);
     expect(CATEGORY_ICON_GROUPS.map((g) => g.title)).toEqual([
       "Parti dell'auto",
       'Pulizia e cura',
@@ -122,7 +122,7 @@ describe('modulo della categoria', () => {
   });
 
   test('25 icone tolte dalle scelte il 10/12/2026: restano valide per chi le ha già', () => {
-    expect(OFFERED_CATEGORY_ICONS).toHaveLength(73);
+    expect(OFFERED_CATEGORY_ICONS).toHaveLength(78);
     expect(RETIRED_CATEGORY_ICONS).toHaveLength(25);
     for (const { icon } of RETIRED_CATEGORY_ICONS) {
       expect([icon, isOfferedCategoryIcon(icon)]).toEqual([icon, false]);
@@ -135,6 +135,13 @@ describe('modulo della categoria', () => {
     expect(iconLabel('camping')).toBe('Campeggio');
     // Un gruppo che aveva un'icona tolta si salva ancora.
     expect(validateCategoryDraft({ name: 'Viaggi', icon: 'luggage', color: 'blue' }).ok).toBe(true);
+  });
+
+  test('le 5 icone aggiunte il 27/12/2026 si scelgono, tra le parti dell\'auto', () => {
+    const parts = CATEGORY_ICON_GROUPS[0].icons.map((i) => i.icon);
+    for (const icon of ['engine', 'stop_circle', 'bolt', 'tune', 'car_battery'] as const) expect(parts).toContain(icon);
+    expect(iconLabel('engine')).toBe('Motore');
+    expect(validateCategoryDraft({ name: 'Cinghie', icon: 'engine', color: 'blue' }).ok).toBe(true);
   });
 
   test('le 24 icone della prima versione ci sono ancora (le categorie create prima le ritrovano)', () => {

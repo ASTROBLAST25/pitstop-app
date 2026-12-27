@@ -13,7 +13,7 @@ import { IconBubble } from './visuals';
 
 /**
  * Le icone a gruppi, con un titolo. `start`: l'icona di partenza; se non è tra quelle proposte
- * (es. il fulmine delle candele) compare per prima in un gruppo a parte, per poterla riscegliere.
+ * (es. il sole delle gomme estive) compare per prima in un gruppo a parte, per poterla riscegliere.
  * Lo stesso per l'icona scelta adesso, se è una di quelle tolte dalle scelte il 10/12/2026.
  */
 export function IconPicker({

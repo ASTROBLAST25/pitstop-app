@@ -11,7 +11,8 @@ import { allCategories, builtInDefaults, type BuiltInCategory } from './service'
 
 /**
  * Icone tra cui scegliere, divise in gruppi con un titolo (scelte dall'utente l'08/12/2026, P38;
- * il 10/12/2026 l'utente ne ha tolte 25 che non c'entrano con l'auto: RETIRED_CATEGORY_ICONS).
+ * il 10/12/2026 l'utente ne ha tolte 25 che non c'entrano con l'auto: RETIRED_CATEGORY_ICONS;
+ * il 27/12/2026 ne ha aggiunte 5: Motore, Disco freno, Candela, Regolazioni, e Batteria auto, disegnata).
  * Il nome italiano serve a TalkBack.
  */
 export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { icon: IconName; label: string }[] }[] = [
@@ -22,7 +23,9 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'handyman', label: 'Riparazioni' },
       { icon: 'engineering', label: 'Meccanico' },
       { icon: 'car_repair', label: 'Officina' },
+      { icon: 'engine', label: 'Motore' },
       { icon: 'settings', label: 'Ingranaggi' },
+      { icon: 'tune', label: 'Regolazioni' },
       { icon: 'oil_barrel', label: 'Olio' },
       { icon: 'water_drop', label: 'Liquidi' },
       { icon: 'ac_unit', label: 'Clima' },
@@ -31,7 +34,10 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'air', label: 'Aria' },
       { icon: 'filter_alt', label: 'Filtro' },
       { icon: 'tire_repair', label: 'Gomme' },
+      { icon: 'stop_circle', label: 'Disco freno' },
       { icon: 'battery_charging_full', label: 'Batteria' },
+      { icon: 'car_battery', label: 'Batteria auto' },
+      { icon: 'bolt', label: 'Candela' },
       { icon: 'electrical_services', label: 'Impianto elettrico' },
       { icon: 'electric_bolt', label: 'Elettricità' },
       { icon: 'lightbulb', label: 'Lampadine' },

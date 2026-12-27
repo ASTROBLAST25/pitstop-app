@@ -20,7 +20,7 @@ import { FlexWidget, IconWidget, ImageWidget, SvgWidget, TextWidget } from 'reac
 import type { IconName } from '@/components/ui';
 import type { DueStatus } from '@/domain/schedule';
 import { DARK, LIGHT, type Palette } from '@/theme/colors';
-import { engineSvg, isDrawnIcon } from '@/theme/drawn-icons';
+import { drawnSvg, isDrawnIcon } from '@/theme/drawn-icons';
 
 import { glyph } from './glyphs';
 import { widgetTargetPath } from './link';
@@ -60,7 +60,7 @@ function clickProps(path = 'scadenze'): { clickAction: string; clickActionData?:
 }
 
 function Glyph({ name, size, color }: { name: IconName; size: number; color: Hex }) {
-  if (isDrawnIcon(name)) return <SvgWidget svg={engineSvg(color)} style={{ width: size, height: size }} />;
+  if (isDrawnIcon(name)) return <SvgWidget svg={drawnSvg(name, color)} style={{ width: size, height: size }} />;
   return <IconWidget icon={glyph(name)} font={ICON_FONT} size={size} style={{ color }} />;
 }
 
