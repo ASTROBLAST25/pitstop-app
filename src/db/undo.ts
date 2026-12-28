@@ -79,6 +79,15 @@ export async function takeSnapshot(db: Db, kind: DeletedKind, id: string): Promi
   return snapshot;
 }
 
+/** Più eliminazioni fatte insieme si annullano con un solo «Annulla». */
+export function mergeSnapshots(snapshots: readonly Snapshot[]): Snapshot {
+  return {
+    tables: snapshots.flatMap((s) => s.tables),
+    relink: snapshots.flatMap((s) => s.relink),
+    fileNames: snapshots.flatMap((s) => s.fileNames),
+  };
+}
+
 /** Rimette tutto in un colpo solo: se qualcosa non si può rimettere, non cambia niente. */
 export async function restoreSnapshot(db: Db, snapshot: Snapshot): Promise<void> {
   await db.transaction(async (tx) => {

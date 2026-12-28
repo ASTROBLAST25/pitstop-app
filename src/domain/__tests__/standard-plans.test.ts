@@ -13,6 +13,7 @@ import {
   splitCopyablePlans,
   STANDARD_PLANS,
   toServiceSlot,
+  obsoletePlans,
 } from '../standard-plans';
 
 const keys = (list: { key: string }[]) => list.map((p) => p.key);
@@ -206,5 +207,35 @@ describe("«Copia da un'altra auto» (21/12/2026)", () => {
   test('a un\'auto a GPL senza scadenze si propone tutto', () => {
     const split = splitCopyablePlans(source, [], 'benzina_gpl');
     expect(split).toEqual({ copyable: source, alreadyThere: 0, notForFuel: 0 });
+  });
+});
+
+describe('obsoletePlans (dopo «Modifica auto»)', () => {
+  const car = (fuel: 'benzina' | 'diesel' | 'benzina_gpl' | 'altro', timingDrive: 'cinghia' | 'catena' | null = 'catena', hasAdblue = false) => ({
+    fuel,
+    parts: { timingDrive, hasAdblue },
+  });
+  const plans = ['tagliando', 'olio', 'candele', 'valvole', 'punterie', 'distribuzione', 'filtro-gpl', 'adblue', 'filtro-gasolio'].map(
+    (templateItemKey) => ({ templateItemKey }),
+  );
+  const keys = (a: ReturnType<typeof car>, b: ReturnType<typeof car>, list: { templateItemKey: string | null }[] = plans) =>
+    obsoletePlans(a, b, list).map((p) => p.templateItemKey);
+
+  it('catena al posto di «Non lo so», GPL tolto, AdBlue tolto', () => {
+    expect(keys(car('benzina', null), car('benzina'))).toEqual(['distribuzione']);
+    expect(keys(car('benzina_gpl'), car('benzina'))).toEqual(['filtro-gpl']);
+    expect(keys(car('diesel', 'catena', true), car('diesel'))).toEqual(['adblue']);
+  });
+
+  it('da benzina a diesel le candele non servono; con «altro» le candele restano', () => {
+    expect(keys(car('benzina'), car('diesel'))).toEqual(['candele']);
+    expect(keys(car('benzina'), car('altro'))).toEqual([]);
+    expect(keys(car('diesel'), car('altro'))).toEqual(['filtro-gasolio']);
+    expect(keys(car('benzina_gpl'), car('altro'))).toEqual(['filtro-gpl']);
+  });
+
+  it('niente se non cambia niente che conta, e mai i lavori creati a mano', () => {
+    expect(keys(car('benzina'), car('benzina_gpl'))).toEqual([]);
+    expect(keys(car('benzina', 'cinghia'), car('benzina'), [{ templateItemKey: null }])).toEqual([]);
   });
 });

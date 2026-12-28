@@ -10,6 +10,7 @@ import { MIGRATIONS } from '../migrations';
 import { listReadings, getCurrentKm } from '../odometer';
 import { getSetting, setSetting, SETTING_KEYS } from '../settings';
 import {
+  addGplTankDeadline,
   createVehicle,
   deleteVehicle,
   findVehiclesWithPlate,
@@ -228,5 +229,27 @@ describe('auto nuova (v1.1, P47)', () => {
     const revision = (await listOpenDeadlines(db, id)).find((d) => d.type === 'revisione');
     expect(revision).toMatchObject({ dueDate: '2030-03-31', isEstimated: true });
     expect((await listOpenDeadlines(db, id)).find((d) => d.type === 'serbatoio_gpl')?.dueDate).toBeNull();
+  });
+});
+
+describe('serbatoio GPL aggiunto in «Modifica auto»', () => {
+  const tanks = async (db: Db, id: string) => (await listOpenDeadlines(db, id)).filter((d) => d.type === 'serbatoio_gpl');
+
+  it('aggiunge solo il serbatoio, da completare, una volta sola', async () => {
+    const db = await freshDb();
+    const petrol = { ...INPUT, fuelType: 'benzina' as const };
+    const id = await createVehicle(db, petrol, { initialKm: 1000, today: '2026-12-28', planKeys: null });
+    await updateVehicleAndInitialKm(db, id, INPUT, null, '2026-12-28');
+    expect(await addGplTankDeadline(db, id, '2026-12-28')).toBe(true);
+    expect(await addGplTankDeadline(db, id, '2026-12-28')).toBe(false);
+    expect((await listOpenDeadlines(db, id)).map((d) => [d.type, d.dueDate])).toEqual([['serbatoio_gpl', null]]);
+  });
+
+  it('niente per un’auto senza GPL o che non esiste', async () => {
+    const db = await freshDb();
+    const id = await createVehicle(db, { ...INPUT, fuelType: 'benzina' }, { initialKm: 1000, today: '2026-12-28', planKeys: null });
+    expect(await addGplTankDeadline(db, id, '2026-12-28')).toBe(false);
+    expect(await addGplTankDeadline(db, 'manca', '2026-12-28')).toBe(false);
+    expect(await tanks(db, id)).toEqual([]);
   });
 });

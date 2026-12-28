@@ -161,6 +161,31 @@ export async function addStandardPlansToVehicle(
   return plans.length;
 }
 
+/**
+ * La scadenza del serbatoio GPL di un'auto a cui si è appena messo il GPL: da completare. Restituisce
+ * false se ce n'è già una aperta.
+ */
+export async function addGplTankDeadline(db: Db, vehicleId: string, today: IsoDate): Promise<boolean> {
+  const vehicle = await getVehicle(db, vehicleId);
+  if (!vehicle) return false;
+  let added = false;
+  await db.transaction(async (tx) => {
+    const open = await tx.getFirstAsync<{ id: string }>(
+      "SELECT id FROM admin_deadlines WHERE vehicle_id = ? AND type = 'serbatoio_gpl' AND status = 'aperta'",
+      [vehicleId],
+    );
+    if (open) return;
+    await insertStandardDeadlines(
+      tx,
+      vehicleId,
+      proposeDeadlines(vehicle.fuelType).filter((d) => d.type === 'serbatoio_gpl'),
+      { registrationDate: vehicle.registrationDate, today },
+    );
+    added = vehicle.fuelType === 'benzina_gpl';
+  });
+  return added;
+}
+
 export async function updateVehicle(db: Db, id: string, input: VehicleInput): Promise<void> {
   await db.runAsync(
     `UPDATE vehicles SET name = ?, make = ?, model = ?, year = ?, fuel_type = ?, plate = ?,

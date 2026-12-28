@@ -7,7 +7,8 @@
  * - Alla creazione si creano le manutenzioni di base (tagliando, lavori a ogni tagliando, cinghia;
  *   SPEC P48) e le scadenze amministrative. Le facoltative si aggiungono poi da «+ Manutenzione».
  *   I modelli Fiat e Kia non ci sono più (v1.1).
- * - In modifica, se cambiano alimentazione o parti, si propongono le manutenzioni di base che mancano.
+ * - In modifica, se cambiano alimentazione o parti, si propongono le manutenzioni di base che mancano e di
+ *   eliminare quelle che non servono più; mettendo il GPL la scadenza del serbatoio si aggiunge da sola.
  * - I km sono obbligatori alla creazione; in modifica si possono correggere solo finché
  *   il veicolo ha la sola lettura iniziale.
  * - Targa già usata da un altro veicolo: avviso, ma il salvataggio è consentito.
@@ -18,12 +19,14 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, listVehicles, updateVehicleAndInitialKm } from '@/db/vehicles';
-import { listPlans } from '@/db/plans';
+import { addGplTankDeadline, addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, listVehicles, updateVehicleAndInitialKm } from '@/db/vehicles';
+import { deleteDeadline, listOpenDeadlines } from '@/db/deadlines';
+import { deletePlan, listPlans } from '@/db/plans';
+import { mergeSnapshots, takeSnapshot } from '@/db/undo';
 
 import { today } from '@/domain/clock';
 import { formatKm, withArticle } from '@/domain/format';
-import { basePlans, isBasePlan, missingStandardPlans, type TimingDrive } from '@/domain/standard-plans';
+import { basePlans, isBasePlan, missingStandardPlans, obsoletePlans, type TimingDrive } from '@/domain/standard-plans';
 import {
   FUEL_LABELS,
   FUEL_TYPES,
@@ -36,6 +39,7 @@ import {
   forCarText,
 } from '@/domain/vehicle';
 import { useDb } from '@/db/provider';
+import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
 import { saveVehiclePhoto } from '@/storage/vehicle-photo';
 import { usePalette } from '@/theme/use-palette';
@@ -43,6 +47,7 @@ import { usePalette } from '@/theme/use-palette';
 import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
+import { offerUndo } from './undo';
 import { allowExit, useUnsavedGuard } from './unsaved';
 import { NewVehiclePhotoCard } from './vehicle-photo';
 
@@ -109,6 +114,7 @@ const MISSING_REGISTRATION = "Per un'auto nuova serve la data di immatricolazion
 
 export function VehicleForm(props: Props) {
   const db = useDb();
+  const { refresh } = useAppState();
   const palette = usePalette();
   const [draft, setDraft] = useState<VehicleDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
@@ -210,7 +216,19 @@ export function VehicleForm(props: Props) {
           before.fuelType !== result.value.fuelType ||
           before.timingDrive !== result.value.timingDrive ||
           before.hasAdblue !== result.value.hasAdblue;
-        if (partsChanged) await offerMissingPlans(props.vehicle.id, result.value.fuelType, result.value);
+        if (partsChanged) {
+          const { id, fuelType: oldFuel } = before;
+          const newFuel = result.value.fuelType;
+          if (newFuel === 'benzina_gpl' && oldFuel !== 'benzina_gpl' && (await addGplTankDeadline(db, id, today()))) {
+            notify(
+              'Scadenza aggiunta',
+              'Ho aggiunto la scadenza «Serbatoio GPL» (dura 10 anni): completala con la data di installazione o collaudo.',
+              'success',
+            );
+          }
+          await offerMissingPlans(id, newFuel, result.value);
+          await offerRemoval(before, newFuel, result.value);
+        }
         allowExit();
         setDirty(false);
         props.onSaved(props.vehicle.id);
@@ -234,7 +252,7 @@ export function VehicleForm(props: Props) {
     const add = await confirm(
       'Aggiungere le scadenze che mancano?',
       `Per ${forCarText(fuel)} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
-        "Le scadenze che non servono più restano: se vuoi, eliminale da Scadenze. Quelle nuove sono da completare con l'ultima volta che sono state fatte.",
+        "Quelle nuove sono da completare con l'ultima volta che sono state fatte.",
       { confirmLabel: 'Aggiungi' },
     );
     if (!add) return;
@@ -244,6 +262,40 @@ export function VehicleForm(props: Props) {
       missing.map((p) => p.key),
       today(),
     );
+  };
+
+  /** Dopo un cambio di alimentazione o di parti: chiede se eliminare le scadenze che non servono più. */
+  const offerRemoval = async (
+    before: Vehicle,
+    fuel: FuelType,
+    parts: { timingDrive: TimingDrive | null; hasAdblue: boolean },
+  ) => {
+    const plans = obsoletePlans(
+      { fuel: before.fuelType, parts: before },
+      { fuel, parts },
+      await listPlans(db, before.id),
+    );
+    const tank =
+      before.fuelType === 'benzina_gpl' && fuel !== 'benzina_gpl'
+        ? (await listOpenDeadlines(db, before.id)).find((d) => d.type === 'serbatoio_gpl')
+        : undefined;
+    const names = [...plans.map((p) => p.name), ...(tank ? ['Serbatoio GPL'] : [])];
+    if (names.length === 0) return;
+    const remove = await confirm(
+      'Eliminare le scadenze che non servono più?',
+      `Con questa modifica non servono più: ${names.join(', ')}. Se le elimini, gli interventi già registrati restano.`,
+      { confirmLabel: 'Elimina', cancelLabel: 'Tienile', destructive: true },
+    );
+    if (!remove) return;
+    const snapshots = [];
+    for (const plan of plans) snapshots.push(await takeSnapshot(db, 'piano', plan.id));
+    if (tank) snapshots.push(await takeSnapshot(db, 'scadenza', tank.id));
+    await db.transaction(async (tx) => {
+      for (const plan of plans) await deletePlan(tx, plan.id);
+      if (tank) await deleteDeadline(tx, tank.id);
+    });
+    const message = names.length === 1 ? 'Scadenza eliminata' : `${names.length} scadenze eliminate`;
+    offerUndo(db, message, mergeSnapshots(snapshots), refresh);
   };
 
   return (

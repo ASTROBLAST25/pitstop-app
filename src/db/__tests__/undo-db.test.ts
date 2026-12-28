@@ -10,7 +10,7 @@ import { deleteFuelEntry } from '../fuel';
 import { addManualReading, deleteManualReading } from '../odometer';
 import { deletePlan, listPlans } from '../plans';
 import { deleteServiceRecord, saveServiceRecord } from '../services';
-import { restoreSnapshot, takeSnapshot, unusedFiles, type DeletedKind } from '../undo';
+import { mergeSnapshots, restoreSnapshot, takeSnapshot, unusedFiles, type DeletedKind } from '../undo';
 import { createVehicle, deleteVehicle, setVehicleArchived, setVehiclePhoto } from '../vehicles';
 
 jest.mock('../ids', () => {
@@ -162,4 +162,21 @@ describe('annulla dopo un’eliminazione', () => {
     await expect(restoreSnapshot(db, snapshot)).rejects.toThrow();
     expect((await dump(db)).service_records).toEqual([]);
   });
+});
+
+it('più eliminazioni insieme («Modifica auto») tornano con un solo «Annulla»', async () => {
+  const db = createTestDb();
+  await prepareDatabase(db);
+  const id = await createVehicle(db, { ...VEHICLE, fuelType: 'benzina_gpl' }, { initialKm: 1000, today: '2026-12-28', planKeys: ['filtro-gpl', 'distribuzione'] });
+  const plans = await listPlans(db, id);
+  const tank = (await db.getFirstAsync<{ id: string }>("SELECT id FROM admin_deadlines WHERE type = 'serbatoio_gpl'"))!;
+  const before = await dump(db);
+  const snapshots = [];
+  for (const plan of plans) snapshots.push(await takeSnapshot(db, 'piano', plan.id));
+  snapshots.push(await takeSnapshot(db, 'scadenza', tank.id));
+  for (const plan of plans) await deletePlan(db, plan.id);
+  await deleteDeadline(db, tank.id);
+  await restoreSnapshot(db, mergeSnapshots(snapshots));
+  expect(plans).toHaveLength(2);
+  expect(await dump(db)).toEqual(before);
 });

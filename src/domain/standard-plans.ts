@@ -290,6 +290,28 @@ export const OPTIONAL_PLAN_KEYS: readonly string[] = [
   'punterie',
 ];
 
+/**
+ * I lavori proposti che con la modifica dell'auto (alimentazione, distribuzione, AdBlue) non servono
+ * più: andavano bene prima e ora no. Quelli creati a mano non si toccano. Il controllo valvole non si
+ * propone mai da eliminare (serve anche a benzina con le punterie meccaniche); con «altro», che può
+ * essere metano, restano le candele.
+ */
+export function obsoletePlans<T extends { templateItemKey: string | null }>(
+  before: { fuel: FuelType; parts: VehicleParts },
+  after: { fuel: FuelType; parts: VehicleParts },
+  plans: readonly T[],
+): T[] {
+  const fitting = ({ fuel, parts }: { fuel: FuelType; parts: VehicleParts }) =>
+    new Set([...proposePlans(fuel, parts).map((p) => p.key), ...(fuel === 'altro' ? ['candele'] : [])]);
+  const had = fitting(before);
+  const has = fitting(after);
+  return plans.filter((p) => {
+    if (p.templateItemKey === null) return false;
+    const key = SAME_AS[p.templateItemKey] ?? p.templateItemKey;
+    return key !== 'valvole' && had.has(key) && !has.has(key);
+  });
+}
+
 export type StandardDeadlineType = 'assicurazione' | 'bollo' | 'revisione' | 'serbatoio_gpl';
 
 /** Scadenze amministrative da creare con un'auto nuova: il serbatoio GPL solo con il GPL. */
