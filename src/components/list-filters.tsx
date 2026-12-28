@@ -78,6 +78,8 @@ export function FilterChips({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      // Con la tastiera della ricerca aperta vale già il primo tocco.
+      keyboardShouldPersistTaps="handled"
       // La fila arriva fino ai bordi dello schermo: si vede che continua.
       style={styles.bleed}
       contentContainerStyle={styles.chips}

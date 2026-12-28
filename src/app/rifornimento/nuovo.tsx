@@ -6,6 +6,7 @@ import { FuelForm } from '@/components/fuel-form';
 import { AppText, Screen } from '@/components/ui';
 import { fuelLogEnabled } from '@/domain/fuel';
 import { useAppState } from '@/state/app-state';
+import { askFuelListTop } from '@/state/fuel-list-top';
 import { allowExit } from '@/components/unsaved';
 
 export default function NewFuelScreen() {
@@ -36,6 +37,7 @@ export default function NewFuelScreen() {
         onSaved={async () => {
           await refresh();
           allowExit();
+          askFuelListTop();
           router.back();
           toast('Rifornimento salvato');
         }}

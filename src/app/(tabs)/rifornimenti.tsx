@@ -11,10 +11,11 @@
  * v1.5 (P72): ogni anno è una tendina. Aprendo la scheda è aperto solo l'anno in corso; gli altri
  * mostrano solo il riepilogo e si aprono toccandoli. Non si ricorda: ogni volta si riparte così.
  * Con una ricerca o un filtro attivi gli anni dei risultati sono tutti aperti.
+ * L'elenco torna in cima cambiando auto e dopo un rifornimento nuovo.
  */
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { ConsumptionWarning } from '@/components/consumption-warning';
@@ -41,12 +42,17 @@ import {
   type ConsumptionSegment,
   type FuelEntry,
   type FuelSummary,
+  type FuelYearSection,
 } from '@/domain/fuel';
 import { formatDate, formatEuro, formatKm, groupThousands } from '@/domain/format';
 import { filterFuel, fuelFiltersActive, NO_FUEL_FILTERS, noteSnippet, type FuelFilters } from '@/domain/search';
 import { useAppState } from '@/state/app-state';
+import { takeFuelListTop } from '@/state/fuel-list-top';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+
+/** Un anno dell'elenco: `data` è vuoto se l'anno è chiuso, `all` li ha sempre tutti. */
+type YearSection = FuelYearSection<FuelEntry> & { open: boolean; all: FuelEntry[] };
 
 export default function FuelScreen() {
   const db = useDb();
@@ -59,6 +65,14 @@ export default function FuelScreen() {
   const [openYears, setOpenYears] = useState<ReadonlySet<string>>(() => new Set([today().slice(0, 4)]));
 
   const vehicleId = selectedVehicle?.id ?? null;
+  const listRef = useRef<SectionList<FuelEntry, YearSection>>(null);
+  const scrollToTop = () => listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  useEffect(scrollToTop, [vehicleId]);
+  useFocusEffect(
+    useCallback(() => {
+      if (takeFuelListTop()) scrollToTop();
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -116,6 +130,11 @@ export default function FuelScreen() {
       return next;
     });
   const set = (change: Partial<FuelFilters>) => setFilters((f) => ({ ...f, ...change }));
+  // Scelto un filtro si guardano i risultati: la tastiera della ricerca li coprirebbe.
+  const pick = (change: Partial<FuelFilters>) => {
+    Keyboard.dismiss();
+    set(change);
+  };
   const resultsText = () => {
     const spent = filtered.reduce((sum, e) => sum + e.totalCents, 0);
     const liters = filtered.reduce((sum, e) => sum + e.litersCl, 0);
@@ -126,6 +145,9 @@ export default function FuelScreen() {
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <SectionList
         {...addButton.listProps}
+        ref={listRef}
+        // Con la tastiera della ricerca aperta vale già il primo tocco.
+        keyboardShouldPersistTaps="handled"
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
@@ -154,17 +176,17 @@ export default function FuelScreen() {
                 label="Anno"
                 options={years.map((y) => ({ value: y, label: y }))}
                 value={active.year}
-                onChange={(year) => set({ year })}
+                onChange={(year) => pick({ year })}
                 allLabel="Tutti gli anni"
               />
               <FilterChips
                 label="Carburante"
                 options={fuels.map((k) => ({ value: k, label: FUEL_KIND_LABELS[k] }))}
                 value={active.fuel}
-                onChange={(fuel) => set({ fuel: fuel as FuelFilters['fuel'] })}
+                onChange={(fuel) => pick({ fuel: fuel as FuelFilters['fuel'] })}
                 allLabel="Tutti i carburanti"
               />
-              {filtering ? <ResultsBar text={resultsText()} onClear={() => setFilters(NO_FUEL_FILTERS)} /> : null}
+              {filtering ? <ResultsBar text={resultsText()} onClear={() => pick(NO_FUEL_FILTERS)} /> : null}
             </View>
           ) : undefined
         }

@@ -6,11 +6,12 @@
  * - Carburante: solo per le auto bifuel (GPL o benzina, proposto l'ultimo usato).
  * - Prezzo al litro calcolato mentre si scrive; se è insolito (fuori da 0,30–4,00 €/l) si chiede conferma.
  * - Se il consumo tra due pieni diventa impossibile (fuori da 3-50 km/l) si chiede conferma (P102).
+ * - In queste domande è in evidenza «Correggi»: di fretta non si conferma uno sbaglio.
  * - "Pieno" spuntato di serie (SPEC.md §12, P20).
  * - I km vengono controllati rispetto alle altre letture (§7.1).
  * - In modifica c'è anche "Elimina".
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { checkFuelKm, listFuelEntries, listStations, saveFuelEntry } from '@/db/fuel';
@@ -19,6 +20,7 @@ import { useDb } from '@/db/provider';
 import { nowTimestamp, today } from '@/domain/clock';
 import {
   defaultFuel,
+  formatLiters,
   formatPricePerLiter,
   FUEL_KIND_LABELS,
   fuelKindsFor,
@@ -32,7 +34,7 @@ import {
   type FuelField,
   type FuelKind,
 } from '@/domain/fuel';
-import { formatKm, groupThousands, parseEuroInput, withArticle } from '@/domain/format';
+import { formatEuro, formatKm, groupThousands, parseEuroInput, withArticle } from '@/domain/format';
 import { CHECK_KM, conflictText } from '@/domain/odometer';
 import { filterWorkshopSuggestions } from '@/domain/service';
 import type { FuelType } from '@/domain/vehicle';
@@ -48,6 +50,9 @@ import { allowExit, useUnsavedGuard } from './unsaved';
 type Props =
   | { mode: 'create'; vehicleId: string; vehicleFuel: FuelType; onSaved: (id: string) => void }
   | { mode: 'edit'; entry: FuelEntry; vehicleFuel: FuelType; onSaved: (id: string) => void };
+
+/** Sotto il campo dei litri dopo «Correggi», come `CHECK_KM` per i km. */
+const CHECK_LITERS = 'Controlla i litri.';
 
 /** 3512 → "35,12"; 2850 → "28,50". */
 function decimalText(hundredths: number): string {
@@ -95,6 +100,8 @@ export function FuelForm(props: Props) {
   const [draft, setDraft] = useState<FuelDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<FuelField, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
   const [stations, setStations] = useState<string[]>([]);
@@ -125,14 +132,18 @@ export function FuelForm(props: Props) {
       : null;
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const result = validateFuelDraft(draft, { today: today(), allowedFuels });
     if (!result.ok) {
       setErrors(result.errors);
       notifyCheckData(...Object.values(result.errors));
       return;
     }
+    // Gli errori di un tentativo di prima non valgono più: quelli ancora veri tornano qui sotto.
+    setErrors({});
     const input = result.value;
+    let saved = false;
+    locked.current = true;
     setSaving(true);
     try {
       const check = await checkFuelKm(db, vehicleId, { date: input.date, km: input.km }, entryId, today());
@@ -145,8 +156,8 @@ export function FuelForm(props: Props) {
         const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
+          `Hai scritto ${formatKm(input.km)}, ma ${withArticle('il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning', preferCancel: true },
         );
         if (!proceed) {
           setErrors({ kmText: CHECK_KM });
@@ -156,10 +167,13 @@ export function FuelForm(props: Props) {
       if (isSuspiciousPrice(input.totalCents, input.litersCl)) {
         const proceed = await confirm(
           'Sei sicuro di litri e importo?',
-          `Il prezzo risulta ${formatPricePerLiter(input.totalCents, input.litersCl)}, un valore insolito. Controlla di non aver scambiato i litri con l'importo o scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
+          `Hai scritto ${formatLiters(input.litersCl)} e ${formatEuro(input.totalCents)}: il prezzo risulta ${formatPricePerLiter(input.totalCents, input.litersCl)}, un valore insolito. Controlla di non aver scambiato i litri con l'importo o scritto una cifra in più.`,
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning', preferCancel: true },
         );
-        if (!proceed) return;
+        if (!proceed) {
+          setErrors({ litersText: CHECK_LITERS, totalText: "Controlla l'importo." });
+          return;
+        }
       }
       const odd = oddConsumption(
         await listFuelEntries(db, vehicleId),
@@ -172,20 +186,26 @@ export function FuelForm(props: Props) {
           confirmLabel: 'Sì, sono giusti',
           cancelLabel: 'Correggi',
           tone: 'warning',
+          preferCancel: true,
         });
         if (!proceed) {
-          setErrors({ kmText: CHECK_KM, litersText: 'Controlla i litri.' });
+          setErrors({ kmText: CHECK_KM, litersText: CHECK_LITERS });
           return;
         }
       }
       const id = await saveFuelEntry(db, { id: entryId, vehicleId, input, kmConfirmed: check.suspicious !== null });
+      saved = true;
       allowExit();
       setDirty(false);
       props.onSaved(id);
     } catch (error) {
       notify('Salvataggio non riuscito', errorMessage(error));
     } finally {
-      setSaving(false);
+      // Salvato: «Salva» resta spento finché la pagina non si chiude, o un altro tocco salverebbe un doppione.
+      if (!saved) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 
