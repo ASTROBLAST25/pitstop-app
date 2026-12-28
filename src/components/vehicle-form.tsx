@@ -16,7 +16,7 @@
  *   i piani partono da lì a 0 km; revisione e serbatoio GPL si calcolano (restano assicurazione e bollo).
  * - Alla creazione, in cima, la foto dell'auto (facoltativa, P93): si salva con «Salva», dopo l'auto.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { addGplTankDeadline, addStandardPlansToVehicle, createVehicle, findVehiclesWithPlate, listVehicles, updateVehicleAndInitialKm } from '@/db/vehicles';
@@ -125,6 +125,8 @@ export function VehicleForm(props: Props) {
   // Solo alla creazione: foto scelta, da salvare quando c'è l'auto.
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
 
@@ -138,7 +140,7 @@ export function VehicleForm(props: Props) {
 
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const result = validateVehicleDraft(draft, { requireKm: kmEditable, today: today() });
     const missingCondition = props.mode === 'create' && condition === null;
     const missingRegistration = isNew && draft.registrationDate === null;
@@ -151,6 +153,8 @@ export function VehicleForm(props: Props) {
       notifyCheckData(...Object.values(result.ok ? {} : result.errors), missingRegistration ? MISSING_REGISTRATION : undefined, missingCondition ? 'Scegli se è nuova o usata.' : undefined);
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const excludeId = props.mode === 'edit' ? props.vehicle.id : null;
@@ -188,6 +192,7 @@ export function VehicleForm(props: Props) {
           planKeys,
           isNew,
         });
+        written = true;
         // Errore a parte: l'auto è già creata, un secondo «Salva» ne farebbe un doppione.
         if (photoUri) {
           try {
@@ -212,6 +217,7 @@ export function VehicleForm(props: Props) {
           props.editableKm !== null ? result.km : null,
           today(),
         );
+        written = true;
         const partsChanged =
           before.fuelType !== result.value.fuelType ||
           before.timingDrive !== result.value.timingDrive ||
@@ -236,7 +242,11 @@ export function VehicleForm(props: Props) {
     } catch (error) {
       notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

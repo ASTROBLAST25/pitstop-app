@@ -12,7 +12,7 @@
  *   scritta "Segue il tagliando: ogni …"; si cambia dalla matita del tagliando.
  */
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { getCurrentKm, listReadings } from '@/db/odometer';
@@ -122,6 +122,8 @@ export function PlanForm(props: Props) {
   const needsKm = followsTagliando ? tagliando?.intervalKm != null : draft.intervalKmText.trim() !== '';
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
   // I km attuali, per sapere se «Mai fatta dall'immatricolazione» ha senso.
@@ -192,7 +194,9 @@ export function PlanForm(props: Props) {
   );
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const readings = await listReadings(db, vehicleId);
@@ -226,12 +230,14 @@ export function PlanForm(props: Props) {
       }
       if (props.mode === 'create') {
         const newId = await createPlan(db, vehicleId, result.value, props.standard?.key ?? null);
+        written = true;
         allowExit();
         setDirty(false);
         // Senza un tagliando attivo, il lavoro sta tra le altre scadenze (domain/tagliando.ts, groupTagliando).
         props.onSaved(newId, tagliando !== null && isInTagliando(result.value.serviceSlot));
       } else {
         await updatePlan(db, props.plan.id, result.value);
+        written = true;
         allowExit();
         setDirty(false);
         props.onSaved(props.plan.id);
@@ -239,7 +245,11 @@ export function PlanForm(props: Props) {
     } catch (error) {
       notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

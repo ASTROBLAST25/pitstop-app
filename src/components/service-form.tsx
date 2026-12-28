@@ -180,6 +180,8 @@ export function ServiceForm(props: Props) {
   const [picking, setPicking] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [workshops, setWorkshops] = useState<string[]>([]);
   const [workshopFocused, setWorkshopFocused] = useState(false);
   // In un nuovo intervento i km proposti sono quelli attuali: valgono solo se la data è oggi.
@@ -418,6 +420,7 @@ export function ServiceForm(props: Props) {
   };
 
   const save = async () => {
+    if (locked.current) return;
     if (saving || processing || picking || selection === null) return;
     const summary = summarizeJobs(jobList, selection, visiblePlans);
     const keptGroup = props.mode === 'edit' && startSelection ? keptCategory(props.record, startSelection, selection) : null;
@@ -440,6 +443,8 @@ export function ServiceForm(props: Props) {
     }
     setReminderErrors({});
     const input = result.value;
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const check = await checkServiceKm(db, vehicleId, { date: input.date, km: input.km }, recordId, today());
@@ -495,6 +500,7 @@ export function ServiceForm(props: Props) {
           closeDeadlineTypes: isCreate ? selection.categories.filter(isDeadlineJobCategory) : [],
           newPlans: reminderCheck.plans,
         });
+        written = true;
       } catch (error) {
         deletePhotoFiles([...added, ...addedDocs].map((a) => a.fileName));
         throw error;
@@ -513,7 +519,11 @@ export function ServiceForm(props: Props) {
     } catch (error) {
       notify('Salvataggio non riuscito', errorMessage(error));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

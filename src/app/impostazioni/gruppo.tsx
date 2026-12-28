@@ -14,7 +14,7 @@
  * - Se hai cambiato nome, colore o icona, Indietro chiede «Uscire senza salvare?» (unsaved.ts, dal 13/12/2026).
  */
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
@@ -75,6 +75,8 @@ export default function GroupScreen() {
   const [loaded, setLoaded] = useState(!editing);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   // Nome, colore o icona cambiati e non ancora salvati: Indietro chiede «Uscire senza salvare?».
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -149,13 +151,14 @@ export default function GroupScreen() {
   const changed = defaults !== null && (draft.icon !== defaults.icon || draft.color !== defaults.accent);
 
   const save = async () => {
-    if (saving) return;
+    if (saving || locked.current) return;
     if (builtInKey) {
       const result = builtInChanges(builtInKey, draft);
       if (!result.ok) {
         notify('Gruppo non salvato', result.error);
         return;
       }
+      locked.current = true;
       setSaving(true);
       try {
         await setBuiltInCategoryLook(db, builtInKey, result.value);
@@ -164,6 +167,7 @@ export default function GroupScreen() {
         router.back();
       } catch (error) {
         notify('Gruppo non salvato', message(error));
+        locked.current = false;
         setSaving(false);
       }
       return;
@@ -173,6 +177,7 @@ export default function GroupScreen() {
       setErrors(result.errors);
       return;
     }
+    locked.current = true;
     setSaving(true);
     try {
       if (editing) {
@@ -187,6 +192,7 @@ export default function GroupScreen() {
       router.back();
     } catch (error) {
       notify('Gruppo non salvato', message(error));
+      locked.current = false;
       setSaving(false);
     }
   };

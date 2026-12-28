@@ -14,7 +14,7 @@
  *   manutenzione salvata prima di questa domanda; poi si controlla e si tocca «Avanti».
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { notify } from '@/components/confirm';
@@ -276,10 +276,12 @@ function PlanStep({
   const [kmText, setKmText] = useState(initialKm !== null ? String(initialKm) : '');
   const [errors, setErrors] = useState<{ date?: string; km?: string }>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const needsKm = plan.intervalKm !== null;
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     if (!date) {
       setErrors({ date: 'Scegli la data, oppure tocca «Non lo so».' });
       return;
@@ -301,16 +303,23 @@ function PlanStep({
       setErrors({ date: result.errors.baselineDate, km: result.errors.baselineKmText });
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const baseline = { date: result.value.baselineDate as IsoDate, km: result.value.baselineKm };
       if (followers.length > 0) await setTagliandoBaseline(db, plan.id, followers, baseline);
       else await setPlanBaseline(db, plan.id, baseline);
+      written = true;
       onNext(true, baseline);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché non cambia domanda, o un altro tocco salverebbe due volte.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 
@@ -444,16 +453,21 @@ function DeadlineStep({
   const [months, setMonths] = useState<string>(saved?.months ?? String(deadline.recurrenceMonths ?? 12));
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  const locked = useRef(false);
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const answer: DeadlineAnswer = { date, lastRevision, months };
     // Tornati indietro senza cambiare niente: già salvata, non si salva di nuovo (per la revisione
     // si aggiungerebbe un'altra revisione fatta allo storico).
     if (saved && saved.date === date && saved.lastRevision === lastRevision && saved.months === months) {
+      // Anche qui: due tocchi passerebbero due domande.
+      locked.current = true;
       onNext(true, answer);
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       if (isRevision && lastRevision) {
@@ -475,11 +489,16 @@ function DeadlineStep({
       } else {
         await setDeadlineDueDate(db, deadline.id, date);
       }
+      written = true;
       onNext(true, answer);
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché non cambia domanda, o un altro tocco salverebbe due volte.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

@@ -4,7 +4,7 @@
  * l'auto ha già né quelle che non servono alla sua alimentazione (21/12/2026).
  */
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { notify } from '@/components/confirm';
 import { AppText, Button, Card, CheckRow, ListRow, Screen } from '@/components/ui';
@@ -42,6 +42,8 @@ export default function CopyPlansScreen() {
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
 
   const targetId = selectedVehicle?.id ?? null;
   useEffect(() => {
@@ -111,7 +113,10 @@ export default function CopyPlansScreen() {
   const note = skippedNote(source.split);
 
   const copy = async () => {
+    if (locked.current) return;
     if (saving || chosen.length === 0) return;
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const count = await copyPlans(
@@ -120,6 +125,7 @@ export default function CopyPlansScreen() {
         selectedVehicle.id,
         chosen.map((p) => p.id),
       );
+      written = true;
       await refresh();
       notify(
         'Scadenze copiate',
@@ -131,7 +137,11 @@ export default function CopyPlansScreen() {
     } catch (e) {
       notify('Copia non riuscita', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

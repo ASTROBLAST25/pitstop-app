@@ -7,7 +7,7 @@
  * - Niente categoria né "Al tagliando". Salvando si torna alla pagina del tagliando (db/plans.ts, saveTagliando).
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { notify, notifyCheckData } from '@/components/confirm';
@@ -43,6 +43,8 @@ export default function EditTagliandoScreen() {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<PlanField, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
 
@@ -115,7 +117,9 @@ export default function EditTagliandoScreen() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const readings = await listReadings(db, vehicleId);
@@ -129,6 +133,7 @@ export default function EditTagliandoScreen() {
         return;
       }
       await saveTagliando(db, vehicleId, tagliando.id, result.value, [...ticked]);
+      written = true;
       await refresh();
       allowExit();
       setDirty(false);
@@ -136,7 +141,11 @@ export default function EditTagliandoScreen() {
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

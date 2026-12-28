@@ -13,7 +13,7 @@
  * «Revisione» (o «Collaudo serbatoio GPL») con il costo, che così conta una volta sola, negli interventi.
  */
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { confirm, notify, notifyCheckData, toast } from '@/components/confirm';
@@ -57,6 +57,8 @@ export default function MarkDoneScreen() {
   const [proposed, setProposed] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof DoneDraft, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   // "Uscire senza salvare?" se l'utente ha scritto qualcosa (v1.1).
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -110,7 +112,7 @@ export default function MarkDoneScreen() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const result = validateDoneDraft(draft, { type: deadline.type, today: today() });
     const km = withService ? validateDoneKm(kmText) : null;
     if (!result.ok || (km && !km.ok)) {
@@ -119,6 +121,8 @@ export default function MarkDoneScreen() {
       notifyCheckData(...Object.values(result.ok ? {} : result.errors), km && !km.ok ? km.error : undefined);
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       let nextId: string | null;
@@ -152,8 +156,10 @@ export default function MarkDoneScreen() {
             nextDueDate: result.value.nextDueDate,
           },
         );
+        written = true;
       } else {
         nextId = await markDeadlineDone(db, deadline.id, result.value);
+        written = true;
       }
       await refresh();
       allowExit();
@@ -166,7 +172,11 @@ export default function MarkDoneScreen() {
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

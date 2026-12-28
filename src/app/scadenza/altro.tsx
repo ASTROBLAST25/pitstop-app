@@ -4,7 +4,7 @@
  * ogni tot mesi o km (es. filtro abitacolo). La logica è in domain/new-deadline.ts (validateOtherDraft).
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { notify, notifyCheckData } from '@/components/confirm';
@@ -32,6 +32,8 @@ export default function OtherDeadlineScreen() {
   const [draft, setDraft] = useState<OtherDraft>(EMPTY_OTHER);
   const [errors, setErrors] = useState<Partial<Record<OtherField, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
 
@@ -55,7 +57,9 @@ export default function OtherDeadlineScreen() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const readings = draft.when === 'ripete' ? await listReadings(db, vehicleId) : [];
@@ -67,6 +71,7 @@ export default function OtherDeadlineScreen() {
       }
       if (result.kind === 'deadline') await createDeadline(db, vehicleId, result.value);
       else await createPlan(db, vehicleId, result.value);
+      written = true;
       await refresh();
       allowExit();
       setDirty(false);
@@ -74,7 +79,11 @@ export default function OtherDeadlineScreen() {
     } catch (error) {
       notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

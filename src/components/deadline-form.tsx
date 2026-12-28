@@ -7,7 +7,7 @@
  * - Salvare dal modulo conferma la data: non è più "stimata".
  * - "Cambio gomme" (solo in creazione) apre la domanda "Che gomme usi?" (tyre-form.tsx).
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { createDeadline, updateDeadline } from '@/db/deadlines';
@@ -133,6 +133,8 @@ export function DeadlineForm(props: Props) {
   const [draft, setDraft] = useState<DeadlineDraft>(initial.draft);
   const [errors, setErrors] = useState<Partial<Record<DeadlineField, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
   const [proposed, setProposed] = useState(initial.proposed);
@@ -161,22 +163,26 @@ export function DeadlineForm(props: Props) {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const result = validateDeadlineDraft(draft, { today: today() });
     if (!result.ok) {
       setErrors(result.errors);
       notifyCheckData(...Object.values(result.errors));
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       if (props.mode === 'create') {
         const newId = await createDeadline(db, props.vehicleId, result.value);
+        written = true;
         allowExit();
         setDirty(false);
         props.onSaved(newId);
       } else {
         await updateDeadline(db, props.deadline.id, result.value);
+        written = true;
         allowExit();
         setDirty(false);
         props.onSaved(props.deadline.id);
@@ -184,7 +190,11 @@ export function DeadlineForm(props: Props) {
     } catch (error) {
       notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

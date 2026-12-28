@@ -9,7 +9,7 @@
  *   chiede «Spostare anche la prossima scadenza?»; con «No» la prossima resta com'è.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { confirm, notify, notifyCheckData, toast } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
@@ -46,6 +46,8 @@ export default function EditPaymentScreen() {
   const [draft, setDraft] = useState<PaymentDraft>({ doneDate: null, amountText: '' });
   const [errors, setErrors] = useState<Partial<Record<keyof PaymentDraft, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
 
@@ -93,13 +95,15 @@ export default function EditPaymentScreen() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const result = validatePaymentDraft(tyres || costInService ? { ...draft, amountText: '' } : draft, today());
     if (!result.ok) {
       setErrors(result.errors);
       notifyCheckData(...Object.values(result.errors));
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       let moveNext: { id: string; dueDate: IsoDate } | null = null;
@@ -114,6 +118,7 @@ export default function EditPaymentScreen() {
         if (yes) moveNext = { id: next.id, dueDate: newDue };
       }
       await updatePayment(db, payment.id, result.value, moveNext);
+      written = true;
       await refresh();
       allowExit();
       router.back();
@@ -121,7 +126,11 @@ export default function EditPaymentScreen() {
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

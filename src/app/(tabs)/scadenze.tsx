@@ -12,7 +12,7 @@
  * "?apri=tagliando-<id>": la pagina si apre sopra la Home, così "Indietro" porta lì.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
@@ -43,6 +43,8 @@ export default function DeadlinesScreen() {
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues, error } = useVehicleDues(vehicleId);
   const [creating, setCreating] = useState(false);
+  // Blocco prima della conferma: due tocchi ravvicinati aprirebbero due finestre e creerebbero doppioni.
+  const locked = useRef(false);
   const [overdueOpen, setOverdueOpen] = useState(false);
   const addButton = useAddButton(selectedVehicle?.id ?? null);
   const { apri } = useLocalSearchParams<{ apri?: string }>();
@@ -84,14 +86,18 @@ export default function DeadlinesScreen() {
   const kmOld = dues.kmStale && dues.plans.some((p) => p.plan.intervalKm !== null);
 
   const createProposed = async () => {
-    if (creating || proposed.length === 0) return;
+    if (locked.current || proposed.length === 0) return;
+    locked.current = true;
     const ok = await confirm(
       'Creare le scadenze proposte?',
       `Creo le ${proposed.length} scadenze di base per ${forCar} (${proposed.map((p) => p.name).join(', ')}). ` +
         "Aggiungo anche, se mancano, quelle con una data (come bollo e assicurazione). Poi ti chiedo quando hai fatto l'ultima volta i lavori. Le altre le aggiungi con il pulsante «+».",
       { confirmLabel: 'Crea' },
     );
-    if (!ok) return;
+    if (!ok) {
+      locked.current = false;
+      return;
+    }
     setCreating(true);
     try {
       await addStandardPlansToVehicle(
@@ -105,6 +111,7 @@ export default function DeadlinesScreen() {
     } catch (e) {
       notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
     } finally {
+      locked.current = false;
       setCreating(false);
     }
   };

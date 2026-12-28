@@ -5,7 +5,7 @@
  * (o al veicolo, quella iniziale).
  */
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
@@ -32,6 +32,8 @@ export default function UpdateKmScreen() {
   const [kmText, setKmText] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
   // "Uscire senza salvare?" se l'utente ha scritto qualcosa (v1.1).
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
@@ -66,7 +68,7 @@ export default function UpdateKmScreen() {
   const toCheck = readingsToCheck(readings);
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const value = parseIntegerInput(kmText);
     if (!date) {
       notify('Manca la data', 'Scegli la data della lettura.', 'warning');
@@ -80,6 +82,8 @@ export default function UpdateKmScreen() {
       setError('Km non validi: scrivi solo numeri, es. 193500.');
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const check = await checkNewReading(db, selectedVehicle.id, { date, km: value }, today());
@@ -100,6 +104,7 @@ export default function UpdateKmScreen() {
         }
       }
       await addManualReading(db, selectedVehicle.id, { date, km: value, confirmed: check.suspicious !== null });
+      written = true;
       await refresh();
       allowExit();
       router.back();
@@ -107,7 +112,11 @@ export default function UpdateKmScreen() {
     } catch (e) {
       notify('Salvataggio non riuscito', e instanceof Error ? e.message : String(e));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 

@@ -5,7 +5,7 @@
  * - 4 stagioni: nessun promemoria, perché non si cambiano.
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { createDeadlines } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
@@ -54,24 +54,33 @@ export function TyreSection({
   });
   const [errors, setErrors] = useState<Partial<Record<TyreField, string>>>({});
   const [saving, setSaving] = useState(false);
+  // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
+  const locked = useRef(false);
 
   const save = async () => {
-    if (saving) return;
+    if (locked.current) return;
     const result = validateTyreDraft(draft, missing);
     if (!result.ok) {
       setErrors(result.errors);
       notifyCheckData(...Object.values(result.errors));
       return;
     }
+    let written = false;
+    locked.current = true;
     setSaving(true);
     try {
       const ids = await createDeadlines(db, vehicleId, result.value);
+      written = true;
       allowExit();
       onSaved(ids[0]);
     } catch (error) {
       notify('Salvataggio non riuscito', error instanceof Error ? error.message : String(error));
     } finally {
-      setSaving(false);
+      // Scritto: resta spento finché la pagina non si chiude, o un altro tocco farebbe un doppione.
+      if (!written) {
+        locked.current = false;
+        setSaving(false);
+      }
     }
   };
 
