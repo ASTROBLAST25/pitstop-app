@@ -16,7 +16,7 @@ import { StatusBadge } from '@/components/due-row';
 import { EditInHeader } from '@/components/header-buttons';
 import { ActionList, AppText, Button, Card, ListRow, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
-import { loadVehicleDues, type PlanDue } from '@/db/dues';
+import { loadVehicleDues, planBase, type PlanDue } from '@/db/dues';
 import {
   deletePlan,
   getPlan,
@@ -29,6 +29,7 @@ import {
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
+import { partLifeTexts } from '@/domain/part-life';
 import { describeBase, describeInterval } from '@/domain/plan';
 import { explainPlan, planFeminine } from '@/domain/schedule';
 import { inferServiceSlot, SERVICE_SLOT_LABELS } from '@/domain/standard-plans';
@@ -42,6 +43,8 @@ interface Loaded {
   plan: PlanWithLastService;
   due: PlanDue | null;
   history: LinkedService[];
+  /** Sotto ogni intervento: quanto è durato il pezzo, o da quanto è in uso (P109). */
+  lives: (string | null)[];
   today: IsoDate;
   /** Il tagliando dell'auto (piano attivo "È il tagliando"), se c'è e non è questo piano. */
   tagliando: PlanWithLastService | null;
@@ -69,7 +72,8 @@ export default function PlanScreen() {
         const day = today();
         const [dues, history] = await Promise.all([loadVehicleDues(db, plan.vehicleId, day), listPlanServices(db, id)]);
         const tagliando = dues.tagliando && dues.tagliando.tagliando.id !== id ? dues.tagliando.tagliando.plan : null;
-        if (active) setLoaded({ plan, due: dues.plans.find((p) => p.id === id) ?? null, history, today: day, tagliando });
+        const lives = partLifeTexts(plan, history, planBase(plan), { date: day, km: dues.kmNow });
+        if (active) setLoaded({ plan, due: dues.plans.find((p) => p.id === id) ?? null, history, lives, today: day, tagliando });
       })();
       return () => {
         active = false;
@@ -87,7 +91,7 @@ export default function PlanScreen() {
     );
   }
   if (!loaded) return <Screen>{null}</Screen>;
-  const { plan, due, history } = loaded;
+  const { plan, due, history, lives } = loaded;
 
   const toggleActive = async () => {
     if (plan.active) {
@@ -192,12 +196,13 @@ export default function PlanScreen() {
             Nessuno. Quando registri un intervento, spunta questo lavoro in «Cosa hai fatto?»: la scadenza ripartirà da lì.
           </AppText>
         ) : (
-          history.map((s) => (
+          history.map((s, i) => (
             <ListRow
               key={s.id}
               icon="build"
               title={s.title}
-              subtitle={`${formatDate(s.date)} · ${formatKm(s.km)}`}
+              subtitle={[`${formatDate(s.date)} · ${formatKm(s.km)}`, lives[i]].filter(Boolean).join('\n')}
+              subtitleLines={4}
               onPress={() => router.push({ pathname: '/intervento/[id]', params: { id: s.id } })}
             />
           ))

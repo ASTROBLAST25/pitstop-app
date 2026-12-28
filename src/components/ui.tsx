@@ -427,11 +427,13 @@ export function ListRow({
   selected = false,
   trailing = 'chevron_right',
   titleLines = 1,
+  subtitleLines = 2,
 }: {
   title: string;
   /** Righe concesse al titolo: 2 dove è un nome scelto dall'utente (es. l'auto). */
   titleLines?: number;
   subtitle?: string;
+  subtitleLines?: number;
   right?: string;
   icon?: IconName;
   /** Al posto dell'icona (es. la foto dell'auto, v1.4). */
@@ -457,7 +459,7 @@ export function ListRow({
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="caption" numberOfLines={2}>
+          <AppText variant="caption" numberOfLines={subtitleLines}>
             {subtitle}
           </AppText>
         ) : null}
