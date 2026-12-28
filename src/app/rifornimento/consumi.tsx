@@ -165,12 +165,12 @@ export default function ConsumptionScreen() {
             {points.length > 1 ? (
               <View style={styles.extremes}>
                 <Extreme
-                  label="Consumo più basso"
+                  label="Ha consumato meno"
                   point={points.reduce((best, p) => (byKmPerLiter(p) > byKmPerLiter(best) ? p : best))}
                   unit={unit}
                 />
                 <Extreme
-                  label="Consumo più alto"
+                  label="Ha consumato di più"
                   point={points.reduce((worst, p) => (byKmPerLiter(p) < byKmPerLiter(worst) ? p : worst))}
                   unit={unit}
                 />

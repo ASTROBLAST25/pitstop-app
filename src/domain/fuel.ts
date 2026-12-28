@@ -499,6 +499,23 @@ export interface FuelSummary {
   /** Litri riforniti negli ultimi 12 mesi. */
   litersCl: number;
   count: number;
+  /** Spesa divisa tra GPL e l'altro carburante, se nel periodo ci sono entrambi (P117). */
+  spentSplit: string | null;
+}
+
+/**
+ * «GPL 980,00 € · Benzina 260,00 €»: quanto è andato per ciascun carburante, solo se tra questi
+ * rifornimenti c'è il GPL insieme a un altro. Altrimenti il totale basta e torna `null`.
+ */
+export function spentSplit(entries: readonly { fuel: FuelKind; totalCents: number }[]): string | null {
+  const cents = new Map<FuelKind, number>();
+  for (const e of entries) cents.set(e.fuel, (cents.get(e.fuel) ?? 0) + e.totalCents);
+  if (cents.size < 2 || !cents.has('gpl')) return null;
+  // Il GPL per primo, come nelle medie.
+  return [...cents]
+    .sort(([a], [b]) => Number(b === 'gpl') - Number(a === 'gpl'))
+    .map(([fuel, sum]) => `${FUEL_KIND_LABELS[fuel]}\u00a0${formatEuro(sum)}`) // nome e cifra non vanno a capo separati
+    .join(' · ');
 }
 
 /**
@@ -524,6 +541,7 @@ export function fuelSummary(
     spentCents: recent.reduce((sum, e) => sum + e.totalCents, 0),
     litersCl: recent.reduce((sum, e) => sum + e.litersCl, 0),
     count: recent.length,
+    spentSplit: spentSplit(recent),
   };
 }
 
@@ -536,6 +554,14 @@ export interface FuelYearSection<T> {
   year: string;
   totalCents: number;
   data: T[];
+}
+
+/** L'anno che si trova aperto nell'elenco: il più recente che ha rifornimenti (P117). */
+export function newestFuelYear(entries: readonly { date: IsoDate }[]): string | null {
+  return entries.reduce<string | null>((newest, e) => {
+    const year = e.date.slice(0, 4);
+    return newest === null || year > newest ? year : newest;
+  }, null);
 }
 
 /** Raggruppa per anno, dal più recente; dentro l'anno mantiene l'ordine ricevuto. */

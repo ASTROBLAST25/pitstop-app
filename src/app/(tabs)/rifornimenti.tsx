@@ -8,8 +8,9 @@
  * litri, importo, €/l, pieno o parziale, e il consumo del tratto che finisce lì.
  * Toccando una voce si apre la sua pagina (rifornimento/[id]).
  * Veicoli "altro" (metano, elettrico): registro disattivato, restano visibili eventuali vecchie voci.
- * v1.5 (P72): ogni anno è una tendina. Aprendo la scheda è aperto solo l'anno in corso; gli altri
- * mostrano solo il riepilogo e si aprono toccandoli. Non si ricorda: ogni volta si riparte così.
+ * v1.5 (P72): ogni anno è una tendina; gli anni chiusi mostrano solo il riepilogo e si aprono
+ * toccandoli. P117: all'inizio è aperto il più recente con rifornimenti, e quello che si apre o si
+ * chiude resta così finché l'app è aperta; si riparte cambiando auto e dopo un rifornimento nuovo.
  * Con una ricerca o un filtro attivi gli anni dei risultati sono tutti aperti.
  * L'elenco torna in cima cambiando auto e dopo un rifornimento nuovo.
  */
@@ -39,6 +40,8 @@ import {
   yearConsumption,
   missingConsumptionReason,
   neededForConsumption,
+  newestFuelYear,
+  spentSplit,
   type ConsumptionSegment,
   type FuelEntry,
   type FuelSummary,
@@ -57,6 +60,9 @@ const LARGE_TEXT = 1.3;
 /** Un anno dell'elenco: `data` è vuoto se l'anno è chiuso, `all` li ha sempre tutti. */
 type YearSection = FuelYearSection<FuelEntry> & { open: boolean; all: FuelEntry[] };
 
+/** Anni aperti o chiusi a mano; per gli altri vale la scelta di partenza. */
+type YearChoices = Readonly<Record<string, boolean>>;
+
 export default function FuelScreen() {
   const db = useDb();
   const palette = usePalette();
@@ -64,22 +70,25 @@ export default function FuelScreen() {
   const [entries, setEntries] = useState<FuelEntry[] | null>(null);
   const [filters, setFilters] = useState<FuelFilters>(NO_FUEL_FILTERS);
   const addButton = useAddButton(selectedVehicle?.id ?? null);
-  // Anni aperti: a ogni ritorno sulla scheda (o cambio di veicolo) solo l'anno in corso.
-  const [openYears, setOpenYears] = useState<ReadonlySet<string>>(() => new Set([today().slice(0, 4)]));
-
   const vehicleId = selectedVehicle?.id ?? null;
+  const [yearChoices, setYearChoices] = useState<{ vehicleId: string | null; open: YearChoices }>({ vehicleId, open: {} });
+  // Cambiando auto le scelte di prima non valgono più.
+  if (yearChoices.vehicleId !== vehicleId) setYearChoices({ vehicleId, open: {} });
   const listRef = useRef<SectionList<FuelEntry, YearSection>>(null);
   const scrollToTop = () => listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
   useEffect(scrollToTop, [vehicleId]);
   useFocusEffect(
     useCallback(() => {
-      if (takeFuelListTop()) scrollToTop();
+      // Dopo un rifornimento nuovo si riparte dalle scelte iniziali: l’anno più recente torna aperto.
+      if (takeFuelListTop()) {
+        setYearChoices((c) => ({ ...c, open: {} }));
+        scrollToTop();
+      }
     }, []),
   );
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setOpenYears(new Set([today().slice(0, 4)]));
       if (vehicleId) {
         listFuelEntries(db, vehicleId).then((list) => {
           if (active) setEntries(list);
@@ -121,17 +130,14 @@ export default function FuelScreen() {
   const filtered = filterFuel(entries, active);
   const filtering = fuelFiltersActive(active);
   // Le medie degli anni restano calcolate su tutti i rifornimenti: filtrare non cambia i consumi.
+  const newest = newestFuelYear(entries);
+  const isOpen = (year: string) => yearChoices.open[year] ?? year === newest;
   const sections = groupFuelByYear(filtered).map((section) => {
-    const open = filtering || openYears.has(section.year);
+    const open = filtering || isOpen(section.year);
     return { ...section, open, all: section.data, data: open ? section.data : [] };
   });
   const toggleYear = (year: string) =>
-    setOpenYears((prev) => {
-      const next = new Set(prev);
-      if (next.has(year)) next.delete(year);
-      else next.add(year);
-      return next;
-    });
+    setYearChoices((c) => ({ ...c, open: { ...c.open, [year]: !isOpen(year) } }));
   const set = (change: Partial<FuelFilters>) => setFilters((f) => ({ ...f, ...change }));
   // Scelto un filtro si guardano i risultati: la tastiera della ricerca li coprirebbe.
   const pick = (change: Partial<FuelFilters>) => {
@@ -141,7 +147,9 @@ export default function FuelScreen() {
   const resultsText = () => {
     const spent = filtered.reduce((sum, e) => sum + e.totalCents, 0);
     const liters = filtered.reduce((sum, e) => sum + e.litersCl, 0);
-    return `${filtered.length} ${filtered.length === 1 ? 'rifornimento' : 'rifornimenti'} · ${formatEuro(spent)} · ${formatLiters(liters)}`;
+    const total = `${filtered.length} ${filtered.length === 1 ? 'rifornimento' : 'rifornimenti'} · ${formatEuro(spent)} · ${formatLiters(liters)}`;
+    const split = spentSplit(filtered);
+    return split ? `${total}\n${split}` : total;
   };
 
   return (
@@ -196,11 +204,12 @@ export default function FuelScreen() {
         renderSectionHeader={({ section }) => {
           const count = `${section.all.length} ${section.all.length === 1 ? 'rifornimento' : 'rifornimenti'}`;
           const averages = yearConsumption(segments, section.year);
+          const split = spentSplit(section.all);
           return (
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: section.open, disabled: filtering }}
-              accessibilityLabel={`${section.year}, ${count}, ${formatEuro(section.totalCents)}`}
+              accessibilityLabel={`${section.year}, ${count}, ${formatEuro(section.totalCents)}${split ? `, ${split}` : ''}`}
               accessibilityHint={filtering ? undefined : section.open ? 'Tocca per chiudere' : 'Tocca per aprire'}
               disabled={filtering}
               onPress={() => toggleYear(section.year)}
@@ -215,6 +224,7 @@ export default function FuelScreen() {
                 </View>
                 <AppText variant="caption">{`${count} · ${formatEuro(section.totalCents)}`}</AppText>
               </View>
+              {split ? <AppText variant="caption">{split}</AppText> : null}
               {averages.map(({ fuel, consumption }) => (
                 <AppText key={fuel} variant="caption">
                   {`Media ${fuel === 'gpl' ? 'GPL' : FUEL_KIND_LABELS[fuel].toLowerCase()}: ${formatConsumption(consumption)}`}
@@ -277,13 +287,16 @@ function SummaryCard({ summary }: { summary: FuelSummary }) {
           {consumption && note ? <AppText variant="caption">{note}</AppText> : null}
         </View>
       ))}
-      <AppText color={palette.textSecondary}>
-        {summary.count > 0
-          ? `Spesa: ${formatEuro(summary.spentCents)} · ${formatLiters(summary.litersCl)} · ${groupThousands(summary.count)} ${
-              summary.count === 1 ? 'rifornimento' : 'rifornimenti'
-            }`
-          : 'Nessun rifornimento negli ultimi 12 mesi.'}
-      </AppText>
+      <View style={styles.summarySpent}>
+        <AppText color={palette.textSecondary}>
+          {summary.count > 0
+            ? `Spesa: ${formatEuro(summary.spentCents)} · ${formatLiters(summary.litersCl)} · ${groupThousands(summary.count)} ${
+                summary.count === 1 ? 'rifornimento' : 'rifornimenti'
+              }`
+            : 'Nessun rifornimento negli ultimi 12 mesi.'}
+        </AppText>
+        {summary.spentSplit ? <AppText color={palette.textSecondary}>{summary.spentSplit}</AppText> : null}
+      </View>
     </Card>
   );
 }
@@ -388,6 +401,7 @@ const styles = StyleSheet.create({
   },
   filters: { gap: SPACING.sm, marginBottom: SPACING.sm },
   summaryFuel: { gap: SPACING.xs },
+  summarySpent: { gap: SPACING.xs },
   summaryLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   sectionHeader: {
     gap: 2,

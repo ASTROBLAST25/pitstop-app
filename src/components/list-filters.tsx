@@ -4,7 +4,7 @@
  * finestra del periodo "dal … al …" (nascosta mentre l'app è bloccata con l'impronta: riappare dopo lo sblocco).
  */
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { IsoDate } from '@/domain/clock';
 import { normalizePeriod, type Period } from '@/domain/search';
@@ -119,9 +119,13 @@ function Chip({ label, selected, onPress, icon }: { label: string; selected: boo
 /** "3 interventi · 450,00 €" sopra i risultati, con "Togli i filtri". */
 export function ResultsBar({ text, onClear }: { text: string; onClear: () => void }) {
   const palette = usePalette();
+  // Con le scritte molto grandi il testo prende tutta la riga: accanto al pulsante le cifre si spezzavano.
+  const large = useWindowDimensions().fontScale > 1.3;
   return (
-    <View style={[styles.results, { backgroundColor: palette.surfaceAlt }]} accessibilityLiveRegion="polite">
-      <AppText style={styles.flex} variant="label" color={palette.text}>
+    <View
+      style={[styles.results, large && styles.resultsStacked, { backgroundColor: palette.surfaceAlt }]}
+      accessibilityLiveRegion="polite">
+      <AppText style={large ? undefined : styles.flex} variant="label" color={palette.text}>
         {text}
       </AppText>
       <Button label="Togli i filtri" icon="filter_alt_off" variant="ghost" onPress={onClear} />
@@ -229,7 +233,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     borderRadius: RADIUS.md,
     paddingLeft: SPACING.md,
+    paddingVertical: SPACING.xs,
   },
+  resultsStacked: { flexDirection: 'column', alignItems: 'flex-start', paddingRight: SPACING.md },
   backdrop: { flex: 1, justifyContent: 'center', padding: SPACING.xl, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
   dialogWrap: { width: '100%' },
   dialog: { gap: SPACING.md },

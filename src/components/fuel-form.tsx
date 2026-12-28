@@ -7,7 +7,7 @@
  * - Prezzo al litro calcolato mentre si scrive; se è insolito (fuori da 0,30–4,00 €/l) si chiede conferma.
  * - Se il consumo tra due pieni diventa impossibile (fuori da 3-50 km/l) si chiede conferma (P102).
  * - In queste domande è in evidenza «Correggi»: di fretta non si conferma uno sbaglio.
- * - "Pieno" spuntato di serie (SPEC.md §12, P20).
+ * - "Pieno" spuntato di serie (SPEC.md §12, P20), sopra Litri e Importo per vederlo scrivendo (P117).
  * - I km vengono controllati rispetto alle altre letture (§7.1).
  * - In modifica c'è anche "Elimina".
  */
@@ -253,6 +253,13 @@ export function FuelForm(props: Props) {
             {errors.fuel}
           </AppText>
         ) : null}
+        {/* Sopra Litri e Importo: scrivendoli, con la tastiera aperta, resta in vista (P117). */}
+        <CheckRow
+          label="Pieno"
+          subtitle="Serbatoio riempito fino allo scatto della pistola. I consumi si calcolano da un pieno all'altro."
+          checked={draft.isFull}
+          onToggle={() => update('isFull', !draft.isFull)}
+        />
         <View style={styles.pair}>
           <View style={styles.flex}>
             <TextField
@@ -281,12 +288,6 @@ export function FuelForm(props: Props) {
       </Card>
 
       <Card style={{ gap: SPACING.xs }}>
-        <CheckRow
-          label="Pieno"
-          subtitle="Serbatoio riempito fino allo scatto della pistola. I consumi si calcolano da un pieno all'altro."
-          checked={draft.isFull}
-          onToggle={() => update('isFull', !draft.isFull)}
-        />
         <CheckRow
           label="Ho saltato un rifornimento prima di questo"
           subtitle="Se ti sei dimenticato di registrarne uno: il calcolo dei consumi riparte da qui."

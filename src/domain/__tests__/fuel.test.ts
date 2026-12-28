@@ -12,6 +12,8 @@ import {
   fuelKindsFor,
   fuelLogEnabled,
   fuelSummary,
+  newestFuelYear,
+  spentSplit,
   groupFuelByYear,
   inLastTwelveMonths,
   missingConsumptionReason,
@@ -451,5 +453,38 @@ describe('missingConsumptionReason (P104)', () => {
   it('il motivo c è solo quando il consumo manca', () => {
     const conConsumo = new Set(consumptionSegments(list).map((s) => s.toId));
     for (const e of list) expect(missingConsumptionReason(list, e.id) === null).toBe(conConsumo.has(e.id));
+  });
+});
+
+describe('spesa divisa e anno aperto (P117)', () => {
+  const bought = (fuel: FuelKind, totalCents: number) => ({ fuel, totalCents });
+  const plain = (text: string | null) => text?.replace(/\s/g, ' ');
+
+  it('divide la spesa tra GPL e benzina, il GPL per primo', () => {
+    const list = [bought('benzina', 5000), bought('gpl', 3000), bought('benzina', 1000), bought('gpl', 98000)];
+    expect(plain(spentSplit(list))).toBe('GPL 1.010,00 € · Benzina 60,00 €');
+  });
+
+  it('non divide con un carburante solo, senza GPL o senza rifornimenti', () => {
+    expect(spentSplit([bought('gpl', 3000), bought('gpl', 1000)])).toBeNull();
+    expect(spentSplit([bought('benzina', 3000)])).toBeNull();
+    expect(spentSplit([bought('benzina', 3000), bought('diesel', 1000)])).toBeNull();
+    expect(spentSplit([])).toBeNull();
+  });
+
+  it('nel riepilogo conta solo gli ultimi 12 mesi', () => {
+    const recent = entry('2026-10-01', 1000, 3000, { fuel: 'gpl', totalCents: 2000 });
+    const old = entry('2024-10-01', 500, 1000, { fuel: 'benzina', totalCents: 1800 });
+    expect(fuelSummary([old, recent], 'benzina_gpl', '2026-12-08').spentSplit).toBeNull();
+    const petrol = entry('2026-11-01', 1500, 1000, { fuel: 'benzina', totalCents: 1800 });
+    expect(plain(fuelSummary([recent, petrol], 'benzina_gpl', '2026-12-08').spentSplit)).toBe(
+      'GPL 20,00 € · Benzina 18,00 €',
+    );
+  });
+
+  it('trova l’anno più recente con rifornimenti', () => {
+    expect(newestFuelYear([{ date: '2025-03-01' }, { date: '2026-01-02' }, { date: '2024-12-31' }])).toBe('2026');
+    expect(newestFuelYear([{ date: '2025-03-01' }])).toBe('2025');
+    expect(newestFuelYear([])).toBeNull();
   });
 });
