@@ -1,6 +1,7 @@
 /**
- * Grafico del prezzo al litro (v1.1, SPEC.md P57): un punto per rifornimento, uniti da una linea,
- * con la data in orizzontale (in proporzione al tempo) e il prezzo in verticale. Disegnato con
+ * Grafico dei rifornimenti, per il prezzo al litro (v1.1, SPEC.md P57) e per i consumi (P111): un
+ * punto per rifornimento, uniti da una linea, con la data in orizzontale (in proporzione al tempo) e
+ * il valore in verticale. Disegnato con
  * semplici View (niente librerie in più): i tratti della linea sono View sottili ruotate.
  * Toccando il grafico si sceglie il punto più vicino; con TalkBack si scorre con su e giù.
  */
@@ -8,6 +9,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import type { IsoDate } from '@/domain/clock';
 import { priceRange, type PricePoint } from '@/domain/fuel';
 import { daysBetween } from '@/domain/schedule';
 import { usePalette } from '@/theme/use-palette';
@@ -32,16 +34,34 @@ function shortPrice(milli: number): string {
   return `${Math.trunc(milli / 1000)},${String(milli % 1000).padStart(3, '0')}`;
 }
 
-export function PriceChart({
-  points,
-  selectedId,
-  onSelect,
-  accessibilityLabel,
-}: {
-  points: readonly PricePoint[];
+interface ChartProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   accessibilityLabel: string;
+}
+
+export function PriceChart({ points, ...rest }: ChartProps & { points: readonly PricePoint[] }) {
+  return (
+    <ValueChart
+      {...rest}
+      points={points.map((p) => ({ id: p.id, date: p.date, value: p.milli }))}
+      range={priceRange(points.map((p) => p.milli))}
+      formatTick={shortPrice}
+    />
+  );
+}
+
+export function ValueChart({
+  points,
+  range,
+  formatTick,
+  selectedId,
+  onSelect,
+  accessibilityLabel,
+}: ChartProps & {
+  points: readonly { id: string; date: IsoDate; value: number }[];
+  range: { lo: number; hi: number };
+  formatTick: (value: number) => string;
 }) {
   const palette = usePalette();
   const [width, setWidth] = useState(0);
@@ -50,15 +70,15 @@ export function PriceChart({
   const plotWidth = Math.max(0, width - LABEL_WIDTH);
   const plotHeight = HEIGHT - AXIS_HEIGHT;
 
-  const { lo, hi } = priceRange(points.map((p) => p.milli));
+  const { lo, hi } = range;
   const ticks = [hi, (hi + lo) / 2, lo].map((v) => Math.round(v));
 
   const first = points[0]?.date ?? '';
   const span = points.length > 0 ? daysBetween(first, points[points.length - 1].date) : 0;
   const xOf = (date: string) =>
     span === 0 ? plotWidth / 2 : INSET + (daysBetween(first, date) / span) * (plotWidth - 2 * INSET);
-  const yOf = (milli: number) => INSET + ((hi - milli) / (hi - lo)) * (plotHeight - 2 * INSET);
-  const xy = points.map((p) => ({ id: p.id, x: xOf(p.date), y: yOf(p.milli) }));
+  const yOf = (value: number) => INSET + ((hi - value) / (hi - lo)) * (plotHeight - 2 * INSET);
+  const xy = points.map((p) => ({ id: p.id, x: xOf(p.date), y: yOf(p.value) }));
 
   const selectedIndex = points.findIndex((p) => p.id === selectedId);
   // Il punto più vicino al dito (anche in verticale: due rifornimenti dello stesso giorno stanno uno sopra l'altro).
@@ -80,11 +100,11 @@ export function PriceChart({
     <View onLayout={onLayout} style={{ height: HEIGHT }}>
       {width > 0 && points.length > 0 ? (
         <>
-          {/* Righe orizzontali con il prezzo, poco visibili. */}
+          {/* Righe orizzontali con il valore, poco visibili. */}
           {ticks.map((t) => (
             <View key={t} style={[styles.tick, { top: yOf(t) - 8 }]}>
               <AppText variant="caption" style={styles.tickLabel}>
-                {shortPrice(t)}
+                {formatTick(t)}
               </AppText>
               <View style={[styles.grid, { backgroundColor: palette.border }]} />
             </View>

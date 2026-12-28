@@ -390,7 +390,7 @@ export function inLastTwelveMonths(date: IsoDate, today: IsoDate): boolean {
 }
 
 /** Numero con un decimale e la virgola: 17.142 → "17,1". */
-function oneDecimal(tenths: number): string {
+export function oneDecimal(tenths: number): string {
   return `${groupThousands(Math.trunc(tenths / 10))},${tenths % 10}`;
 }
 
@@ -583,17 +583,23 @@ export function priceFuels(entries: readonly { fuel: FuelKind }[], vehicleFuel: 
 const PRICE_MIN_RANGE_MILLI = 20;
 
 /**
- * Estremi del grafico del prezzo al litro: dal più basso al più alto, con un po' d'aria sopra e sotto.
- * Sotto non si scende oltre lo zero (con un prezzo quasi nullo usciva «0,-397», P103).
+ * Estremi di un grafico: dal più basso al più alto, con un po' d'aria sopra e sotto e una scala mai
+ * più stretta di `minRange`. Sotto non si scende oltre lo zero (con un prezzo quasi nullo usciva
+ * «0,-397», P103).
  */
-export function priceRange(prices: readonly number[]): { lo: number; hi: number } {
-  let lo = Math.min(...prices);
-  let hi = Math.max(...prices);
-  if (hi - lo < PRICE_MIN_RANGE_MILLI) {
+export function valueRange(values: readonly number[], minRange: number): { lo: number; hi: number } {
+  let lo = Math.min(...values);
+  let hi = Math.max(...values);
+  if (hi - lo < minRange) {
     const mid = (hi + lo) / 2;
-    lo = mid - PRICE_MIN_RANGE_MILLI / 2;
-    hi = mid + PRICE_MIN_RANGE_MILLI / 2;
+    lo = mid - minRange / 2;
+    hi = mid + minRange / 2;
   }
   const pad = (hi - lo) * 0.1;
   return { lo: Math.max(0, lo - pad), hi: hi + pad };
+}
+
+/** Estremi del grafico del prezzo al litro. */
+export function priceRange(prices: readonly number[]): { lo: number; hi: number } {
+  return valueRange(prices, PRICE_MIN_RANGE_MILLI);
 }

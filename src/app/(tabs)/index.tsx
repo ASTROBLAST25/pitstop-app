@@ -9,6 +9,7 @@
  * Dal 09/12/2026 (scelta dell'utente, REVISIONE-09-12-2026 punto 4) più pulita e uguale alle Scadenze:
  * - riga gialla sotto i km, sopra il pulsante «Aggiorna km», solo se i km sono vecchi (dal 22/12/2026
  *   non più quando manca solo la media: aggiornarli subito non la toglieva); la media si scrive solo quando c'è;
+ * - «Consumi più del solito» (P111), finché non si tocca «Ho capito»; non c'è per le auto a GPL;
  * - "N voci senza data · Completa" come in fondo alle Scadenze (components/undated-card.tsx);
  * - le prossime scadenze con le righe delle Scadenze (DueLine: pallino, "tra 12 mesi · 30/11/2027").
  */
@@ -18,15 +19,18 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
+import { ConsumptionWarning } from '@/components/consumption-warning';
 import { DueLine, openDue } from '@/components/due-row';
 import { TourTarget } from '@/components/tour-target';
 import { UndatedCard } from '@/components/undated-card';
 import { VehicleAvatar } from '@/components/vehicle-photo';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle, type IconName } from '@/components/ui';
 import { allDuesLabel, countDues, otherCarText, undatedText } from '@/db/dues';
+import { listFuelEntries } from '@/db/fuel';
 import { useDb } from '@/db/provider';
-import { getSetting, SETTING_KEYS } from '@/db/settings';
-import { now, today } from '@/domain/clock';
+import { getSetting, setSetting, SETTING_KEYS } from '@/db/settings';
+import { now, today, type IsoDate } from '@/domain/clock';
+import { consumptionTrend, dismissalDate, showTrendAtHome, type ConsumptionTrend } from '@/domain/consumption-trend';
 import { formatKm, withArticle } from '@/domain/format';
 import { fuelLogEnabled } from '@/domain/fuel';
 import { describeRate } from '@/domain/schedule';
@@ -53,6 +57,9 @@ export default function HomeScreen() {
     error: null,
   });
 
+  /** Avviso «Consumi più del solito» dell'auto scelta, con il giorno da ricordare per «Ho capito». */
+  const [consumption, setConsumption] = useState<{ vehicleId: string; trend: ConsumptionTrend; lastFull: IsoDate } | null>(null);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -71,6 +78,30 @@ export default function HomeScreen() {
       // dataVersion e backupActivity: si rilegge dopo un ripristino e alla fine di un backup automatico.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [db, dataVersion, backupActivity]),
+  );
+
+  const fuelType = selectedVehicle?.fuelType ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        if (!vehicleId || !fuelType) return;
+        const day = today();
+        const [entries, dismissed] = await Promise.all([
+          listFuelEntries(db, vehicleId),
+          getSetting<Record<string, IsoDate>>(db, SETTING_KEYS.consumptionDismissed),
+        ]);
+        const visible = showTrendAtHome(entries, fuelType, dismissed?.[vehicleId] ?? null, day);
+        const trend = visible ? consumptionTrend(entries, fuelType, day) : null;
+        const lastFull = dismissalDate(entries, fuelType);
+        if (active) setConsumption(trend && lastFull ? { vehicleId, trend, lastFull } : null);
+      })().catch(() => undefined);
+      return () => {
+        active = false;
+      };
+      // dataVersion: ricarica dopo ogni modifica ai dati
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, vehicleId, fuelType, dataVersion]),
   );
 
   // Fine del primo avvio: spiegazione delle notifiche e richiesta del permesso, una volta sola.
@@ -128,6 +159,12 @@ export default function HomeScreen() {
       </Screen>
     );
   }
+
+  const dismissConsumption = async (shown: { vehicleId: string; lastFull: IsoDate }) => {
+    const dismissed = await getSetting<Record<string, IsoDate>>(db, SETTING_KEYS.consumptionDismissed);
+    await setSetting(db, SETTING_KEYS.consumptionDismissed, { ...dismissed, [shown.vehicleId]: shown.lastFull });
+    setConsumption(null);
+  };
 
   const others = activeVehicles.filter((v) => v.id !== selectedVehicle.id);
   const noPlansYet = dues !== null && dues.plans.length + dues.inactivePlans.length === 0;
@@ -258,6 +295,18 @@ export default function HomeScreen() {
           action="Vai alle scadenze"
           onPress={() => router.push('/scadenze')}
         />
+      ) : null}
+      {consumption?.vehicleId === selectedVehicle.id ? (
+        <ConsumptionWarning trend={consumption.trend}>
+          <View style={styles.buttons}>
+            <View style={styles.flex}>
+              <Button label="Dettagli" variant="secondary" onPress={() => router.push('/rifornimento/consumi')} />
+            </View>
+            <View style={styles.flex}>
+              <Button label="Ho capito" variant="secondary" onPress={() => dismissConsumption(consumption)} />
+            </View>
+          </View>
+        </ConsumptionWarning>
       ) : null}
       {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="home" /> : null}
 

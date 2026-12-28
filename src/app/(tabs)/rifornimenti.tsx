@@ -1,7 +1,8 @@
 /**
  * Scheda Rifornimenti (SPEC.md §6.2, S9; §7.6): in alto i consumi medi degli ultimi 12 mesi per
- * carburante e la spesa; sotto (v1.1, P57) la riga «Prezzo al litro», che apre l'andamento del prezzo
- * e i distributori più convenienti; poi la casella "Cerca…" (distributore e note), i filtri per anno e
+ * carburante e la spesa (sopra, se serve, l'avviso «Consumi più del solito»); sotto le righe «Consumi»
+ * (P111) e «Prezzo al litro» (v1.1, P57), che aprono l'andamento dei consumi e quello del prezzo con i
+ * distributori più convenienti; poi la casella "Cerca…" (distributore e note), i filtri per anno e
  * per carburante (solo se ce n'è più d'uno) e, con ricerca o filtri, il totale dei risultati con
  * "Togli i filtri"; poi i rifornimenti raggruppati per anno. Ogni voce: data, km, carburante,
  * litri, importo, €/l, pieno o parziale, e il consumo del tratto che finisce lì.
@@ -11,17 +12,19 @@
  * mostrano solo il riepilogo e si aprono toccandoli. Non si ricorda: ogni volta si riparte così.
  * Con una ricerca o un filtro attivi gli anni dei risultati sono tutti aperti.
  */
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
+import { ConsumptionWarning } from '@/components/consumption-warning';
 import { FilterChips, ResultsBar, SearchBox } from '@/components/list-filters';
-import { AppText, Card, Icon } from '@/components/ui';
+import { AppText, Card, Icon, type IconName } from '@/components/ui';
 import { FuelBubble } from '@/components/visuals';
 import { listFuelEntries } from '@/db/fuel';
 import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
+import { consumptionTrend } from '@/domain/consumption-trend';
 import {
   consumptionSegments,
   formatConsumption,
@@ -88,6 +91,7 @@ export default function FuelScreen() {
   const segments = consumptionSegments(entries);
   const segmentByEnd = new Map<string, ConsumptionSegment>(segments.map((s) => [s.toId, s]));
   const summary = fuelSummary(entries, selectedVehicle.fuelType, day);
+  const trend = consumptionTrend(entries, selectedVehicle.fuelType, day);
   const years = [...new Set(entries.map((e) => e.date.slice(0, 4)))];
   const fuels = FUEL_KINDS.filter((k) => entries.some((e) => e.fuel === k));
   // Un filtro che non corrisponde più a nessun rifornimento (cambio veicolo, eliminazione) non vale più.
@@ -135,8 +139,15 @@ export default function FuelScreen() {
             </Card>
           ) : entries.length > 0 ? (
             <View style={styles.filters}>
+              {trend?.high ? <ConsumptionWarning trend={trend} /> : null}
               <SummaryCard summary={summary} />
-              <PriceLink />
+              <PageLink icon="local_gas_station" title="Consumi" caption="Andamento nel tempo" href="/rifornimento/consumi" />
+              <PageLink
+                icon="show_chart"
+                title="Prezzo al litro"
+                caption="Andamento e distributori più convenienti"
+                href="/rifornimento/prezzo"
+              />
               <SearchBox value={filters.query} onChange={(query) => set({ query })} placeholder="Cerca: distributore, note…" />
               <FilterChips
                 label="Anno"
@@ -250,20 +261,20 @@ function SummaryCard({ summary }: { summary: FuelSummary }) {
   );
 }
 
-/** La riga che apre la pagina «Prezzo al litro» (v1.1, P57). */
-function PriceLink() {
+/** Una riga che apre una pagina: «Consumi» (P111) e «Prezzo al litro» (v1.1, P57). */
+function PageLink({ icon, title, caption, href }: { icon: IconName; title: string; caption: string; href: Href }) {
   const palette = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Prezzo al litro: andamento e distributori più convenienti"
-      onPress={() => router.push('/rifornimento/prezzo')}
+      accessibilityLabel={`${title}: ${caption.toLowerCase()}`}
+      onPress={() => router.push(href)}
       android_ripple={{ color: palette.surfaceAlt }}
-      style={[styles.priceLink, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-      <Icon name="show_chart" color={palette.primary} />
+      style={[styles.pageLink, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Icon name={icon} color={palette.primary} />
       <View style={styles.rowText}>
-        <AppText variant="label">Prezzo al litro</AppText>
-        <AppText variant="caption">Andamento e distributori più convenienti</AppText>
+        <AppText variant="label">{title}</AppText>
+        <AppText variant="caption">{caption}</AppText>
       </View>
       <Icon name="chevron_right" color={palette.muted} />
     </Pressable>
@@ -327,7 +338,7 @@ function FuelRow({
 const styles = StyleSheet.create({
   list: { padding: SPACING.lg, paddingBottom: ADD_BUTTON_SPACE },
   headerCard: { gap: SPACING.md, marginBottom: SPACING.sm },
-  priceLink: {
+  pageLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
