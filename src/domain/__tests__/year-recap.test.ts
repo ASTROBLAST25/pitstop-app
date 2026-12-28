@@ -129,12 +129,14 @@ describe('yearRecap', () => {
         fuel: [
           fuel({ date: '2026-01-01', km: 1_000, fuel: 'gpl' }),
           fuel({ date: '2026-01-10', km: 1_400, fuel: 'gpl' }),
-          fuel({ date: '2026-01-02', km: 1_010, fuel: 'benzina' }),
-          fuel({ date: '2026-03-02', km: 2_010, fuel: 'benzina' }),
+          fuel({ date: '2026-01-02', km: 1_010, fuel: 'benzina' }), // GPL in mezzo: niente consumo (P113)
+          fuel({ date: '2026-02-02', km: 1_900, fuel: 'benzina' }),
+          fuel({ date: '2026-03-02', km: 2_400, fuel: 'benzina' }),
         ],
       }),
     );
     expect(r.consumption.map((c) => c.fuel)).toEqual(['benzina', 'gpl']);
+    expect(r.consumption[0].consumption.distanceKm).toBe(500);
     expect(r.consumption.every((c) => c.note !== null)).toBe(true);
   });
 

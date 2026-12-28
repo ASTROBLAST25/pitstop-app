@@ -28,6 +28,7 @@ import {
 import {
   consumptionNote,
   formatConsumption,
+  neededForConsumption,
   formatLiters,
   FUEL_KIND_LABELS,
   oneDecimal,
@@ -99,7 +100,7 @@ export default function ConsumptionScreen() {
   const points = consumptionPoints(entries, fuel, period, day);
   const average = totalConsumption(points.map((p) => p.segment));
   const trend = consumptionTrend(entries, selectedVehicle.fuelType, day);
-  const note = consumptionNote(selectedVehicle.fuelType, fuel);
+  const note = consumptionNote(selectedVehicle.fuelType, entries, points.map((p) => p.segment));
   // Il punto scelto; se non c'è più (altro carburante o periodo), l'ultimo pieno.
   const selected = points.find((p) => p.id === chosenId) ?? points[points.length - 1] ?? null;
   const fuelLabel = FUEL_KIND_LABELS[fuel];
@@ -180,7 +181,7 @@ export default function ConsumptionScreen() {
           <AppText color={palette.textSecondary}>
             {period === 'anno' && consumptionPoints(entries, fuel, 'tutto', day).length > 0
               ? 'Nessun consumo negli ultimi 12 mesi. Scegli «Tutto» per vedere quelli più vecchi.'
-              : `Ancora nessun consumo: servono due pieni di ${fuel === 'gpl' ? fuelLabel : fuelLabel.toLowerCase()}, uno dopo l'altro.`}
+              : `Ancora nessun consumo: ${neededForConsumption(fuel, fuels.includes('gpl'))}.`}
           </AppText>
         )}
       </Card>

@@ -150,10 +150,13 @@ export function yearRecap(input: YearRecapInput): YearRecap {
   }
 
   const single = input.single && input.vehicles.length === 1 ? input.vehicles[0] : null;
+  const ownFuel = single ? input.fuel.filter((e) => e.vehicleId === single.id) : [];
+  const segments = consumptionSegments(ownFuel).filter((s) => inYear(s.endDate, year));
   const consumption = single
-    ? yearConsumption(consumptionSegments(input.fuel.filter((e) => e.vehicleId === single.id)), String(year)).map(
-        (c) => ({ ...c, note: consumptionNote(single.fuelType, c.fuel) }),
-      )
+    ? yearConsumption(segments, String(year)).map((c) => ({
+        ...c,
+        note: consumptionNote(single.fuelType, ownFuel, segments.filter((s) => s.fuel === c.fuel)),
+      }))
     : [];
 
   const serviceCount = input.serviceDates.filter((d) => inYear(d, year)).length;

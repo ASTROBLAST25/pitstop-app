@@ -82,7 +82,7 @@ describe('CA-17: consumi, esempio F', () => {
 });
 
 describe('CA-18: bifuel, serie separate', () => {
-  it('i rifornimenti a benzina non cambiano i tratti GPL e viceversa', () => {
+  it('la benzina non cambia i tratti GPL; la benzina con del GPL in mezzo non dà un consumo (P113)', () => {
     const petrol = [
       entry('2026-10-05', 190100, 1000, { fuel: 'benzina', id: 'p1' }),
       entry('2026-10-15', 190400, 500, { fuel: 'benzina', full: false, id: 'p2' }),
@@ -92,7 +92,7 @@ describe('CA-18: bifuel, serie separate', () => {
     const petrolOnly = consumptionSegments(petrol);
     const mixed = consumptionSegments([...petrol, ...EXAMPLE_F]);
     expect(mixed.filter((s) => s.fuel === 'gpl')).toEqual(gplOnly);
-    expect(mixed.filter((s) => s.fuel === 'benzina')).toEqual(petrolOnly);
+    expect(mixed.filter((s) => s.fuel === 'benzina')).toEqual([]);
     expect(petrolOnly).toEqual([
       { fuel: 'benzina', fromId: 'p1', toId: 'p3', endDate: '2026-10-25', distanceKm: 600, litersCl: 1300 },
     ]);
@@ -181,16 +181,16 @@ describe('medie di un periodo', () => {
   });
 
   it('riepilogo: medie per carburante dei tratti che finiscono nel periodo, spesa e litri', () => {
-    // Tratto o1→o2 finito a novembre 2025: fuori. Tratto o2→a (1.000 km, 30 l) finito il 01/10/2026: dentro,
+    // Tratto o1→o2 finito a novembre 2025: fuori. Tratto o2→a (750 km, 30 l) finito il 01/10/2026: dentro,
     // anche se è iniziato prima del periodo.
     const list = [
       entry('2025-10-01', 188500, 3000, { id: 'o1', totalCents: 2400 }),
-      entry('2025-11-01', 189000, 2800, { id: 'o2', totalCents: 2300 }),
+      entry('2025-11-01', 189250, 2800, { id: 'o2', totalCents: 2300 }),
       ...EXAMPLE_F,
     ];
     const summary = fuelSummary(list, 'benzina_gpl', '2026-12-08');
     expect(summary.perFuel.map((p) => p.fuel)).toEqual(['gpl', 'benzina']);
-    expect(summary.perFuel[0].consumption).toEqual({ distanceKm: 1600, litersCl: 6500 });
+    expect(summary.perFuel[0].consumption).toEqual({ distanceKm: 1350, litersCl: 6500 });
     expect(summary.perFuel[0].note).toContain('Indicativo');
     expect(summary.perFuel[1].consumption).toBeNull();
     // Spesa e litri: solo i rifornimenti degli ultimi 12 mesi.
@@ -224,9 +224,18 @@ describe('carburanti del veicolo', () => {
   });
 
   it('nota solo per le bifuel', () => {
-    expect(consumptionNote('benzina', 'benzina')).toBeNull();
-    expect(consumptionNote('benzina_gpl', 'gpl')).toContain('Indicativo');
-    expect(consumptionNote('benzina_gpl', 'benzina')).toContain('Poco significativo');
+    const note = (type: 'benzina' | 'benzina_gpl', list: ConsumptionEntry[], fuel: FuelKind) =>
+      consumptionNote(type, list, consumptionSegments(list).filter((s) => s.fuel === fuel));
+    const petrol = [entry('2026-02-01', 2000, 3000, { fuel: 'benzina' }), entry('2026-03-01', 2500, 3000, { fuel: 'benzina' })];
+    const gasBefore = [entry('2026-01-01', 1000, 3000), entry('2026-01-10', 1400, 3000), ...petrol];
+    const gasAfter = [...petrol, entry('2026-04-01', 3000, 3000), entry('2026-05-01', 3400, 3000)];
+    expect(note('benzina', petrol, 'benzina')).toBeNull();
+    expect(note('benzina_gpl', gasBefore, 'gpl')).toBe('Indicativo: una parte dei km può essere stata fatta a benzina.');
+    expect(note('benzina_gpl', gasBefore, 'benzina')).toBe('Indicativo: una parte dei km può essere stata fatta a GPL.');
+    expect(note('benzina_gpl', gasAfter, 'benzina')).toBeNull(); // prima di montare l'impianto
+    expect(note('benzina', gasBefore, 'benzina')).toBeNull(); // impianto tolto
+    expect(note('benzina', gasBefore, 'gpl')).toContain('Indicativo');
+    expect(note('benzina_gpl', [], 'gpl')).toBeNull();
   });
 });
 
@@ -361,11 +370,25 @@ describe('consumo impossibile (P102)', () => {
     const gpl = [entry('2026-11-01', 10_000, 3000, { fuel: 'gpl' })];
     expect(oddConsumption(gpl, entry('2026-12-01', 20_000, 3000, { fuel: 'gpl' }), 'benzina_gpl')).not.toBeNull();
   });
+  it('GPL: con della benzina in mezzo i troppi km sono spiegati, i pochi no (P113)', () => {
+    const start = entry('2026-11-01', 10_000, 3000, { id: 'g1' });
+    const petrol = (date: string, km: number) => entry(date, km, 3000, { fuel: 'benzina' });
+    const long = entry('2026-12-01', 12_000, 3500);
+    expect(oddConsumption([start], long, 'benzina_gpl')?.distanceKm).toBe(2000);
+    expect(oddConsumption([start, petrol('2026-11-10', 10_800)], long, 'benzina_gpl')).toBeNull();
+    expect(oddConsumption([petrol('2026-11-01', 10_000), start], long, 'benzina_gpl')).toBeNull(); // stessa sosta
+    expect(oddConsumption([start, petrol('2026-12-01', 12_000)], long, 'benzina_gpl')).not.toBeNull(); // messa all'arrivo
+    const short = entry('2026-12-01', 10_050, 3500);
+    expect(oddConsumption([start, petrol('2026-11-10', 10_020)], short, 'benzina_gpl')?.distanceKm).toBe(50);
+  });
   it('il testo dice i numeri, e «ho saltato» solo se i km sono troppi', () => {
     const base = { fuel: 'benzina', fromId: 'a', toId: 'b', endDate: '2026-12-01' } as const;
     expect(oddConsumptionText({ ...base, distanceKm: 776, litersCl: 100 })).toBe(
       "Tra un pieno e l'altro sarebbero 776 km con 1,00 l, cioè 776,0 km/l: un consumo insolito. Controlla km e litri. " +
         'Se ti sei dimenticato di registrare un rifornimento, spunta «Ho saltato un rifornimento prima di questo».',
+    );
+    expect(oddConsumptionText({ ...base, fuel: 'gpl', distanceKm: 2000, litersCl: 3500 })).toContain(
+      'Controlla km e litri. Se hai viaggiato molto a benzina, sono giusti. Se ti sei',
     );
     expect(oddConsumptionText({ ...base, distanceKm: 5, litersCl: 4000 })).toBe(
       "Tra un pieno e l'altro sarebbero 5 km con 40,00 l, cioè 0,1 km/l: un consumo insolito. Controlla km e litri.",

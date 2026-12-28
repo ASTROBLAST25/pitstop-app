@@ -37,6 +37,7 @@ import {
   groupFuelByYear,
   yearConsumption,
   missingConsumptionReason,
+  neededForConsumption,
   type ConsumptionSegment,
   type FuelEntry,
   type FuelSummary,
@@ -233,6 +234,7 @@ export default function FuelScreen() {
 
 function SummaryCard({ summary }: { summary: FuelSummary }) {
   const palette = usePalette();
+  const withGpl = summary.perFuel.some((f) => f.fuel === 'gpl');
   return (
     <Card style={styles.headerCard}>
       <AppText variant="subtitle">Ultimi 12 mesi</AppText>
@@ -243,7 +245,7 @@ function SummaryCard({ summary }: { summary: FuelSummary }) {
             <View style={styles.rowText}>
               <AppText variant="label">{FUEL_KIND_LABELS[fuel]}</AppText>
               <AppText color={consumption ? palette.text : palette.textSecondary}>
-                {consumption ? formatConsumption(consumption) : 'Consumo: servono due pieni'}
+                {consumption ? formatConsumption(consumption) : `Consumo: ${neededForConsumption(fuel, withGpl)}`}
               </AppText>
             </View>
           </View>

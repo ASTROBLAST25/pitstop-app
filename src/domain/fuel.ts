@@ -244,8 +244,9 @@ export interface ConsumptionSegment {
  * - i parziali si sommano al pieno successivo;
  * - "ho saltato un rifornimento" interrompe la catena: se è un pieno, riparte da lì;
  * - un tratto con distanza ≤ 0 (km sbagliati) non si mostra, e la catena riparte dal pieno di arrivo.
+ * Qui ci sono anche i tratti che non dicono niente sul consumo (P113): si tolgono in consumptionSegments.
  */
-export function consumptionSegments(entries: readonly ConsumptionEntry[]): ConsumptionSegment[] {
+function allSegments(entries: readonly ConsumptionEntry[]): ConsumptionSegment[] {
   const segments: ConsumptionSegment[] = [];
   for (const fuel of FUEL_KINDS) {
     const series = entries.filter((e) => e.fuel === fuel).sort(compareFuelEntries);
@@ -282,6 +283,54 @@ export function consumptionSegments(entries: readonly ConsumptionEntry[]): Consu
 }
 
 /**
+ * Consumo massimo credibile (km/l) in un'auto a GPL (P113). Nelle prove su strada le più parsimoniose,
+ * guidando molto piano, arrivano a 25 km/l a gas; le ibride fanno di solito 28 a benzina. Oltre, una
+ * buona parte dei km è stata fatta con l'altro carburante. Provato con src/test-utils/gpl-cars.ts.
+ */
+export const GPL_CAR_KM_PER_LITER_MAX = { gpl: 30, benzina: 35 } as const;
+
+/** Il motivo che nella pagina del rifornimento si spiega con una riga in più. */
+export const TOO_MANY_KM = 'Non si calcola: troppi km per quei litri';
+
+/** Prima, dopo o nella stessa sosta (stesso giorno e stessi km): l'ordine di inserimento non conta. */
+function compareStops(a: ConsumptionEntry, b: ConsumptionEntry): number {
+  return a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.km - b.km;
+}
+
+/**
+ * true se tra i due pieni c'è un rifornimento di `fuel`. Conta anche quello fatto nella sosta di
+ * partenza (si viaggia con quello), non quello della sosta di arrivo.
+ */
+function hasFuelBetween(entries: readonly ConsumptionEntry[], from: ConsumptionEntry, to: ConsumptionEntry | null, fuel: FuelKind): boolean {
+  return entries.some((e) => e.fuel === fuel && compareStops(e, from) >= 0 && (to === null || compareStops(e, to) < 0));
+}
+
+function hasGplBefore(entries: readonly ConsumptionEntry[], to: ConsumptionEntry): boolean {
+  return entries.some((e) => e.fuel === 'gpl' && compareStops(e, to) < 0);
+}
+
+/**
+ * Perché un tratto non dice niente sul consumo (P113), o null se va bene.
+ * - Benzina con del GPL in mezzo: i km sono fatti quasi tutti a gas.
+ * - GPL: la benzina in mezzo non conta, perché di solito si continua ad andare a gas.
+ * - In un'auto a GPL, più km di quanti se ne possano fare con quei litri.
+ */
+function unreliableReason(entries: readonly ConsumptionEntry[], segment: ConsumptionSegment): string | null {
+  if (segment.fuel === 'diesel') return null;
+  const from = entries.find((e) => e.id === segment.fromId);
+  const to = entries.find((e) => e.id === segment.toId);
+  if (!from || !to) return null;
+  if (segment.fuel === 'benzina' && hasFuelBetween(entries, from, to, 'gpl')) return "Non si calcola: in mezzo c'è del GPL";
+  const tooFar = segment.distanceKm * 100 > segment.litersCl * GPL_CAR_KM_PER_LITER_MAX[segment.fuel];
+  return tooFar && (segment.fuel === 'gpl' || hasGplBefore(entries, to)) ? TOO_MANY_KM : null;
+}
+
+/** I tratti che danno un consumo: quelli da mostrare e da contare nelle medie. */
+export function consumptionSegments(entries: readonly ConsumptionEntry[]): ConsumptionSegment[] {
+  return allSegments(entries).filter((s) => unreliableReason(entries, s) === null);
+}
+
+/**
  * Perché su un rifornimento non c'è il consumo (P104), con le stesse regole di consumptionSegments.
  * null se il consumo c'è.
  */
@@ -302,11 +351,15 @@ export function missingConsumptionReason(entries: readonly ConsumptionEntry[], i
     if (!anchor) return hadFull ? 'Non entra nel consumo' : 'Prima serve un pieno';
     // Il tratto può chiudersi senza consumo: rifornimento saltato o km non validi.
     const closing = series.slice(series.findIndex((e) => e.id === id) + 1).find((e) => e.isFull || e.missedPrevious);
-    const lost = closing !== undefined && (closing.missedPrevious || closing.km <= anchor.km);
+    // Un tratto a benzina con del GPL in mezzo non darà mai un consumo.
+    const gplBetween = target.fuel === 'benzina' && hasFuelBetween(entries, anchor, closing ?? null, 'gpl');
+    const lost = gplBetween || (closing !== undefined && (closing.missedPrevious || closing.km <= anchor.km));
     return lost ? 'Non entra nel consumo' : 'Si conta nel prossimo pieno';
   }
   if (!anchor) return hadFull ? 'Riparte da questo pieno' : 'Primo pieno: punto di partenza';
-  return target.km > anchor.km ? null : 'Km non oltre il pieno precedente';
+  if (target.km <= anchor.km) return 'Km non oltre il pieno precedente';
+  const segment = allSegments(entries).find((s) => s.toId === id);
+  return segment ? unreliableReason(entries, segment) : null;
 }
 
 /** Consumo fuori da questo intervallo (km/l): si chiede conferma (P102). */
@@ -316,7 +369,8 @@ export const KM_PER_LITER_MAX = 50;
 /**
  * Il consumo impossibile che nascerebbe salvando `candidate`, o null. Si guardano solo i tratti nuovi
  * o cambiati: modificando le note di un rifornimento vecchio non si chiede di nuovo. La benzina di
- * un'auto a GPL non conta: tra due pieni di benzina si va quasi sempre a gas.
+ * un'auto a GPL non conta: tra due pieni di benzina si va quasi sempre a gas. I troppi km non contano
+ * nemmeno se in mezzo c'è l'altro carburante: li spiega quello (P113; vale anche a impianto tolto).
  */
 export function oddConsumption(
   existing: readonly ConsumptionEntry[],
@@ -324,13 +378,17 @@ export function oddConsumption(
   vehicleFuel: FuelType,
 ): ConsumptionSegment | null {
   const key = (s: ConsumptionSegment) => [s.fromId, s.toId, s.distanceKm, s.litersCl].join('|');
-  const before = new Set(consumptionSegments(existing).map(key));
-  const after = consumptionSegments([...existing.filter((e) => e.id !== candidate.id), candidate]);
+  const before = new Set(allSegments(existing).map(key));
+  const entries = [...existing.filter((e) => e.id !== candidate.id), candidate];
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const otherFuelBetween = (s: ConsumptionSegment) =>
+    s.fuel !== 'diesel' &&
+    hasFuelBetween(entries, byId.get(s.fromId)!, byId.get(s.toId)!, s.fuel === 'gpl' ? 'benzina' : 'gpl');
   return (
-    after.find((s) => {
+    allSegments(entries).find((s) => {
       if (before.has(key(s)) || (vehicleFuel === 'benzina_gpl' && s.fuel === 'benzina')) return false;
       const kmPerLiter = (s.distanceKm * 100) / s.litersCl;
-      return kmPerLiter < KM_PER_LITER_MIN || kmPerLiter > KM_PER_LITER_MAX;
+      return kmPerLiter < KM_PER_LITER_MIN || (kmPerLiter > KM_PER_LITER_MAX && !otherFuelBetween(s));
     }) ?? null
   );
 }
@@ -340,10 +398,10 @@ export function oddConsumptionText(segment: ConsumptionSegment): string {
   const facts =
     `Tra un pieno e l'altro sarebbero ${groupThousands(segment.distanceKm)} km con ${formatLiters(segment.litersCl)}, ` +
     `cioè ${oneDecimal(kmPerLiterTenths(segment))} km/l: un consumo insolito. Controlla km e litri.`;
-  // Troppi km per quei litri: di solito manca un rifornimento.
-  return (segment.distanceKm * 100) / segment.litersCl > KM_PER_LITER_MAX
-    ? `${facts} Se ti sei dimenticato di registrare un rifornimento, spunta «Ho saltato un rifornimento prima di questo».`
-    : facts;
+  if ((segment.distanceKm * 100) / segment.litersCl <= KM_PER_LITER_MAX) return facts;
+  // Troppi km per quei litri: di solito manca un rifornimento, o si è andati con la benzina già nel serbatoio.
+  const petrol = segment.fuel === 'gpl' ? ' Se hai viaggiato molto a benzina, sono giusti.' : '';
+  return `${facts}${petrol} Se ti sei dimenticato di registrare un rifornimento, spunta «Ho saltato un rifornimento prima di questo».`;
 }
 
 /** Somma di distanze e litri: base delle medie di un periodo. */
@@ -410,15 +468,27 @@ export function formatConsumption(c: Consumption): string {
 }
 
 /**
- * Nota sul consumo per le auto bifuel (§7.6): il GPL è indicativo perché tra due pieni ci sono
- * anche tratti a benzina; la benzina di una bifuel è poco significativa. null per gli altri casi.
+ * Nota sotto un consumo (§7.6, P113), dai tratti che lo formano. Il GPL è sempre indicativo: l'app non sa
+ * quanti km si fanno a benzina. La benzina lo è solo in un'auto a GPL, da quando si è messo del GPL:
+ * i consumi di prima dell'impianto, o di dopo averlo tolto, sono normali.
  */
-export function consumptionNote(vehicleFuel: FuelType, fuel: FuelKind): string | null {
+export function consumptionNote(
+  vehicleFuel: FuelType,
+  entries: readonly ConsumptionEntry[],
+  segments: readonly ConsumptionSegment[],
+): string | null {
+  if (segments.some((s) => s.fuel === 'gpl')) return 'Indicativo: una parte dei km può essere stata fatta a benzina.';
   if (vehicleFuel !== 'benzina_gpl') return null;
-  if (fuel === 'gpl') {
-    return 'Indicativo: i km tra due pieni di GPL comprendono anche i tratti percorsi a benzina.';
-  }
-  return "Poco significativo in un'auto a GPL: la benzina si usa solo per brevi tratti.";
+  const ends = new Set(segments.filter((s) => s.fuel === 'benzina').map((s) => s.toId));
+  return entries.some((e) => ends.has(e.id) && hasGplBefore(entries, e))
+    ? 'Indicativo: una parte dei km può essere stata fatta a GPL.'
+    : null;
+}
+
+/** Cosa serve per avere un consumo, quando non c'è. `withGpl`: l'auto va, o andava, anche a GPL. */
+export function neededForConsumption(fuel: FuelKind, withGpl: boolean): string {
+  if (fuel === 'gpl') return 'servono due pieni di GPL';
+  return withGpl && fuel === 'benzina' ? 'servono due pieni di benzina senza GPL in mezzo' : 'servono due pieni';
 }
 
 /** Riepilogo degli ultimi 12 mesi (in alto nella scheda Rifornimenti). */
@@ -447,11 +517,10 @@ export function fuelSummary(
     (a, b) => order(kinds, a) - order(kinds, b),
   );
   return {
-    perFuel: fuels.map((fuel) => ({
-      fuel,
-      consumption: totalConsumption(segments.filter((s) => s.fuel === fuel)),
-      note: consumptionNote(vehicleFuel, fuel),
-    })),
+    perFuel: fuels.map((fuel) => {
+      const own = segments.filter((s) => s.fuel === fuel);
+      return { fuel, consumption: totalConsumption(own), note: consumptionNote(vehicleFuel, entries, own) };
+    }),
     spentCents: recent.reduce((sum, e) => sum + e.totalCents, 0),
     litersCl: recent.reduce((sum, e) => sum + e.litersCl, 0),
     count: recent.length,

@@ -23,6 +23,7 @@ import {
   formatPricePerLiter,
   FUEL_KIND_LABELS,
   missingConsumptionReason,
+  TOO_MANY_KM,
   type ConsumptionSegment,
   type FuelEntry,
 } from '@/domain/fuel';
@@ -118,6 +119,11 @@ export default function FuelEntryScreen() {
           </View>
         ))}
         {entry.missedPrevious ? <AppText variant="caption">Dopo un rifornimento saltato: il calcolo dei consumi riparte da qui.</AppText> : null}
+        {noConsumption === TOO_MANY_KM ? (
+          <AppText variant="caption">
+            {`Forse una parte dei km è stata fatta ${entry.fuel === 'gpl' ? 'a benzina' : 'a GPL'}, o manca un rifornimento. Gli altri consumi non cambiano.`}
+          </AppText>
+        ) : null}
         {entry.notes ? (
           <View style={styles.notes}>
             <AppText variant="label">Note</AppText>

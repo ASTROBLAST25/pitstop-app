@@ -110,10 +110,10 @@ describe('«Ho capito» nella Home', () => {
 
 describe('grafico dei consumi', () => {
   test('un punto per tratto, nel periodo e per il carburante scelto', () => {
-    const list = [...fulls([...YEAR, ['2026-03-10', 25]]), ...fulls([['2026-01-01', 30], ['2026-02-01', 40]], 'gpl')];
+    const list = [...fulls([...YEAR, ['2026-03-10', 25]]), ...fulls([['2026-03-11', 30], ['2026-03-12', 20]], 'gpl')];
     expect(consumptionPoints(list, 'benzina', 'anno', TODAY).map((p) => p.date)).toEqual(['2026-03-10']);
     expect(consumptionPoints(list, 'benzina', 'tutto', TODAY)).toHaveLength(12);
-    expect(consumptionPoints(list, 'gpl', 'tutto', TODAY).map((p) => p.id)).toEqual(['gpl-2026-02-01']);
+    expect(consumptionPoints(list, 'gpl', 'tutto', TODAY).map((p) => p.id)).toEqual(['gpl-2026-03-12']);
   });
 
   test('le due misure e la scala', () => {

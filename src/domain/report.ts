@@ -19,6 +19,7 @@ import {
   FUEL_KINDS,
   fuelKindsFor,
   formatConsumption,
+  neededForConsumption,
   formatLiters,
   formatPricePerLiter,
   totalConsumption,
@@ -31,6 +32,7 @@ import { formatDate, formatEuro, formatKm, groupThousands, withArticle } from '.
 import { describeInterval } from './plan';
 import {
   adminFeminine,
+  capitalize,
   describeRecurrence,
   statusLabel,
   type AdminSchedule,
@@ -103,7 +105,7 @@ export interface ReportFuelTotal {
   count: number;
   litersCl: number;
   spentCents: number;
-  /** null se non ci sono ancora due pieni da confrontare. */
+  /** null se non c'è un tratto tra due pieni che dica qualcosa (P113). */
   consumption: Consumption | null;
   note: string | null;
 }
@@ -182,13 +184,14 @@ export function reportFuelTotals(
     .sort((a, b) => rank(a) - rank(b))
     .map((fuel) => {
       const own = entries.filter((e) => e.fuel === fuel);
+      const ownSegments = segments.filter((s) => s.fuel === fuel);
       return {
         fuel,
         count: own.length,
         litersCl: own.reduce((sum, e) => sum + e.litersCl, 0),
         spentCents: own.reduce((sum, e) => sum + e.totalCents, 0),
-        consumption: totalConsumption(segments.filter((s) => s.fuel === fuel)),
-        note: consumptionNote(vehicleFuel, fuel),
+        consumption: totalConsumption(ownSegments),
+        note: consumptionNote(vehicleFuel, entries, ownSegments),
       };
     });
 }
@@ -342,12 +345,13 @@ function fuelSection(fuel: ReportFuel, includeList: boolean): string {
   }
   const period =
     fuel.firstDate && fuel.lastDate ? `<p class="muted">${e(withArticle('Dal', fuel.firstDate))} ${e(withArticle('al', fuel.lastDate))}.</p>` : '';
+  const withGpl = fuel.totals.some((t) => t.fuel === 'gpl');
   const rows = fuel.totals.map((t): Cell[] => [
     text(FUEL_KIND_LABELS[t.fuel]),
     num(groupThousands(t.count)),
     num(formatLiters(t.litersCl)),
     num(formatEuro(t.spentCents)),
-    text(t.consumption ? formatConsumption(t.consumption) : 'Servono almeno due pieni', t.consumption ? 'nowrap' : 'muted'),
+    text(t.consumption ? formatConsumption(t.consumption) : capitalize(neededForConsumption(t.fuel, withGpl)), t.consumption ? 'nowrap' : 'muted'),
   ]);
   const footer: Cell[] | undefined =
     fuel.totals.length > 1

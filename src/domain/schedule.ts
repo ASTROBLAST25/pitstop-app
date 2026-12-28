@@ -385,7 +385,7 @@ export function insuranceRecurrenceOptions(current: string): { value: string; la
   return options;
 }
 
-function capitalize(text: string): string {
+export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
