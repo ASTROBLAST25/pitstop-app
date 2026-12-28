@@ -13,7 +13,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
 import { offerUndo } from '@/components/undo';
-import { StatusBadge } from '@/components/due-row';
+import { StatusBadge, TitleWithStatus } from '@/components/due-row';
 import { EditInHeader } from '@/components/header-buttons';
 import { ActionList, AppText, Button, Card, ListRow, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
@@ -168,16 +168,15 @@ export default function PlanScreen() {
       <Card>
         <View style={styles.titleRow}>
           <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} icon={plan.icon} size={48} />
-          <AppText variant="title" style={styles.flex}>
-            {plan.name}
-          </AppText>
+          <TitleWithStatus title={plan.name}>
+            {due ? (
+              <StatusBadge status={due.status} feminine={planFeminine(plan.serviceSlot)} dueToday={due.schedule.dueToday} />
+            ) : null}
+          </TitleWithStatus>
         </View>
         <AppText color={palette.textSecondary}>{`${categoryOf(plan.category).label} · ${describeInterval(plan)}`}</AppText>
         {due ? (
           <>
-            <View style={styles.statusRow}>
-              <StatusBadge status={due.status} feminine={planFeminine(plan.serviceSlot)} dueToday={due.schedule.dueToday} />
-            </View>
             <AppText>{explainPlan(due.schedule)}</AppText>
             <AppText variant="caption">{describeBase(due.schedule.base)}</AppText>
           </>
@@ -238,6 +237,4 @@ export default function PlanScreen() {
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  statusRow: { flexDirection: 'row', marginTop: SPACING.xs },
-  flex: { flex: 1 },
 });

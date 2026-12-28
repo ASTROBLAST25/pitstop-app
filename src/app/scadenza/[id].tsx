@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { offerUndo } from '@/components/undo';
-import { StatusBadge } from '@/components/due-row';
+import { StatusBadge, TitleWithStatus } from '@/components/due-row';
 import { EditInHeader } from '@/components/header-buttons';
 import { ActionList, AppText, Button, Card, Icon, Screen } from '@/components/ui';
 import { AdminBubble } from '@/components/visuals';
@@ -151,17 +151,14 @@ export default function DeadlineScreen() {
       <Card>
         <View style={styles.titleRow}>
           <AdminBubble type={d.type} size={48} />
-          <AppText variant="title" style={styles.flex}>
-            {deadlineTitle(d)}
-          </AppText>
+          <TitleWithStatus title={deadlineTitle(d)}>
+            {isOpen ? (
+              <StatusBadge status={schedule.status} feminine={adminFeminine(d.type)} dueToday={schedule.dueToday} />
+            ) : null}
+          </TitleWithStatus>
         </View>
         {isOpen ? (
-          <>
-            <View style={styles.statusRow}>
-              <StatusBadge status={schedule.status} feminine={adminFeminine(d.type)} dueToday={schedule.dueToday} />
-            </View>
-            <AppText>{afterStatusLabel(describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated, d.type))}</AppText>
-          </>
+          <AppText>{afterStatusLabel(describeAdmin(schedule, d.dueDate, loaded.today, d.isEstimated, d.type))}</AppText>
         ) : (
           <AppText color={palette.textSecondary}>{`${verb.past}: fa parte dello storico.`}</AppText>
         )}
@@ -246,7 +243,6 @@ export default function DeadlineScreen() {
 
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  statusRow: { flexDirection: 'row', marginTop: SPACING.xs },
   dataRow: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md, paddingVertical: 2 },
   value: { flexShrink: 1, textAlign: 'right' },
   historyRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 48 },

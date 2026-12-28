@@ -63,6 +63,18 @@ export function StatusBadge({ status, feminine, dueToday }: { status: DueStatus;
   );
 }
 
+/** In cima alla pagina di una voce: il nome e a destra l'etichetta (in `children`), sotto solo se non ci sta (P115). */
+export function TitleWithStatus({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <View style={styles.content}>
+      <AppText variant="title" style={styles.text}>
+        {title}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
 /** Il pallino dello stato (v1.1, P43): rosso, arancio, grigio o verde, come l'etichetta. */
 export function StatusDot({ status }: { status: DueStatus }) {
   const palette = usePalette();
