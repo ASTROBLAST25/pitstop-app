@@ -33,8 +33,8 @@ import {
   type AdminDeadline,
   type DoneDraft,
 } from '@/domain/deadline';
-import { formatDate, formatKm, groupThousands, withArticle } from '@/domain/format';
-import { CHECK_KM, conflictText } from '@/domain/odometer';
+import { formatDate, withArticle } from '@/domain/format';
+import { CHECK_KM, conflictText, suspiciousKmText } from '@/domain/odometer';
 import { isDeadlineJobCategory } from '@/domain/service';
 import { isTyreType, monthsText, proposeNextDue } from '@/domain/schedule';
 import { useAppState } from '@/state/app-state';
@@ -131,11 +131,10 @@ export default function MarkDoneScreen() {
           return;
         }
         if (check.suspicious) {
-          const { previous, kmPerDay } = check.suspicious;
           const proceed = await confirm(
             'Sei sicuro dei km?',
-            `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-            { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
+            suspiciousKmText(km.km, check.suspicious),
+            { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning', preferCancel: true },
           );
           if (!proceed) {
             setKmError(CHECK_KM);

@@ -15,7 +15,7 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AUTO_BACKUP_WARN_AFTER_FAILURES, isBackupOld } from '@/backup/auto';
 import { useBackupActivity } from '@/backup/service';
@@ -42,11 +42,16 @@ import { useVehicleDues } from '@/state/use-dues';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+/** Larghezza minima di «Intervento» e «Rifornimento» per stare affiancati, con le scritte normali. */
+const HALF_BUTTON = 130;
+
 export default function HomeScreen() {
   const db = useDb();
   const palette = usePalette();
   const { selectedVehicle, activeVehicles, vehicles, selectVehicle, dataVersion } = useAppState();
   const vehicleId = selectedVehicle?.id ?? null;
+  // Con le scritte molto grandi i due pulsanti vanno uno sotto l'altro.
+  const half = { flexGrow: 1, flexBasis: HALF_BUTTON * useWindowDimensions().fontScale };
   const { dues } = useVehicleDues(vehicleId);
   const [duesByVehicle, setDuesByVehicle] = useState<Record<string, { urgent: number; undated: number }>>({});
   const { permission, activate } = useNotificationPermission();
@@ -204,7 +209,7 @@ export default function HomeScreen() {
           style={styles.km}>
           <Icon name="speed" size={28} color={palette.primary} />
           <View style={styles.flex}>
-            <AppText variant="big">{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
+            <AppText variant="big" fit>{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
             {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato ${withArticle('del', dues.lastReadingDate)}`}</AppText> : null}
             {dues?.rate ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
           </View>
@@ -224,10 +229,10 @@ export default function HomeScreen() {
               <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
             </TourTarget>
             <View style={styles.buttons}>
-              <View style={styles.flex}>
+              <View style={half}>
                 <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
               </View>
-              <View style={styles.flex}>
+              <View style={half}>
                 <Button
                   label="Rifornimento"
                   icon="local_gas_station"
@@ -239,10 +244,10 @@ export default function HomeScreen() {
           </>
         ) : (
           <View style={styles.buttons}>
-            <View style={styles.flex}>
+            <View style={half}>
               <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
             </View>
-            <View style={styles.flex}>
+            <View style={half}>
               <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
             </View>
           </View>
@@ -406,6 +411,6 @@ const styles = StyleSheet.create({
   kmHint: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs, marginBottom: SPACING.xs },
   bold: { fontWeight: '600' },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  buttons: { flexDirection: 'row', gap: SPACING.sm },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   flex: { flex: 1 },
 });

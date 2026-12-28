@@ -11,7 +11,7 @@
 import { differenceInCalendarDays } from 'date-fns';
 
 import { fromIsoDate, type IsoDate } from './clock';
-import { groupThousands, withArticle } from './format';
+import { formatKm, groupThousands, withArticle } from './format';
 
 export type ReadingSource = 'iniziale' | 'manuale' | 'intervento' | 'rifornimento';
 
@@ -47,6 +47,11 @@ export function currentKm(readings: readonly Reading[]): { km: number; date: Iso
 
 /** Sotto il campo dei km dopo «Correggi»: la schermata torna lì (scroll-to-error.tsx). */
 export const CHECK_KM = 'Controlla i km.';
+
+/** «Sei sicuro dei km?»: i km scritti e quelli di prima, uguale in tutti i moduli. */
+export function suspiciousKmText(km: number, { previous, kmPerDay }: { previous: Reading; kmPerDay: number }): string {
+  return `Hai scritto ${formatKm(km)}, ma ${withArticle('il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`;
+}
 
 /** Dove si corregge il dato già salvato, secondo da dove viene. */
 const FIX_OLD: Record<ReadingSource, string> = {

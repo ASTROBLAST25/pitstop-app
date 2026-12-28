@@ -15,7 +15,7 @@
  */
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, SectionList, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { ConsumptionWarning } from '@/components/consumption-warning';
@@ -50,6 +50,9 @@ import { useAppState } from '@/state/app-state';
 import { takeFuelListTop } from '@/state/fuel-list-top';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+
+/** Da questo ingrandimento delle scritte le righe dell'elenco vanno a capo, con l'importo sotto. */
+const LARGE_TEXT = 1.3;
 
 /** Un anno dell'elenco: `data` è vuoto se l'anno è chiuso, `all` li ha sempre tutti. */
 type YearSection = FuelYearSection<FuelEntry> & { open: boolean; all: FuelEntry[] };
@@ -317,6 +320,8 @@ function FuelRow({
   note: string | null;
 }) {
   const palette = usePalette();
+  const large = useWindowDimensions().fontScale > LARGE_TEXT;
+  const lines = large ? undefined : 1;
   const title = `${FUEL_KIND_LABELS[item.fuel]} · ${formatLiters(item.litersCl)} · ${item.isFull ? 'pieno' : 'parziale'}`;
   const details = [formatDate(item.date), formatKm(item.km), item.station].filter(Boolean).join(' · ');
   const consumption = segment ? formatConsumption(segment) : null;
@@ -330,16 +335,16 @@ function FuelRow({
       style={[styles.row, { borderBottomColor: palette.border }]}>
       <FuelBubble fuel={item.fuel} />
       <View style={styles.rowText}>
-        <AppText numberOfLines={1}>{title}</AppText>
-        <AppText variant="caption" numberOfLines={1}>
+        <AppText numberOfLines={lines}>{title}</AppText>
+        <AppText variant="caption" numberOfLines={lines}>
           {details}
         </AppText>
         {consumption ? (
-          <AppText variant="caption" color={palette.text} numberOfLines={1}>
+          <AppText variant="caption" color={palette.text} numberOfLines={lines}>
             {consumption}
           </AppText>
         ) : noConsumption ? (
-          <AppText variant="caption" numberOfLines={1}>
+          <AppText variant="caption" numberOfLines={lines}>
             {noConsumption}
           </AppText>
         ) : null}
@@ -348,13 +353,20 @@ function FuelRow({
             {`Nota: ${note}`}
           </AppText>
         ) : null}
+        {large ? (
+          <AppText variant="label" color={palette.text}>
+            {`${formatEuro(item.totalCents)} · ${price}`}
+          </AppText>
+        ) : null}
       </View>
-      <View style={styles.rowRight}>
-        <AppText variant="label" color={palette.text}>
-          {formatEuro(item.totalCents)}
-        </AppText>
-        <AppText variant="caption">{price}</AppText>
-      </View>
+      {large ? null : (
+        <View style={styles.rowRight}>
+          <AppText variant="label" color={palette.text}>
+            {formatEuro(item.totalCents)}
+          </AppText>
+          <AppText variant="caption">{price}</AppText>
+        </View>
+      )}
     </Pressable>
   );
 }

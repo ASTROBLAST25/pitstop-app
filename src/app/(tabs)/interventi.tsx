@@ -7,7 +7,7 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { FilterChips, PeriodDialog, ResultsBar, SearchBox } from '@/components/list-filters';
@@ -81,11 +81,18 @@ export default function InterventionsScreen() {
   const sections = groupByYear(filtered);
   const filtering = serviceFiltersActive(active);
   const set = (change: Partial<ServiceFilters>) => setFilters((f) => ({ ...f, ...change }));
+  // Scelto un filtro si guardano i risultati: la tastiera della ricerca li coprirebbe.
+  const pick = (change: Partial<ServiceFilters>) => {
+    Keyboard.dismiss();
+    set(change);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <SectionList
         {...addButton.listProps}
+        // Con la tastiera della ricerca aperta vale già il primo tocco.
+        keyboardShouldPersistTaps="handled"
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
@@ -102,25 +109,28 @@ export default function InterventionsScreen() {
                 label="Anno o periodo"
                 options={years.map((y) => ({ value: y, label: y }))}
                 value={active.year}
-                onChange={(year) => set({ year, period: null })}
+                onChange={(year) => pick({ year, period: null })}
                 allLabel="Tutti gli anni"
                 extra={{
                   label: active.period ? periodLabel(active.period) : 'Periodo…',
                   selected: active.period !== null,
-                  onPress: () => setPeriodOpen(true),
+                  onPress: () => {
+                    Keyboard.dismiss();
+                    setPeriodOpen(true);
+                  },
                 }}
               />
               <FilterChips
                 label="Gruppo"
                 options={categories.map((c) => ({ value: c, label: categoryOf(c).label }))}
                 value={active.category}
-                onChange={(category) => set({ category })}
+                onChange={(category) => pick({ category })}
                 allLabel="Tutti"
               />
               {filtering ? (
                 <ResultsBar
                   text={countAndCost(filtered)}
-                  onClear={() => setFilters(NO_SERVICE_FILTERS)}
+                  onClear={() => pick(NO_SERVICE_FILTERS)}
                 />
               ) : null}
             </View>

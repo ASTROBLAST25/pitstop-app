@@ -30,7 +30,7 @@ import {
 } from '@/db/services';
 import { today } from '@/domain/clock';
 import { DOCUMENT_MIME, MAX_DOCUMENTS, storedDocumentKind } from '@/domain/documents';
-import { formatKm, groupThousands, parseIntegerInput, withArticle } from '@/domain/format';
+import { formatKm, parseIntegerInput, withArticle } from '@/domain/format';
 import {
   buildJobList,
   selectionForPlan,
@@ -50,7 +50,7 @@ import {
   type JobSelection,
   type OpenTyreDeadline,
 } from '@/domain/jobs';
-import { CHECK_KM, conflictText } from '@/domain/odometer';
+import { CHECK_KM, conflictText, suspiciousKmText } from '@/domain/odometer';
 import { EMPTY_REMINDER, reminderTargets, validateReminders, type ReminderDraft } from '@/domain/reminder';
 import { isTyreType } from '@/domain/schedule';
 import {
@@ -450,11 +450,10 @@ export function ServiceForm(props: Props) {
         return;
       }
       if (check.suspicious) {
-        const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
+          suspiciousKmText(input.km, check.suspicious),
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning', preferCancel: true },
         );
         if (!proceed) {
           setErrors({ kmText: CHECK_KM });

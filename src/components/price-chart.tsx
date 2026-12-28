@@ -6,7 +6,7 @@
  * Toccando il grafico si sceglie il punto più vicino; con TalkBack si scorre con su e giù.
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { AppText } from '@/components/ui';
 import type { IsoDate } from '@/domain/clock';
@@ -14,9 +14,11 @@ import { priceRange, type PricePoint } from '@/domain/fuel';
 import { daysBetween } from '@/domain/schedule';
 import { usePalette } from '@/theme/use-palette';
 
-const HEIGHT = 180;
+const PLOT_HEIGHT = 160;
+/** Spazi per le scritte con la grandezza normale: crescono con quella scelta nel telefono. */
 const LABEL_WIDTH = 44;
 const AXIS_HEIGHT = 20;
+const TICK_HEIGHT = 18;
 const DOT = 8;
 const DOT_SELECTED = 14;
 /** Spazio ai lati, perché i punti alle estremità non escano. */
@@ -67,8 +69,14 @@ export function ValueChart({
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
-  const plotWidth = Math.max(0, width - LABEL_WIDTH);
-  const plotHeight = HEIGHT - AXIS_HEIGHT;
+  const scale = Math.max(1, useWindowDimensions().fontScale);
+  const labelWidth = LABEL_WIDTH * scale;
+  const axisHeight = AXIS_HEIGHT * scale;
+  const tickHeight = TICK_HEIGHT * scale;
+  // Mezza scritta sopra e sotto: il primo e l'ultimo valore non escono dal grafico.
+  const insetY = Math.max(INSET, tickHeight / 2);
+  const plotWidth = Math.max(0, width - labelWidth);
+  const plotHeight = PLOT_HEIGHT + 2 * (insetY - INSET);
 
   const { lo, hi } = range;
   const ticks = [hi, (hi + lo) / 2, lo].map((v) => Math.round(v));
@@ -77,7 +85,7 @@ export function ValueChart({
   const span = points.length > 0 ? daysBetween(first, points[points.length - 1].date) : 0;
   const xOf = (date: string) =>
     span === 0 ? plotWidth / 2 : INSET + (daysBetween(first, date) / span) * (plotWidth - 2 * INSET);
-  const yOf = (value: number) => INSET + ((hi - value) / (hi - lo)) * (plotHeight - 2 * INSET);
+  const yOf = (value: number) => insetY + ((hi - value) / (hi - lo)) * (plotHeight - 2 * insetY);
   const xy = points.map((p) => ({ id: p.id, x: xOf(p.date), y: yOf(p.value) }));
 
   const selectedIndex = points.findIndex((p) => p.id === selectedId);
@@ -97,19 +105,19 @@ export function ValueChart({
   };
 
   return (
-    <View onLayout={onLayout} style={{ height: HEIGHT }}>
+    <View onLayout={onLayout} style={{ height: plotHeight + axisHeight }}>
       {width > 0 && points.length > 0 ? (
         <>
           {/* Righe orizzontali con il valore, poco visibili. */}
           {ticks.map((t) => (
-            <View key={t} style={[styles.tick, { top: yOf(t) - 8 }]}>
-              <AppText variant="caption" style={styles.tickLabel}>
+            <View key={t} style={[styles.tick, { top: yOf(t) - tickHeight / 2, height: tickHeight }]}>
+              <AppText variant="caption" style={[styles.tickLabel, { width: labelWidth }]}>
                 {formatTick(t)}
               </AppText>
               <View style={[styles.grid, { backgroundColor: palette.border }]} />
             </View>
           ))}
-          <View style={[styles.plot, { left: LABEL_WIDTH, width: plotWidth, height: plotHeight }]}>
+          <View style={[styles.plot, { left: labelWidth, width: plotWidth, height: plotHeight }]}>
             {xy.slice(1).map((b, i) => {
               const a = xy[i];
               const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -160,7 +168,7 @@ export function ValueChart({
               style={StyleSheet.absoluteFill}
             />
           </View>
-          <View style={[styles.axis, { left: LABEL_WIDTH, top: plotHeight }]}>
+          <View style={[styles.axis, { left: labelWidth, top: plotHeight, height: axisHeight }]}>
             <AppText variant="caption">{monthLabel(first)}</AppText>
             {span > 0 ? <AppText variant="caption">{monthLabel(points[points.length - 1].date)}</AppText> : null}
           </View>
@@ -171,11 +179,11 @@ export function ValueChart({
 }
 
 const styles = StyleSheet.create({
-  tick: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', height: 16 },
-  tickLabel: { width: LABEL_WIDTH, fontSize: 11 },
+  tick: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  tickLabel: { fontSize: 11 },
   grid: { flex: 1, height: StyleSheet.hairlineWidth },
   plot: { position: 'absolute', top: 0 },
   line: { position: 'absolute', height: 2, borderRadius: 1 },
   dot: { position: 'absolute', borderWidth: 2 },
-  axis: { position: 'absolute', right: 0, height: AXIS_HEIGHT, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  axis: { position: 'absolute', right: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
 });

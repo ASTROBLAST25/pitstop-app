@@ -5,15 +5,25 @@
  * parte anche il controllo giornaliero di una versione nuova su GitHub (P59).
  */
 import { Tabs } from 'expo-router/js-tabs';
+import { useWindowDimensions, type ColorValue } from 'react-native';
 
 import { SettingsButton, VehicleSelectorButton } from '@/components/header-buttons';
-import { Icon } from '@/components/ui';
+import { Icon, type IconName } from '@/components/ui';
 import { useUpdateCheckAtStartup } from '@/state/update-check';
 import { useWhatsNewAtStartup } from '@/state/whats-new';
 import { usePalette } from '@/theme/use-palette';
 
+/** La barra in basso ha un'altezza fissa e cinque nomi: oltre questo ingrandimento si taglierebbero. */
+const MAX_TAB_SCALE = 1.1;
+
 export default function TabsLayout() {
   const palette = usePalette();
+  // Quanto rimpicciolire prima che il telefono ingrandisca: 1 con le scritte normali.
+  const shrink = Math.min(1, MAX_TAB_SCALE / useWindowDimensions().fontScale);
+  const tabIcon = (name: IconName) =>
+    function TabIcon({ color }: { color: ColorValue }) {
+      return <Icon name={name} size={22 * shrink} color={color} />;
+    };
   useWhatsNewAtStartup();
   useUpdateCheckAtStartup();
   return (
@@ -26,19 +36,20 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: palette.surface, borderTopColor: palette.border },
         tabBarActiveTintColor: palette.primary,
         tabBarInactiveTintColor: palette.muted,
+        tabBarLabelStyle: { fontSize: 10 * shrink },
         sceneStyle: { backgroundColor: palette.background },
       }}>
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <Icon name="home" color={color} /> }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home') }} />
       <Tabs.Screen
         name="interventi"
-        options={{ title: 'Interventi', tabBarIcon: ({ color }) => <Icon name="build" color={color} /> }}
+        options={{ title: 'Interventi', tabBarIcon: tabIcon('build') }}
       />
-      <Tabs.Screen name="scadenze" options={{ title: 'Scadenze', tabBarIcon: ({ color }) => <Icon name="event" color={color} /> }} />
+      <Tabs.Screen name="scadenze" options={{ title: 'Scadenze', tabBarIcon: tabIcon('event') }} />
       <Tabs.Screen
         name="rifornimenti"
-        options={{ title: 'Rifornimenti', tabBarIcon: ({ color }) => <Icon name="local_gas_station" color={color} /> }}
+        options={{ title: 'Rifornimenti', tabBarIcon: tabIcon('local_gas_station') }}
       />
-      <Tabs.Screen name="costi" options={{ title: 'Costi', tabBarIcon: ({ color }) => <Icon name="bar_chart" color={color} /> }} />
+      <Tabs.Screen name="costi" options={{ title: 'Costi', tabBarIcon: tabIcon('bar_chart') }} />
     </Tabs>
   );
 }

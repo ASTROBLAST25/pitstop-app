@@ -15,8 +15,8 @@ import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { addManualReading, checkNewReading, listReadings, type StoredReading } from '@/db/odometer';
 import { useDb } from '@/db/provider';
 import { today, type IsoDate } from '@/domain/clock';
-import { formatKm, groupThousands, parseIntegerInput, withArticle } from '@/domain/format';
-import { conflictText, sortReadings } from '@/domain/odometer';
+import { formatKm, parseIntegerInput, withArticle } from '@/domain/format';
+import { CHECK_KM, conflictText, sortReadings, suspiciousKmText } from '@/domain/odometer';
 import { readingsToCheck } from '@/domain/odometer-history';
 import { describeRate, kmContextFrom } from '@/domain/schedule';
 import { MAX_KM } from '@/domain/vehicle';
@@ -89,13 +89,15 @@ export default function UpdateKmScreen() {
         return;
       }
       if (check.suspicious) {
-        const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `${withArticle('Il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
-          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning' },
+          suspiciousKmText(value, check.suspicious),
+          { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning', preferCancel: true },
         );
-        if (!proceed) return;
+        if (!proceed) {
+          setError(CHECK_KM);
+          return;
+        }
       }
       await addManualReading(db, selectedVehicle.id, { date, km: value, confirmed: check.suspicious !== null });
       await refresh();

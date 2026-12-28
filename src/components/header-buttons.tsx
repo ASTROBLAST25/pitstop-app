@@ -3,7 +3,7 @@
  * matita «Modifica» nelle pagine di dettaglio (22/12/2026).
  */
 import { router, Stack, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAppState } from '@/state/app-state';
 import { SPACING } from '@/theme/colors';
@@ -15,13 +15,15 @@ import { VehicleAvatar } from './vehicle-photo';
 export function VehicleSelectorButton() {
   const { selectedVehicle } = useAppState();
   const palette = usePalette();
+  const { width, fontScale } = useWindowDimensions();
   const label = selectedVehicle ? selectedVehicle.name : 'Nessuna auto';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Auto selezionata: ${label}. Tocca per cambiare.`}
       onPress={() => router.push('/selettore-veicolo')}
-      style={styles.selector}>
+      // Tutta la larghezza tranne i margini e l'icona delle Impostazioni.
+      style={[styles.selector, { maxWidth: width - 22 * fontScale - 4 * SPACING.lg }]}>
       {selectedVehicle ? <VehicleAvatar photoFile={selectedVehicle.photoFile} size={32} /> : null}
       <View style={styles.selectorText}>
         <AppText variant="subtitle" numberOfLines={1}>
@@ -73,7 +75,7 @@ function EditButton({ href }: { href: Href }) {
 
 const styles = StyleSheet.create({
   edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  selector: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, maxWidth: 260 },
+  selector: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   selectorText: { flexShrink: 1, marginLeft: SPACING.xs },
   settings: { paddingHorizontal: SPACING.lg },
 });

@@ -1,7 +1,7 @@
 /**
  * Test: validazione del veicolo e coerenza delle letture km (SPEC.md §5.3, §7.1, CA-20).
  */
-import { checkReading, conflictText, currentKm, type Reading } from '../odometer';
+import { checkReading, conflictText, currentKm, suspiciousKmText, type Reading } from '../odometer';
 import { normalizePlate, validateVehicleDraft, type VehicleDraft } from '../vehicle';
 
 const TODAY = '2026-12-07';
@@ -167,4 +167,11 @@ describe('letture km', () => {
     const result = checkReading(readings, { id: 'c', date: '2026-12-01', km: 192500 }, TODAY);
     expect(result.ok).toBe(true);
   });
+});
+
+test('«Sei sicuro dei km?» ripete i km scritti e quelli di prima', () => {
+  const previous: Reading = { id: 'a', date: '2026-12-15', km: 59432 };
+  expect(suspiciousKmText(99432, { previous, kmPerDay: 3076.9 })).toBe(
+    'Hai scritto 99.432 km, ma il 15/12/2026 risultavano 59.432 km: sarebbero 3.077 km al giorno. Controlla di non aver scritto una cifra in più.',
+  );
 });

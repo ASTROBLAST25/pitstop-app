@@ -34,8 +34,8 @@ import {
   type FuelField,
   type FuelKind,
 } from '@/domain/fuel';
-import { formatEuro, formatKm, groupThousands, parseEuroInput, withArticle } from '@/domain/format';
-import { CHECK_KM, conflictText } from '@/domain/odometer';
+import { formatEuro, formatKm, parseEuroInput, withArticle } from '@/domain/format';
+import { CHECK_KM, conflictText, suspiciousKmText } from '@/domain/odometer';
 import { filterWorkshopSuggestions } from '@/domain/service';
 import type { FuelType } from '@/domain/vehicle';
 import { RADIUS, SPACING } from '@/theme/colors';
@@ -153,10 +153,9 @@ export function FuelForm(props: Props) {
         return;
       }
       if (check.suspicious) {
-        const { previous, kmPerDay } = check.suspicious;
         const proceed = await confirm(
           'Sei sicuro dei km?',
-          `Hai scritto ${formatKm(input.km)}, ma ${withArticle('il', previous.date)} risultavano ${formatKm(previous.km)}: sarebbero ${groupThousands(Math.round(kmPerDay))} km al giorno. Controlla di non aver scritto una cifra in più.`,
+          suspiciousKmText(input.km, check.suspicious),
           { confirmLabel: 'Sì, sono giusti', cancelLabel: 'Correggi', tone: 'warning', preferCancel: true },
         );
         if (!proceed) {

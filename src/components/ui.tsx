@@ -70,17 +70,23 @@ export function AppText({
   color,
   style,
   numberOfLines,
+  fit = false,
 }: {
   children: ReactNode;
   variant?: TextVariant;
   color?: string;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** Su una riga sola: se non ci sta (scritte molto grandi) si rimpicciolisce. */
+  fit?: boolean;
 }) {
   const palette = usePalette();
   const defaultColor = variant === 'caption' || variant === 'label' ? palette.textSecondary : palette.text;
   return (
-    <Text numberOfLines={numberOfLines} style={[textStyles[variant], { color: color ?? defaultColor }, style]}>
+    <Text
+      numberOfLines={fit ? 1 : numberOfLines}
+      adjustsFontSizeToFit={fit}
+      style={[textStyles[variant], { color: color ?? defaultColor }, style]}>
       {unbrokenUnits(children)}
     </Text>
   );
