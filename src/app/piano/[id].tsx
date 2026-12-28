@@ -12,6 +12,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
+import { offerUndo } from '@/components/undo';
 import { StatusBadge } from '@/components/due-row';
 import { EditInHeader } from '@/components/header-buttons';
 import { ActionList, AppText, Button, Card, ListRow, Screen } from '@/components/ui';
@@ -27,6 +28,7 @@ import {
   type PlanWithLastService,
 } from '@/db/plans';
 import { useDb } from '@/db/provider';
+import { takeSnapshot } from '@/db/undo';
 import { today, type IsoDate } from '@/domain/clock';
 import { formatDate, formatKm } from '@/domain/format';
 import { partLifeTexts } from '@/domain/part-life';
@@ -144,12 +146,14 @@ export default function PlanScreen() {
   const remove = async () => {
     const ok = await confirm(
       'Eliminare la scadenza?',
-      `La scadenza «${plan.name}» verrà eliminata. Gli interventi restano, perdono solo il collegamento a questa scadenza. L'operazione non si può annullare.`,
+      `La scadenza «${plan.name}» verrà eliminata. Gli interventi restano, perdono solo il collegamento a questa scadenza.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
     try {
+      const snapshot = await takeSnapshot(db, 'piano', plan.id);
       await deletePlan(db, plan.id);
+      offerUndo(db, 'Scadenza eliminata', snapshot, refresh);
       await refresh();
       allowExit();
       router.back();

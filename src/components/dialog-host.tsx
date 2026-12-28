@@ -5,15 +5,17 @@
  * in un cerchio colorato (cestino rosso per eliminare, avviso rosso per gli errori, giallo per
  * "controlla", spunta verde per "fatto"), poi titolo, testo e i pulsanti a pillola in basso a
  * destra. Compare con una breve animazione; toccare fuori o "Indietro" vale come Annulla (o OK).
+ * Per le eliminazioni più pesanti (l'auto) la conferma resta grigia qualche secondo (P110).
  *
  * Avviso piccolo: una striscia in basso con la spunta verde, sopra la barra delle schede; sparisce
- * da sola dopo 3,5 secondi o toccandola.
+ * da sola dopo 3,5 secondi o toccandola. Con «Annulla» ha un pulsante e una linea che si accorcia
+ * per gli 8 secondi a disposizione (P110).
  *
  * App bloccata (impronta): niente finestre né avvisi sopra la schermata di blocco; le domande aperte
  * si chiudono come «Annulla», i messaggi con il solo "OK" aspettano lo sblocco.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLock } from '@/security/lock';
@@ -24,6 +26,7 @@ import {
   answerDialog,
   cancelConfirmations,
   dismissToast,
+  undoFromToast,
   getDialogState,
   subscribeDialogs,
   type DialogRequest,
@@ -33,6 +36,8 @@ import {
 import { AppText, Icon } from './ui';
 
 const TOAST_MS = 3500;
+/** Con «Annulla» c'è più tempo (P110). */
+const UNDO_TOAST_MS = 8000;
 
 export function DialogHost() {
   const state = useSyncExternalStore(subscribeDialogs, getDialogState, getDialogState);
@@ -88,6 +93,14 @@ function Dialog({ request }: { request: DialogRequest }) {
   }, [appear]);
 
   const answer = (confirmed: boolean) => answerDialog(request.id, confirmed);
+  // Conto alla rovescia prima di poter confermare: dà il tempo di pensarci.
+  const [wait, setWait] = useState(request.waitSeconds ?? 0);
+  const waiting = wait > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setWait((seconds) => seconds - 1), 1000);
+    return () => clearInterval(timer);
+  }, [waiting]);
   const isMessage = request.confirmLabel === null;
   const confirmColor = request.destructive ? palette.danger : palette.primary;
   const confirmText = request.destructive ? palette.onDanger : palette.onPrimary;
@@ -135,10 +148,13 @@ function Dialog({ request }: { request: DialogRequest }) {
               <>
                 <PillButton label={request.cancelLabel ?? 'Annulla'} color={palette.primary} textColor={palette.primary} onPress={() => answer(false)} />
                 <PillButton
-                  label={request.confirmLabel as string}
-                  color={confirmColor}
-                  textColor={confirmText}
+                  label={waiting ? `${request.confirmLabel} (${wait})` : (request.confirmLabel as string)}
+                  color={waiting ? palette.surfaceAlt : confirmColor}
+                  textColor={waiting ? palette.textSecondary : confirmText}
                   filled
+                  disabled={waiting}
+                  // Larghezza fissa: quando sparisce il numero i pulsanti non si spostano.
+                  wide={request.waitSeconds !== undefined}
                   onPress={() => answer(true)}
                 />
               </>
@@ -155,22 +171,29 @@ function PillButton({
   color,
   textColor,
   filled = false,
+  disabled = false,
+  wide = false,
   onPress,
 }: {
   label: string;
   color: string;
   textColor: string;
   filled?: boolean;
+  disabled?: boolean;
+  wide?: boolean;
   onPress: () => void;
 }) {
   const palette = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       android_ripple={{ color: palette.surfaceAlt, borderless: false }}
       style={({ pressed }) => [
         styles.pill,
+        wide && styles.widePill,
         { backgroundColor: filled ? color : 'transparent', opacity: pressed ? 0.85 : 1 },
       ]}>
       <Text style={[styles.pillLabel, { color: textColor }]}>{label}</Text>
@@ -182,14 +205,21 @@ function Toast({ toast }: { toast: ToastRequest }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const [appear] = useState(() => new Animated.Value(0));
+  const [timeLeft] = useState(() => new Animated.Value(1));
+  const hasUndo = toast.undo !== undefined;
+
+  useEffect(() => {
+    if (!hasUndo) return;
+    Animated.timing(timeLeft, { toValue: 0, duration: UNDO_TOAST_MS, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [timeLeft, hasUndo]);
 
   useEffect(() => {
     Animated.timing(appear, { toValue: 1, duration: 200, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
       Animated.timing(appear, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => dismissToast(toast.id));
-    }, TOAST_MS);
+    }, toast.undo ? UNDO_TOAST_MS : TOAST_MS);
     return () => clearTimeout(timer);
-  }, [appear, toast.id]);
+  }, [appear, toast.id, toast.undo]);
 
   return (
     <Animated.View
@@ -197,20 +227,37 @@ function Toast({ toast }: { toast: ToastRequest }) {
       style={[
         styles.toastWrap,
         {
-          bottom: insets.bottom + 88,
+          // Con «Annulla» più in alto: sta 8 secondi e non deve coprire il pulsante «+» degli elenchi.
+          bottom: insets.bottom + (toast.undo ? 144 : 88),
           opacity: appear,
           transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
         },
       ]}>
       <Pressable
+        // Con «Annulla» il riquadro non raggruppa i figli: TalkBack deve arrivare al pulsante.
+        accessible={!toast.undo}
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        onPress={() => dismissToast(toast.id)}
-        style={[styles.toast, { backgroundColor: palette.text }]}>
+        onPress={toast.undo ? undefined : () => dismissToast(toast.id)}
+        style={[styles.toast, { backgroundColor: palette.text }, toast.undo && styles.undoToast]}>
         <Icon name="check_circle" size={22} color={palette.success} />
         <AppText style={styles.toastText} color={palette.background}>
           {toast.message}
         </AppText>
+        {toast.undo ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => undoFromToast(toast.id)}
+            style={({ pressed }) => [styles.pill, { backgroundColor: palette.primary, opacity: pressed ? 0.85 : 1 }]}>
+            <Text style={[styles.pillLabel, styles.undoLabel, { color: palette.onPrimary }]}>Annulla</Text>
+          </Pressable>
+        ) : null}
+        {toast.undo ? (
+          <Animated.View
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.timeBar, { backgroundColor: palette.primary, transform: [{ scaleX: timeLeft }] }]}
+          />
+        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -248,6 +295,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  widePill: { minWidth: 128 },
   pillLabel: { fontSize: 16, fontWeight: '600' },
   toastWrap: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, alignItems: 'center' },
   toast: {
@@ -261,4 +309,8 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   toastText: { flexShrink: 1 },
+  // Angoli meno tondi: la linea del tempo sta dritta sul bordo in basso.
+  undoToast: { borderRadius: RADIUS.md, overflow: 'hidden', paddingVertical: SPACING.sm, paddingRight: SPACING.sm },
+  undoLabel: { textTransform: 'uppercase' },
+  timeBar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, transformOrigin: 'left' },
 });

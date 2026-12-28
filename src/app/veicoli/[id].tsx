@@ -8,10 +8,12 @@ import { View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
 import { AppText, Button, Card, Screen } from '@/components/ui';
+import { offerUndo } from '@/components/undo';
 import { VehicleForm } from '@/components/vehicle-form';
 import { VehiclePhotoCard } from '@/components/vehicle-photo';
 import { getCurrentKm } from '@/db/odometer';
 import { useDb } from '@/db/provider';
+import { takeSnapshot } from '@/db/undo';
 import {
   deleteVehicle,
   getDeletionSummary,
@@ -22,7 +24,6 @@ import {
 import type { IsoDate } from '@/domain/clock';
 import type { Vehicle } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
-import { deletePhotoFiles } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { allowExit } from '@/components/unsaved';
@@ -37,7 +38,7 @@ export default function EditVehicleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
   const palette = usePalette();
-  const { refresh } = useAppState();
+  const { refresh, selectVehicle, selectedVehicle } = useAppState();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -101,15 +102,19 @@ export default function EditVehicleScreen() {
       ];
       const ok = await confirm(
         "Eliminare l'auto?",
-        `Verrà eliminata «${vehicle.name}» con tutti i suoi dati: ${parts.join(', ')}. L'operazione non si può annullare.\n\nSe l'hai venduta, puoi invece archiviarla e conservare lo storico.`,
-        { confirmLabel: 'Elimina', destructive: true },
+        `Verrà eliminata «${vehicle.name}» con tutti i suoi dati: ${parts.join(', ')}.\n\nSe l'hai venduta, puoi invece archiviarla e conservare lo storico.`,
+        // Si perde tutto lo storico: qualche secondo per pensarci.
+        { confirmLabel: 'Elimina', destructive: true, waitSeconds: 3 },
       );
       if (!ok) return;
-      const files = await deleteVehicle(db, vehicle.id);
-      deletePhotoFiles(files);
+      // Se era l'auto scelta, con «Annulla» torna anche a esserlo.
+      const wasSelected = selectedVehicle?.id === vehicle.id;
+      const snapshot = await takeSnapshot(db, 'auto', vehicle.id);
+      await deleteVehicle(db, vehicle.id);
       await refresh();
       allowExit();
       router.back();
+      offerUndo(db, 'Auto eliminata', snapshot, wasSelected ? () => selectVehicle(vehicle.id) : refresh);
     } catch (error) {
       notify('Eliminazione non riuscita', error instanceof Error ? error.message : String(error));
     }

@@ -5,9 +5,11 @@
  * il triangolino giallo e il motivo.
  */
 import { confirm, notify } from '@/components/confirm';
+import { offerUndo } from '@/components/undo';
 import { Icon, ListRow, type IconName } from '@/components/ui';
 import type { Db } from '@/db/database';
 import { deleteManualReading, type StoredReading } from '@/db/odometer';
+import { takeSnapshot } from '@/db/undo';
 import { formatDate, formatKm, withArticle } from '@/domain/format';
 import type { ReadingSource } from '@/domain/odometer';
 import { usePalette } from '@/theme/use-palette';
@@ -43,7 +45,9 @@ export async function removeReading(db: Db, reading: StoredReading, refresh: () 
   );
   if (!ok) return;
   try {
+    const snapshot = await takeSnapshot(db, 'lettura', reading.id);
     await deleteManualReading(db, reading.id);
+    offerUndo(db, 'Lettura eliminata', snapshot, refresh);
     await refresh();
   } catch (e) {
     notify('Eliminazione non riuscita', e instanceof Error ? e.message : String(e));

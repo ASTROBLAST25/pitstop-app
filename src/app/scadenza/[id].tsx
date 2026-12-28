@@ -12,12 +12,14 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
+import { offerUndo } from '@/components/undo';
 import { StatusBadge } from '@/components/due-row';
 import { EditInHeader } from '@/components/header-buttons';
 import { ActionList, AppText, Button, Card, Icon, Screen } from '@/components/ui';
 import { AdminBubble } from '@/components/visuals';
 import { deleteDeadline, getDeadline, listDeadlineHistory, setDeadlineDueDate } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
+import { takeSnapshot } from '@/db/undo';
 import { deadlineCalendarEvent } from '@/domain/calendar';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
@@ -115,17 +117,19 @@ export default function DeadlineScreen() {
     const ok = isOpen
       ? await confirm(
           'Eliminare la scadenza?',
-          `«${deadlineTitle(d)}» verrà eliminata. Lo storico dei pagamenti già fatti resta. L'operazione non si può annullare.`,
+          `«${deadlineTitle(d)}» verrà eliminata. Lo storico dei pagamenti già fatti resta.`,
           { confirmLabel: 'Elimina', destructive: true },
         )
       : await confirm(
           'Eliminare dallo storico?',
-          `Si toglie dallo storico e dai costi: ${deadlineTitle(d)}, ${paymentText}. L'operazione non si può annullare.`,
+          `Si toglie dallo storico e dai costi: ${deadlineTitle(d)}, ${paymentText}.`,
           { confirmLabel: 'Elimina', destructive: true },
         );
     if (!ok) return;
     try {
+      const snapshot = await takeSnapshot(db, 'scadenza', d.id);
       await deleteDeadline(db, d.id);
+      offerUndo(db, isOpen ? 'Scadenza eliminata' : 'Eliminato dallo storico', snapshot, refresh);
       await refresh();
       allowExit();
       router.back();

@@ -31,12 +31,22 @@ export interface DialogRequest {
   cancelLabel?: string;
   /** In evidenza il pulsante che annulla (es. «Resta»): l'altro farebbe perdere qualcosa. */
   preferCancel?: boolean;
+  /** Secondi in cui il pulsante di conferma resta grigio, con il conto alla rovescia. */
+  waitSeconds?: number;
   resolve: (confirmed: boolean) => void;
 }
 
 export interface ToastRequest {
   id: number;
   message: string;
+  /** Avviso con «Annulla» (P110): viene chiamata una sola delle due. */
+  undo?: UndoActions;
+}
+
+export interface UndoActions {
+  onUndo: () => void;
+  /** L'avviso se n'è andato senza «Annulla»: tempo scaduto o sostituito da un altro avviso. */
+  onExpire?: () => void;
 }
 
 export interface DialogState {
@@ -86,7 +96,24 @@ export function cancelConfirmations(): void {
 }
 
 export function dismissToast(id: number): void {
-  if (state.toast?.id === id) setState({ ...state, toast: null });
+  const current = state.toast;
+  if (current?.id !== id) return;
+  setState({ ...state, toast: null });
+  current.undo?.onExpire?.();
+}
+
+/** «Annulla» toccato nell'avviso. */
+export function undoFromToast(id: number): void {
+  const current = state.toast;
+  if (current?.id !== id) return;
+  setState({ ...state, toast: null });
+  current.undo?.onUndo();
+}
+
+function showToast(next: Omit<ToastRequest, 'id'>): void {
+  const previous = state.toast;
+  setState({ ...state, toast: { id: nextId++, ...next } });
+  previous?.undo?.onExpire?.();
 }
 
 function push(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
@@ -105,6 +132,7 @@ export function confirm(
     tone?: 'warning';
     icon?: IconName;
     preferCancel?: boolean;
+    waitSeconds?: number;
   } = {},
 ): Promise<boolean> {
   const destructive = options.destructive ?? false;
@@ -118,6 +146,7 @@ export function confirm(
     confirmLabel: options.confirmLabel ?? 'Conferma',
     cancelLabel: options.cancelLabel,
     preferCancel: options.preferCancel,
+    waitSeconds: options.waitSeconds,
     destructive,
   });
 }
@@ -155,5 +184,10 @@ export function notifyCheckData(...errors: (string | null | undefined)[]): void 
 
 /** Avviso piccolo in basso, con la spunta, che sparisce da solo dopo qualche secondo. */
 export function toast(message: string): void {
-  setState({ ...state, toast: { id: nextId++, message } });
+  showToast({ message });
+}
+
+/** Avviso in basso con «Annulla», dopo un'eliminazione. */
+export function undoToast(message: string, undo: UndoActions): void {
+  showToast({ message, undo });
 }

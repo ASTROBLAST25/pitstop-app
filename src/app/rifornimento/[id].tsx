@@ -8,11 +8,13 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
+import { offerUndo } from '@/components/undo';
 import { EditInHeader } from '@/components/header-buttons';
 import { AppText, Button, Card, Screen } from '@/components/ui';
 import { FuelBubble } from '@/components/visuals';
 import { deleteFuelEntry, getFuelEntry, listFuelEntries } from '@/db/fuel';
 import { useDb } from '@/db/provider';
+import { takeSnapshot } from '@/db/undo';
 import { formatDate, formatEuro, formatKm, withArticle } from '@/domain/format';
 import {
   consumptionSegments,
@@ -73,12 +75,14 @@ export default function FuelEntryScreen() {
   const remove = async () => {
     const ok = await confirm(
       'Eliminare il rifornimento?',
-      `Il rifornimento ${withArticle('del', entry.date)} verrà eliminato, insieme alla sua lettura dei km. L'operazione non si può annullare.`,
+      `Il rifornimento ${withArticle('del', entry.date)} verrà eliminato, insieme alla sua lettura dei km.`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
     try {
+      const snapshot = await takeSnapshot(db, 'rifornimento', entry.id);
       await deleteFuelEntry(db, entry.id);
+      offerUndo(db, 'Rifornimento eliminato', snapshot, refresh);
       await refresh();
       router.back();
     } catch (error) {

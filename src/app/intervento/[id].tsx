@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { confirm, notify } from '@/components/confirm';
+import { offerUndo } from '@/components/undo';
 import { DocumentRow } from '@/components/document-row';
 import { EditInHeader } from '@/components/header-buttons';
 import { PhotoThumb } from '@/components/photo-thumb';
@@ -15,6 +16,7 @@ import { AppText, Button, Card, Screen } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { listServicePlans } from '@/db/plans';
 import { useDb } from '@/db/provider';
+import { takeSnapshot } from '@/db/undo';
 import {
   deleteServiceRecord,
   getServiceRecord,
@@ -28,7 +30,7 @@ import { formatDate, formatEuro, formatKm, withArticle } from '@/domain/format';
 import type { ServiceRecord } from '@/domain/service';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
 import { documentExists, openDocument } from '@/storage/documents';
-import { deletePhotoFiles, photoExists, photoUri } from '@/storage/photos';
+import { photoExists, photoUri } from '@/storage/photos';
 import { SPACING } from '@/theme/colors';
 
 export default function ServiceDetailScreen() {
@@ -88,13 +90,14 @@ export default function ServiceDetailScreen() {
     const recalc = planNames.length > 0 ? ' Le scadenze collegate si ricalcolano.' : '';
     const ok = await confirm(
       "Eliminare l'intervento?",
-      `${extras.length > 0 ? 'Verranno eliminati' : 'Verrà eliminato'} «${record.title}» ${withArticle('del', record.date)}${photosText}. I km registrati con questo intervento verranno tolti.${recalc} L'operazione non si può annullare.`,
+      `${extras.length > 0 ? 'Verranno eliminati' : 'Verrà eliminato'} «${record.title}» ${withArticle('del', record.date)}${photosText}. I km registrati con questo intervento verranno tolti.${recalc}`,
       { confirmLabel: 'Elimina', destructive: true },
     );
     if (!ok) return;
     try {
-      const files = await deleteServiceRecord(db, record.id);
-      deletePhotoFiles(files);
+      const snapshot = await takeSnapshot(db, 'intervento', record.id);
+      await deleteServiceRecord(db, record.id);
+      offerUndo(db, 'Intervento eliminato', snapshot, refresh);
       await refresh();
       router.back();
     } catch (error) {

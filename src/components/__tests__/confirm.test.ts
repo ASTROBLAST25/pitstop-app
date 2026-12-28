@@ -1,7 +1,7 @@
 /**
  * Test: coda delle finestre di PitStop (v1.1, SPEC.md §6.3).
  */
-import { answerDialog, cancelConfirmations, confirm, dismissToast, getDialogState, notify, notifyCheckData, toast } from '../confirm';
+import { answerDialog, cancelConfirmations, confirm, dismissToast, getDialogState, notify, notifyCheckData, toast, undoFromToast, undoToast } from '../confirm';
 
 const top = () => getDialogState().dialogs[0];
 
@@ -19,6 +19,12 @@ describe('finestre di PitStop', () => {
     answerDialog(top().id, false);
     await expect(no).resolves.toBe(false);
     expect(getDialogState().dialogs).toEqual([]);
+  });
+
+  it('conferma con attesa: i secondi arrivano alla finestra', () => {
+    void confirm('Eliminare l’auto?', 'x', { destructive: true, waitSeconds: 3 });
+    expect(top().waitSeconds).toBe(3);
+    answerDialog(top().id, false);
   });
 
   it('«Resta» in evidenza: toccarlo vale come Annulla, «Esci» conferma', async () => {
@@ -77,5 +83,30 @@ describe('notifyCheckData', () => {
     notifyCheckData('Scegli la data.', 'Inserisci i litri.');
     expect(getDialogState().dialogs.at(-1)?.message).toBe('Alcuni campi non sono validi: sono segnati in rosso.');
     cancelConfirmations();
+  });
+});
+
+describe('avviso con «Annulla» (P110)', () => {
+  it('«Annulla» annulla e basta', () => {
+    const onUndo = jest.fn();
+    const onExpire = jest.fn();
+    undoToast('Eliminato', { onUndo, onExpire });
+    const { id } = getDialogState().toast!;
+    undoFromToast(id);
+    undoFromToast(id);
+    dismissToast(id);
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(onExpire).not.toHaveBeenCalled();
+    expect(getDialogState().toast).toBeNull();
+  });
+
+  it('a tempo scaduto, o sostituito da un altro avviso, non si annulla più', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    undoToast('Uno', { onUndo: jest.fn(), onExpire: first });
+    undoToast('Due', { onUndo: jest.fn(), onExpire: second });
+    expect(first).toHaveBeenCalledTimes(1);
+    dismissToast(getDialogState().toast!.id);
+    expect(second).toHaveBeenCalledTimes(1);
   });
 });
