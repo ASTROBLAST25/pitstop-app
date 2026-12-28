@@ -153,8 +153,8 @@ function Dialog({ request }: { request: DialogRequest }) {
                   textColor={waiting ? palette.textSecondary : confirmText}
                   filled
                   disabled={waiting}
-                  // Larghezza fissa: quando sparisce il numero i pulsanti non si spostano.
-                  wide={request.waitSeconds !== undefined}
+                  // Largo fin da subito come con il numero: quando sparisce, i pulsanti non si spostano.
+                  sizer={request.waitSeconds === undefined ? undefined : `${request.confirmLabel} (${request.waitSeconds})`}
                   onPress={() => answer(true)}
                 />
               </>
@@ -172,7 +172,7 @@ function PillButton({
   textColor,
   filled = false,
   disabled = false,
-  wide = false,
+  sizer,
   onPress,
 }: {
   label: string;
@@ -180,22 +180,24 @@ function PillButton({
   textColor: string;
   filled?: boolean;
   disabled?: boolean;
-  wide?: boolean;
+  /** Testo invisibile che fissa la larghezza del pulsante, a qualsiasi grandezza delle scritte. */
+  sizer?: string;
   onPress: () => void;
 }) {
   const palette = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       android_ripple={{ color: palette.surfaceAlt, borderless: false }}
       style={({ pressed }) => [
         styles.pill,
-        wide && styles.widePill,
         { backgroundColor: filled ? color : 'transparent', opacity: pressed ? 0.85 : 1 },
       ]}>
+      {sizer ? <Text style={[styles.pillLabel, styles.sizer]}>{sizer}</Text> : null}
       <Text style={[styles.pillLabel, { color: textColor }]}>{label}</Text>
     </Pressable>
   );
@@ -295,7 +297,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  widePill: { minWidth: 128 },
+  sizer: { height: 0, opacity: 0 },
   pillLabel: { fontSize: 16, fontWeight: '600' },
   toastWrap: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, alignItems: 'center' },
   toast: {
