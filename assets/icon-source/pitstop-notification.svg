@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="28.9 23.1 56 56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="27.5 26 56 56">
   <!-- PitStop: icona delle notifiche. Stesso disegno di pitstop-monochrome.svg, senza il margine vuoto
-       richiesto dall'icona dell'app (nelle notifiche il disegno risulterebbe minuscolo). Conta solo la trasparenza. -->
+       richiesto dall'icona dell'app (nelle notifiche il disegno risulterebbe minuscolo). Conta solo la trasparenza.
+       Riquadro spostato verso auto e campanella insieme, perché l'auto non sembri in basso a sinistra. -->
   <defs>
     <mask id="m">
       <rect width="108" height="108" fill="black"/>
