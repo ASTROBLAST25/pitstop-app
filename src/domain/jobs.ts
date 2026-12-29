@@ -425,8 +425,25 @@ export function selectionFromRecord(
  */
 export function keptCategory(record: { category: string }, start: JobSelection, now: JobSelection): string | null {
   if (record.category !== MOTOR_CATEGORY) return null;
-  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
-  return same(start.categories, now.categories) && same(start.planIds, now.planIds) ? record.category : null;
+  return sameJobs(start, now) ? record.category : null;
+}
+
+/** true se sono spuntati gli stessi lavori (il testo di «Altro lavoro» non conta). */
+function sameJobs(a: JobSelection, b: JobSelection): boolean {
+  const same = (x: readonly string[], y: readonly string[]) => x.length === y.length && x.every((v) => y.includes(v));
+  return same(a.categories, b.categories) && same(a.planIds, b.planIds);
+}
+
+/**
+ * L'icona da salvare con l'intervento (P122): si sceglie solo con «Altro lavoro» spuntato, altrimenti
+ * null (quella del gruppo). undefined = non cambia: un intervento salvato con «Ricordamelo di nuovo» si
+ * riapre con spuntato il lavoro creato e non «Altro lavoro», e modificandone il costo l'icona deve restare.
+ * @param chosen l'icona del modulo (null = quella di partenza)
+ * @param start le spunte con cui si è aperto l'intervento da modificare; null se è nuovo
+ */
+export function serviceIcon<T extends string>(chosen: T | null, start: JobSelection | null, now: JobSelection): T | null | undefined {
+  if (now.categories.includes('altro')) return chosen;
+  return start !== null && sameJobs(start, now) ? undefined : null;
 }
 
 /* ---------- Gomme montate (v1.1, scelta dell'utente del 09/12/2026) ---------- */

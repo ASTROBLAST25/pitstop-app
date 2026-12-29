@@ -2,6 +2,7 @@
  * «Altro…» da «+ Nuova scadenza» (scelta dell'utente del 17/12/2026): una cosa che non è in lista.
  * Si scrive cos'è, poi «Quando te la ricordo?»: un giorno preciso (es. abbonamento autostrada) o
  * ogni tot mesi o km (es. filtro abitacolo). La logica è in domain/new-deadline.ts (validateOtherDraft).
+ * L'icona accanto al nome si cambia toccandola (P122): senza una scelta, il calendario o l'icona del gruppo.
  */
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -9,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { notify, notifyCheckData } from '@/components/confirm';
 import { DateField } from '@/components/date-field';
+import { IconChoice, useIconChoice } from '@/components/icon-choice';
 import { AppText, Card, ChoiceField, SaveButton, Screen, TextField } from '@/components/ui';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 import { createDeadline } from '@/db/deadlines';
@@ -18,8 +20,10 @@ import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import { EMPTY_OTHER, validateOtherDraft, type OtherDraft, type OtherField, type OtherWhen } from '@/domain/new-deadline';
 import { visibleCategories, type ServiceCategory } from '@/domain/service';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
+import { accentColor, ADMIN_ICONS, adminColor } from '@/theme/accents';
 import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 const WHEN_OPTIONS: { value: OtherWhen; label: string }[] = [
   { value: 'giorno', label: 'Un giorno preciso' },
@@ -36,6 +40,17 @@ export default function OtherDeadlineScreen() {
   const locked = useRef(false);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
+  const palette = usePalette();
+  const categoryOf = useCategoryInfo();
+  // «Ogni tot mesi o km» è un lavoro: icona di partenza e colore sono del gruppo.
+  const group = draft.when === 'ripete' ? categoryOf(draft.category) : null;
+  const iconChoice = useIconChoice({
+    saved: null,
+    start: group ? group.icon : ADMIN_ICONS.altro,
+    color: group ? accentColor(group.accent, palette) : adminColor('altro', palette),
+    owner: 'scadenza',
+    onPicked: () => setDirty(true),
+  });
 
   if (!selectedVehicle) {
     return (
@@ -69,8 +84,9 @@ export default function OtherDeadlineScreen() {
         notifyCheckData(...Object.values(result.errors));
         return;
       }
-      if (result.kind === 'deadline') await createDeadline(db, vehicleId, result.value);
-      else await createPlan(db, vehicleId, result.value);
+      const icon = iconChoice.toStore;
+      if (result.kind === 'deadline') await createDeadline(db, vehicleId, { ...result.value, icon });
+      else await createPlan(db, vehicleId, { ...result.value, icon });
       written = true;
       await refresh();
       allowExit();
@@ -91,15 +107,17 @@ export default function OtherDeadlineScreen() {
     <Screen>
       <AppText variant="caption">{`Auto: ${selectedVehicle.name}. I campi con * sono obbligatori.`}</AppText>
       <Card style={{ gap: SPACING.lg }}>
-        <TextField
-          label="Che cos'è"
-          required
-          value={draft.name}
-          onChangeText={(t) => update('name', t)}
-          error={errors.name}
-          placeholder="Es. Abbonamento autostrada"
-          maxLength={60}
-        />
+        <IconChoice choice={iconChoice}>
+          <TextField
+            label="Che cos'è"
+            required
+            value={draft.name}
+            onChangeText={(t) => update('name', t)}
+            error={errors.name}
+            placeholder="Es. Abbonamento autostrada"
+            maxLength={60}
+          />
+        </IconChoice>
         <ChoiceField<OtherWhen>
           label="Quando te la ricordo?"
           required

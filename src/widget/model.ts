@@ -20,7 +20,7 @@ import { deadlineTitle } from '@/domain/deadline';
 import { afterStatusLabel, planSummary } from '@/domain/due-text';
 import { adminFeminine, planFeminine, statusLabel, type DueStatus } from '@/domain/schedule';
 import { categoryInfo, resolveCategories, type CategoryInfo } from '@/domain/service';
-import { ADMIN_ACCENTS, ADMIN_ICONS, planIcon } from '@/theme/accents';
+import { ADMIN_ACCENTS, adminIcon, planIcon } from '@/theme/accents';
 import type { AccentName } from '@/theme/colors';
 
 import type { WidgetTargetKind } from './link';
@@ -107,7 +107,7 @@ function row(due: NextDue, today: IsoDate, infoOf: InfoOf): WidgetRow {
     status: due.status,
     statusText: statusLabel(due.status, { feminine: adminFeminine(d.type), dueToday: due.schedule.dueToday }),
     summary: afterStatusLabel(summary),
-    icon: ADMIN_ICONS[d.type],
+    icon: adminIcon(d.type, d.icon),
     accent: ADMIN_ACCENTS[d.type],
   };
 }

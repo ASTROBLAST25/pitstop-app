@@ -129,7 +129,7 @@ export default function ServiceDetailScreen() {
       <EditInHeader href={{ pathname: '/intervento/modifica/[id]', params: { id: record.id } }} />
       <Card>
         <View style={styles.titleRow}>
-          <CategoryBubble category={record.category} size={48} />
+          <CategoryBubble category={record.category} icon={record.icon} size={48} />
           <AppText variant="title" style={styles.flex}>
             {record.title}
           </AppText>

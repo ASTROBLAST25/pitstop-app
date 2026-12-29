@@ -192,7 +192,7 @@ function ServiceRow({ item, found, note }: { item: ServiceListItem; found: strin
       onPress={() => router.push({ pathname: '/intervento/[id]', params: { id: item.id } })}
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.row, { borderBottomColor: palette.border }]}>
-      <CategoryBubble category={item.category} />
+      <CategoryBubble category={item.category} icon={item.icon} />
       <View style={styles.rowText}>
         <AppText numberOfLines={2}>{item.title}</AppText>
         <AppText variant="caption" numberOfLines={1}>

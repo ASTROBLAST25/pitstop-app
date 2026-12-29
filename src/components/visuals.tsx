@@ -9,7 +9,7 @@ import type { CostCategory } from '@/domain/costs';
 import type { FuelKind } from '@/domain/fuel';
 import type { AdminType } from '@/domain/schedule';
 import { useCategoryInfo } from '@/state/app-state';
-import { accentColor, adminColor, ADMIN_ICONS, FUEL_ACCENTS, planIcon } from '@/theme/accents';
+import { accentColor, adminColor, adminIcon, FUEL_ACCENTS, planIcon } from '@/theme/accents';
 import { usePalette } from '@/theme/use-palette';
 
 import { Icon, type IconName } from './ui';
@@ -37,7 +37,7 @@ export function CategoryBubble({
 }: {
   category: string;
   templateItemKey?: string | null;
-  /** L'icona scelta per il lavoro (null = quella di partenza). Il colore resta del gruppo. */
+  /** L'icona scelta per il lavoro o l'intervento (null = quella di partenza). Il colore resta del gruppo. */
   icon?: string | null;
   size?: number;
 }) {
@@ -47,10 +47,10 @@ export function CategoryBubble({
   return <IconBubble icon={icon} color={accentColor(categoryOf(category).accent, palette)} size={size} />;
 }
 
-/** Cerchio con l'icona e il colore di un tipo di scadenza amministrativa. */
-export function AdminBubble({ type, size }: { type: AdminType; size?: number }) {
+/** Cerchio con l'icona e il colore di un tipo di scadenza amministrativa. `icon`: quella scelta per «Altro» (P122). */
+export function AdminBubble({ type, icon = null, size }: { type: AdminType; icon?: string | null; size?: number }) {
   const palette = usePalette();
-  return <IconBubble icon={ADMIN_ICONS[type]} color={adminColor(type, palette)} size={size} />;
+  return <IconBubble icon={adminIcon(type, icon)} color={adminColor(type, palette)} size={size} />;
 }
 
 /** Cerchio con la pompa di benzina, del colore del carburante. */

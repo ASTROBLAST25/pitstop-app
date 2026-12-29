@@ -10,6 +10,7 @@ import { isJobTicked } from '@/domain/jobs';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+import { IconChoice, type IconChoiceState } from './icon-choice';
 import { useScrollToError } from './scroll-to-error';
 import { AppText, Card, Icon, TextField } from './ui';
 import { CategoryBubble } from './visuals';
@@ -77,6 +78,7 @@ export function JobPicker({
   onToggleAltro,
   onAltroText,
   extra,
+  altroIcon,
   altroExtra,
 }: {
   list: JobList;
@@ -93,7 +95,9 @@ export function JobPicker({
   onAltroText: (text: string) => void;
   /** Una domanda in più sotto un lavoro spuntato (Gomme: "Hai cambiato le gomme?"). */
   extra?: (job: CategoryJob) => ReactNode;
-  /** Una domanda in più sotto «Altro lavoro» spuntato («Ricordamelo di nuovo»). */
+  /** L'icona di «Altro lavoro», da cambiare toccandola (P122). */
+  altroIcon: IconChoiceState;
+  /** Sotto «Altro lavoro» spuntato: «Ricordamelo di nuovo». */
   altroExtra?: ReactNode;
 }) {
   const palette = usePalette();
@@ -109,16 +113,18 @@ export function JobPicker({
         <View key="altro">
           <JobRow label="Altro lavoro" category="altro" checked={checked} onPress={onToggleAltro} />
           {checked ? (
-            <View style={styles.indent}>
-              <TextField
-                label="Cosa è stato fatto?"
-                required
-                value={selection.altroText}
-                onChangeText={onAltroText}
-                error={altroError}
-                placeholder="Es. Sostituita lampadina anabbagliante"
-                maxLength={80}
-              />
+            <View style={[styles.indent, styles.altro]}>
+              <IconChoice choice={altroIcon}>
+                <TextField
+                  label="Cosa è stato fatto?"
+                  required
+                  value={selection.altroText}
+                  onChangeText={onAltroText}
+                  error={altroError}
+                  placeholder="Es. Cambio lampadina"
+                  maxLength={80}
+                />
+              </IconChoice>
               {altroExtra}
             </View>
           ) : null}
@@ -212,6 +218,7 @@ const styles = StyleSheet.create({
   checkBox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   indent: { paddingLeft: SPACING.md },
+  altro: { gap: SPACING.sm },
   children: { marginLeft: 11, borderLeftWidth: 2, marginBottom: SPACING.xs },
   childrenHint: { paddingLeft: SPACING.md, paddingTop: SPACING.xs },
   extra: { paddingLeft: SPACING.md, paddingBottom: SPACING.sm },

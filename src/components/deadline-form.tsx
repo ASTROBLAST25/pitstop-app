@@ -5,6 +5,7 @@
  * - Ricorrenza modificabile solo per l'assicurazione (scelta: ogni anno, 6 mesi, 3 mesi, ogni mese) e per "altro".
  *   Rata mensile: preavviso di 7 giorni invece di 30 (§7.4).
  * - Salvare dal modulo conferma la data: non è più "stimata".
+ * - «Altro»: l'icona accanto al nome si cambia toccandola (P122); senza una scelta resta il calendario.
  * - "Cambio gomme" (solo in creazione) apre la domanda "Che gomme usi?" (tyre-form.tsx).
  */
 import { useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import {
   type AdminDeadline,
   type DeadlineDraft,
   type DeadlineField,
+  type DeadlineInput,
 } from '@/domain/deadline';
 import { withArticle } from '@/domain/format';
 import type { FuelType } from '@/domain/vehicle';
@@ -36,10 +38,13 @@ import {
   TYRE_TYPES,
   type AdminType,
 } from '@/domain/schedule';
+import { ADMIN_ICONS, adminColor } from '@/theme/accents';
 import { SPACING } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 import { notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
+import { IconChoice, useIconChoice } from './icon-choice';
 import { TYRE_DATE_HINTS, TYRE_NOTES_PLACEHOLDER, TyreSection } from './tyre-form';
 import { AppText, Card, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -129,6 +134,7 @@ function initialDraft(props: Props): DeadlineDraft {
 
 export function DeadlineForm(props: Props) {
   const db = useDb();
+  const palette = usePalette();
   const [initial] = useState(() => initialState(props));
   const [draft, setDraft] = useState<DeadlineDraft>(initial.draft);
   const [errors, setErrors] = useState<Partial<Record<DeadlineField, string>>>({});
@@ -139,6 +145,14 @@ export function DeadlineForm(props: Props) {
   useUnsavedGuard(dirty);
   const [proposed, setProposed] = useState(initial.proposed);
   const [tyresChosen, setTyresChosen] = useState(() => startType(props) === TYRE_CHOICE);
+
+  const iconChoice = useIconChoice({
+    saved: props.mode === 'edit' ? props.deadline.icon : null,
+    start: ADMIN_ICONS.altro,
+    color: adminColor('altro', palette),
+    owner: 'scadenza',
+    onPicked: () => setDirty(true),
+  });
 
   const update = <K extends DeadlineField>(field: K, value: DeadlineDraft[K]) => {
     setDirty(true);
@@ -170,18 +184,19 @@ export function DeadlineForm(props: Props) {
       notifyCheckData(...Object.values(result.errors));
       return;
     }
+    const input: DeadlineInput = result.value.type === 'altro' ? { ...result.value, icon: iconChoice.toStore } : result.value;
     let written = false;
     locked.current = true;
     setSaving(true);
     try {
       if (props.mode === 'create') {
-        const newId = await createDeadline(db, props.vehicleId, result.value);
+        const newId = await createDeadline(db, props.vehicleId, input);
         written = true;
         allowExit();
         setDirty(false);
         props.onSaved(newId);
       } else {
-        await updateDeadline(db, props.deadline.id, result.value);
+        await updateDeadline(db, props.deadline.id, input);
         written = true;
         allowExit();
         setDirty(false);
@@ -241,15 +256,17 @@ export function DeadlineForm(props: Props) {
       <Card style={{ gap: SPACING.lg }}>
         {typeField}
         {type === 'altro' ? (
-          <TextField
-            label="Che cos'è"
-            required
-            value={draft.title}
-            onChangeText={(t) => update('title', t)}
-            error={errors.title}
-            placeholder="Es. Abbonamento autostrada"
-            maxLength={60}
-          />
+          <IconChoice choice={iconChoice}>
+            <TextField
+              label="Che cos'è"
+              required
+              value={draft.title}
+              onChangeText={(t) => update('title', t)}
+              error={errors.title}
+              placeholder="Es. Abbonamento autostrada"
+              maxLength={60}
+            />
+          </IconChoice>
         ) : null}
         {type ? (
           <DateField

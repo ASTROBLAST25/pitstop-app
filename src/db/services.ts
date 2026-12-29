@@ -32,6 +32,7 @@ interface ServiceRow {
   workshop: string | null;
   cost_cents: number | null;
   notes: string | null;
+  icon: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -47,6 +48,7 @@ function toServiceRecord(row: ServiceRow): ServiceRecord {
     workshop: row.workshop,
     costCents: row.cost_cents,
     notes: row.notes,
+    icon: row.icon ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -239,15 +241,29 @@ export async function saveServiceRecord(
   await db.transaction(async (tx) => {
     if (params.id === null) {
       await tx.runAsync(
-        `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, params.vehicleId, input.date, input.km, input.category, input.title, input.workshop, input.costCents, input.notes, stamp, stamp],
+        `INSERT INTO service_records (id, vehicle_id, date, km, category, title, workshop, cost_cents, notes, icon, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [id, params.vehicleId, input.date, input.km, input.category, input.title, input.workshop, input.costCents, input.notes, input.icon ?? null, stamp, stamp],
       );
     } else {
+      // L'icona cambia solo se il modulo la manda (icon assente = resta com'è).
+      const withIcon = input.icon !== undefined;
       const result = await tx.runAsync(
-        `UPDATE service_records SET date = ?, km = ?, category = ?, title = ?, workshop = ?, cost_cents = ?, notes = ?, updated_at = ?
+        `UPDATE service_records SET date = ?, km = ?, category = ?, title = ?, workshop = ?, cost_cents = ?, notes = ?,
+           ${withIcon ? 'icon = ?, ' : ''}updated_at = ?
          WHERE id = ?`,
-        [input.date, input.km, input.category, input.title, input.workshop, input.costCents, input.notes, stamp, id],
+        [
+          input.date,
+          input.km,
+          input.category,
+          input.title,
+          input.workshop,
+          input.costCents,
+          input.notes,
+          ...(withIcon ? [input.icon ?? null] : []),
+          stamp,
+          id,
+        ],
       );
       if (result.changes === 0) throw new Error('Questo intervento non esiste più.');
     }

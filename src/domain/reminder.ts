@@ -26,7 +26,7 @@ export interface ReminderTarget {
   key: string;
   name: string;
   category: string;
-  /** L'icona della scadenza, se non è quella del gruppo (Candele, Cinghia di distribuzione). */
+  /** L'icona della scadenza, se non è quella del gruppo (Candele, Cinghia di distribuzione, o scelta per «Altro lavoro»). */
   icon?: string;
 }
 

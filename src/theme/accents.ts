@@ -80,6 +80,14 @@ export function adminColor(type: AdminType, palette: Palette): string {
 }
 
 /**
+ * L'icona di una scadenza: per «Altro» quella scelta (P122), se l'app sa disegnarla; altrimenti
+ * quella del tipo (per «Altro» il calendario).
+ */
+export function adminIcon(type: AdminType, icon: string | null = null): IconName {
+  return type === 'altro' && icon !== null && isPlanIcon(icon) ? icon : ADMIN_ICONS[type];
+}
+
+/**
  * Un'icona che l'app sa disegnare per un lavoro: una di quelle da scegliere, di un lavoro
  * consigliato o di un gruppo già pronto. Le altre (per esempio da un backup di una versione
  * futura) valgono come quella di partenza.

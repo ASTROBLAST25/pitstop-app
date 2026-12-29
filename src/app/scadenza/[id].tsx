@@ -150,7 +150,7 @@ export default function DeadlineScreen() {
       <EditInHeader href={{ pathname: isOpen ? '/scadenza/modifica/[id]' : '/scadenza/pagamento/[id]', params: { id: d.id } }} />
       <Card>
         <View style={styles.titleRow}>
-          <AdminBubble type={d.type} size={48} />
+          <AdminBubble type={d.type} icon={d.icon} size={48} />
           <TitleWithStatus title={deadlineTitle(d)}>
             {isOpen ? (
               <StatusBadge status={schedule.status} feminine={adminFeminine(d.type)} dueToday={schedule.dueToday} />

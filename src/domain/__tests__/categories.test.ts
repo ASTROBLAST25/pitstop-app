@@ -111,7 +111,7 @@ describe('modulo della categoria', () => {
   test('tutte le icone proposte sono riconosciute, nei 4 gruppi scelti, senza doppioni', () => {
     expect(CUSTOM_CATEGORY_ICONS.every(isCustomCategoryIcon)).toBe(true);
     expect(new Set(CUSTOM_CATEGORY_ICONS).size).toBe(CUSTOM_CATEGORY_ICONS.length);
-    expect(CUSTOM_CATEGORY_ICONS).toHaveLength(110);
+    expect(CUSTOM_CATEGORY_ICONS).toHaveLength(124);
     expect(CATEGORY_ICON_GROUPS.map((g) => g.title)).toEqual([
       "Parti dell'auto",
       'Pulizia e cura',
@@ -122,9 +122,9 @@ describe('modulo della categoria', () => {
     expect(iconLabel('local_car_wash')).toBe('Autolavaggio');
   });
 
-  test('25 icone tolte dalle scelte il 10/12/2026 e 12 il 28/12: restano valide per chi le ha già', () => {
-    expect(OFFERED_CATEGORY_ICONS).toHaveLength(73);
-    expect(RETIRED_CATEGORY_ICONS).toHaveLength(37);
+  test('25 icone tolte dalle scelte il 10/12/2026, 12 il 28/12 e 4 il 29/12: restano valide per chi le ha già', () => {
+    expect(OFFERED_CATEGORY_ICONS).toHaveLength(83);
+    expect(RETIRED_CATEGORY_ICONS).toHaveLength(41);
     for (const { icon } of RETIRED_CATEGORY_ICONS) {
       expect([icon, isOfferedCategoryIcon(icon)]).toEqual([icon, false]);
       expect([icon, isCustomCategoryIcon(icon)]).toEqual([icon, true]);
@@ -143,6 +143,19 @@ describe('modulo della categoria', () => {
     for (const icon of ['engine', 'brake_disc', 'spark_plug', 'tune', 'car_battery'] as const) expect(parts).toContain(icon);
     expect(iconLabel('engine')).toBe('Motore');
     expect(validateCategoryDraft({ name: 'Cinghie', icon: 'engine', color: 'blue' }).ok).toBe(true);
+  });
+
+  test('finestrino, portiera, fari e sedile dell\'auto al posto di finestra, porta, torcia e sedile d\'aereo (29/12/2026)', () => {
+    expect(['car_window', 'car_door', 'headlight', 'car_seat'].filter(isOfferedCategoryIcon)).toHaveLength(4);
+    expect(['window', 'door_front', 'highlight', 'airline_seat_recline_normal'].filter(isOfferedCategoryIcon)).toEqual([]);
+    expect(iconLabel('car_door')).toBe('Portiere');
+  });
+
+  test('le 10 icone aggiunte il 29/12/2026 (P122) si scelgono, nel gruppo giusto', () => {
+    const inGroup = (i: number) => CATEGORY_ICON_GROUPS[i].icons.map((x) => x.icon);
+    expect(inGroup(0)).toEqual(expect.arrayContaining(['side_mirror', 'seat_belt', 'colors', 'minor_crash']));
+    expect(inGroup(2)).toEqual(expect.arrayContaining(['percent', 'event_repeat']));
+    expect(inGroup(3)).toEqual(expect.arrayContaining(['parking_meter', 'garage', 'road', 'speed_camera']));
   });
 
   test('28/12/2026: disegni nuovi tra le scelte; quelli di prima restano validi per chi li ha scelti', () => {

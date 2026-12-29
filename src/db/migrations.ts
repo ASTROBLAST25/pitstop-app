@@ -419,4 +419,15 @@ export const MIGRATIONS: readonly Migration[] = [
               AND NOT (p.template_item_key IS 'candelette' AND p.category = 'olio_filtri'));
     `,
   },
+  {
+    version: 17,
+    name: 'Icona scelta per scadenze e interventi',
+    // SPEC.md P122 (scelta dell'utente del 29/12/2026): «Cambia icona» nelle scadenze «Altro» e negli
+    // interventi con «Altro lavoro». NULL = come prima: il calendario per le scadenze, l'icona del
+    // gruppo per gli interventi. Le righe già salvate restano a NULL.
+    sql: `
+      ALTER TABLE admin_deadlines ADD COLUMN icon TEXT;
+      ALTER TABLE service_records ADD COLUMN icon TEXT;
+    `,
+  },
 ];

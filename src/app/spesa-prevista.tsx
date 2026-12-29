@@ -156,7 +156,7 @@ function ForecastRow({
     <Row
       leading={
         due.kind === 'scadenza' ? (
-          <AdminBubble type={due.deadline.type} size={36} />
+          <AdminBubble type={due.deadline.type} icon={due.deadline.icon} size={36} />
         ) : plan ? (
           <CategoryBubble category={plan.category} templateItemKey={plan.templateItemKey} icon={plan.icon} size={36} />
         ) : null

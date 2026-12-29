@@ -506,7 +506,7 @@ function DeadlineStep({
     <>
       <Card style={{ gap: SPACING.md }}>
         <View style={styles.titleRow}>
-          <AdminBubble type={type} size={48} />
+          <AdminBubble type={type} icon={deadline.icon} size={48} />
           <AppText variant="subtitle" style={styles.flex}>
             {type === 'altro' ? (deadline.title ?? ADMIN_LABELS.altro) : ADMIN_LABELS[type]}
           </AppText>

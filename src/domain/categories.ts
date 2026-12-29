@@ -13,7 +13,7 @@ import { allCategories, builtInDefaults, type BuiltInCategory } from './service'
  * Icone tra cui scegliere, divise in gruppi con un titolo (scelte dall'utente l'08/12/2026, P38;
  * il 10/12/2026 l'utente ne ha tolte 25 che non c'entrano con l'auto: RETIRED_CATEGORY_ICONS;
  * il 27/12/2026 ne ha aggiunte 5: Motore, Disco freno, Candela, Regolazioni, e Batteria auto, disegnata;
- * il 28/12/2026 ne ha tolte 8, aggiunte 3 e fatte ridisegnare 4).
+ * il 28/12/2026 ne ha tolte 8, aggiunte 3 e fatte ridisegnare 4; il 29/12/2026 altre 10, e 4 ridisegnate, P122).
  * Il nome italiano serve a TalkBack.
  */
 export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { icon: IconName; label: string }[] }[] = [
@@ -42,15 +42,19 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'electrical_services', label: 'Impianto elettrico' },
       { icon: 'electric_bolt', label: 'Elettricità' },
       { icon: 'lightbulb', label: 'Lampadine' },
-      { icon: 'highlight', label: 'Fari' },
+      { icon: 'headlight', label: 'Fari' },
       { icon: 'speed', label: 'Contachilometri' },
       { icon: 'propane_tank', label: 'GPL o metano' },
       { icon: 'local_gas_station', label: 'Carburante' },
       { icon: 'ev_station', label: 'Ricarica' },
-      { icon: 'airline_seat_recline_normal', label: 'Sedili' },
-      { icon: 'window', label: 'Vetri' },
-      { icon: 'door_front', label: 'Portiere' },
+      { icon: 'car_seat', label: 'Sedili' },
+      { icon: 'seat_belt', label: 'Cinture di sicurezza' },
+      { icon: 'car_window', label: 'Vetri' },
+      { icon: 'car_door', label: 'Portiere' },
       { icon: 'directions_car', label: 'Auto' },
+      { icon: 'side_mirror', label: 'Specchietto' },
+      { icon: 'colors', label: 'Colore' },
+      { icon: 'minor_crash', label: 'Ammaccatura' },
       { icon: 'car_crash', label: 'Incidente' },
       { icon: 'shock_absorber', label: 'Ammortizzatori' },
       { icon: 'steering_wheel', label: 'Volante' },
@@ -86,6 +90,8 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'payments', label: 'Contanti' },
       { icon: 'euro', label: 'Euro' },
       { icon: 'request_quote', label: 'Preventivo' },
+      { icon: 'percent', label: 'Rata' },
+      { icon: 'event_repeat', label: 'Abbonamento' },
       { icon: 'gavel', label: 'Multe' },
       { icon: 'local_police', label: 'Polizia' },
       { icon: 'shield', label: 'Assicurazione' },
@@ -98,7 +104,11 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
       { icon: 'star', label: 'Preferito' },
       { icon: 'key', label: 'Chiavi' },
       { icon: 'local_parking', label: 'Parcheggio' },
+      { icon: 'parking_meter', label: 'Parchimetro' },
+      { icon: 'garage', label: 'Box' },
       { icon: 'toll', label: 'Pedaggio' },
+      { icon: 'road', label: 'Strada' },
+      { icon: 'speed_camera', label: 'Autovelox' },
       { icon: 'music_note', label: 'Musica' },
       { icon: 'bluetooth', label: 'Bluetooth' },
       { icon: 'usb', label: 'USB' },
@@ -113,7 +123,7 @@ export const CATEGORY_ICON_GROUPS: readonly { title: string; icons: readonly { i
 ];
 
 /**
- * Icone che non si scelgono più (tolte dall'utente il 10 e il 28/12/2026), ma restano valide: un gruppo o un
+ * Icone che non si scelgono più (tolte dall'utente il 10, il 28 e il 29/12/2026), ma restano valide: un gruppo o un
  * lavoro che le aveva già le tiene, e nella scelta compaiono a parte ("Scelta prima").
  */
 export const RETIRED_CATEGORY_ICONS: readonly { icon: IconName; label: string }[] = [
@@ -156,6 +166,11 @@ export const RETIRED_CATEGORY_ICONS: readonly { icon: IconName; label: string }[
   { icon: 'stop_circle', label: 'Disco' },
   { icon: 'bolt', label: 'Fulmine' },
   { icon: 'compress', label: 'Compressione' },
+  // Sostituite il 29/12/2026 dai disegni di finestrino, portiera, fari e sedile dell'auto.
+  { icon: 'window', label: 'Finestra' },
+  { icon: 'door_front', label: 'Porta' },
+  { icon: 'highlight', label: 'Torcia' },
+  { icon: 'airline_seat_recline_normal', label: 'Sedile con persona' },
 ];
 
 /** Le icone tra cui si sceglie oggi. */

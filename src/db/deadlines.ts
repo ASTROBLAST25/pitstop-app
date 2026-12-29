@@ -26,6 +26,7 @@ interface DeadlineRow {
   amount_cents: number | null;
   previous_id: string | null;
   notes: string | null;
+  icon: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -44,6 +45,7 @@ function toDeadline(row: DeadlineRow): AdminDeadline {
     amountCents: row.amount_cents,
     previousId: row.previous_id,
     notes: row.notes,
+    icon: row.icon ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -105,8 +107,8 @@ async function insertDeadline(
   try {
     await db.runAsync(
       `INSERT INTO admin_deadlines (id, vehicle_id, type, title, due_date, recurrence_months, is_estimated, status,
-         done_date, amount_cents, previous_id, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'aperta', NULL, NULL, ?, ?, ?, ?)`,
+         done_date, amount_cents, previous_id, notes, icon, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'aperta', NULL, NULL, ?, ?, ?, ?, ?)`,
       [
         id,
         vehicleId,
@@ -117,6 +119,7 @@ async function insertDeadline(
         input.isEstimated ? 1 : 0,
         previousId,
         input.notes,
+        input.icon ?? null,
         stamp,
         stamp,
       ],
@@ -141,10 +144,22 @@ export async function createDeadlines(db: Db, vehicleId: string, inputs: readonl
 }
 
 export async function updateDeadline(db: Db, id: string, input: DeadlineInput): Promise<void> {
+  // L'icona cambia solo se il modulo la manda (icon assente = resta com'è), come nei lavori (plans.ts).
+  const withIcon = input.icon !== undefined;
   const result = await db.runAsync(
-    `UPDATE admin_deadlines SET title = ?, due_date = ?, recurrence_months = ?, is_estimated = ?, notes = ?, updated_at = ?
+    `UPDATE admin_deadlines SET title = ?, due_date = ?, recurrence_months = ?, is_estimated = ?, notes = ?,
+       ${withIcon ? 'icon = ?, ' : ''}updated_at = ?
      WHERE id = ?`,
-    [input.title, input.dueDate, input.recurrenceMonths, input.isEstimated ? 1 : 0, input.notes, nowTimestamp(), id],
+    [
+      input.title,
+      input.dueDate,
+      input.recurrenceMonths,
+      input.isEstimated ? 1 : 0,
+      input.notes,
+      ...(withIcon ? [input.icon ?? null] : []),
+      nowTimestamp(),
+      id,
+    ],
   );
   if (result.changes === 0) throw new Error('Questa scadenza non esiste più.');
 }
@@ -165,7 +180,7 @@ export async function deleteDeadline(db: Db, id: string): Promise<void> {
 
 /**
  * Segna come pagata o fatta: chiude la scadenza e, se c'è una prossima data, crea la successiva
- * (stesso tipo, titolo e ricorrenza). Prima chiude, poi inserisce: l'indice unico resta rispettato.
+ * (stesso tipo, titolo, ricorrenza e icona). Prima chiude, poi inserisce: l'indice unico resta rispettato.
  * Restituisce l'id della nuova scadenza, o null.
  */
 export async function markDeadlineDone(db: Db, id: string, done: DoneInput): Promise<string | null> {
@@ -195,6 +210,7 @@ export async function closeDeadline(tx: Db, id: string, done: DoneInput): Promis
       recurrenceMonths: current.recurrenceMonths,
       isEstimated: false,
       notes: null,
+      icon: current.icon,
     },
     id,
   );

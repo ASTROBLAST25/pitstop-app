@@ -303,6 +303,8 @@ export interface ServiceRecord {
   workshop: string | null;
   costCents: number | null;
   notes: string | null;
+  /** L'icona scelta con «Altro lavoro» (P122); null = quella del gruppo. */
+  icon: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -327,6 +329,8 @@ export interface ServiceInput {
   workshop: string | null;
   costCents: number | null;
   notes: string | null;
+  /** L'icona scelta (null = quella del gruppo). Assente = non cambia (saveServiceRecord). */
+  icon?: string | null;
 }
 
 export type ServiceField = keyof ServiceDraft;

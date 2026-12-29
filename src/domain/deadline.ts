@@ -33,6 +33,8 @@ export interface AdminDeadline {
   amountCents: number | null;
   previousId: string | null;
   notes: string | null;
+  /** L'icona scelta (solo «Altro», P122); null = il calendario. */
+  icon: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +47,8 @@ export interface DeadlineInput {
   recurrenceMonths: number | null;
   isEstimated: boolean;
   notes: string | null;
+  /** L'icona scelta (null = quella di partenza). Assente = non cambia (updateDeadline). */
+  icon?: string | null;
 }
 
 /** Nome da mostrare: il titolo per "altro", altrimenti il tipo. */

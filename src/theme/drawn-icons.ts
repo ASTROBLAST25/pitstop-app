@@ -1,8 +1,9 @@
 /**
  * Icone disegnate dall'app, per quello che i Material Symbols non hanno: il motore del gruppo «Motore»
  * (26/12/2026), la batteria dell'auto (27/12/2026) e le parti dell'auto scelte dall'utente il 28/12/2026
- * (olio, freni, candele, cinghia…). Le usano sia l'app (components/ui.tsx) sia il widget.
+ * (olio, freni, candele, cinghia…) e il 29/12/2026 (specchietto, portiera, finestrino, fari, sedile, cintura). Le usano sia l'app (components/ui.tsx) sia il widget.
  * Motore: sagoma da "engine" di Pictogrammers Material Design Icons (Apache 2.0), modificata a contorno.
+ * Cintura: "seatbelt" della stessa raccolta (Apache 2.0), così com'è.
  */
 
 /** Nei disegni il colore è scritto COLOR: lo mette drawnSvg. */
@@ -69,6 +70,30 @@ const DRAWINGS = {
   // Tergicristalli.
   windshield_wiper: stroked(
     `<path d="M2 10.5C8 4.5 16 4.5 22 10.5L18.5 19h-13z"/><path d="M12 19 8.5 10M6.3 11.2l4.6-1.9"/>`,
+  ),
+  // Specchietto (29/12/2026): il guscio, i riflessi del vetro e l'attacco alla portiera.
+  side_mirror: stroked(
+    `<path d="M9 4.5h9q3.2 0 3.2 3.2v4.6q0 3.2-3.2 3.2h-5.5Q6 15.5 6 9.5v-2q0-3 3-3z"/><path d="M11.5 11l3-3M15 12l3-3"/><path d="M6.6 12 2.5 14.5v5h4.8l2.7-4.6"/>`,
+  ),
+  // Portiera (29/12/2026): quella posteriore, con l'incavo della ruota.
+  car_door: stroked(
+    `<path d="M2.5 11.5 8 4.4Q8.8 3.5 10 3.5H19Q20 7 21.5 11.5V16.5Q18 17 17.5 20.5H6Q2.5 20.5 2.5 17z"/><path d="M2.5 11.5H21.5M12.5 15H15.5"/>`,
+  ),
+  // Finestrino, con i riflessi e il bordo della portiera.
+  car_window: stroked(
+    `<path d="M2.5 16.5 9.3 6.6Q10 5.5 11.4 5.5H21.5V16.5z"/><path d="M2 20.5H22M11.5 13l4-4M15.5 13.5l2.5-2.5"/>`,
+  ),
+  // Fari: il simbolo degli anabbaglianti.
+  headlight: stroked(
+    `<path d="M13.5 4.5H15q7 .8 7 7.2t-7 7.2h-1.5Q10.5 11.7 13.5 4.5z"/><path d="M8.8 6.2 2 8M8 10.8 2 12.5M8.2 15.2 2 17"/>`,
+  ),
+  // Sedile, con il poggiatesta.
+  car_seat: stroked(
+    `<path d="M6 2.5h3.5l.8 3.5H6.8z"/><path d="M5 8.5h5.5l1.8 6.5H18q2.5 0 2.5 2.3T18 19.5H9.3Q7.5 19.5 7.1 17.7z"/><path d="M9 22.5h9"/>`,
+  ),
+  // Cintura di sicurezza: la spia del cruscotto (persona di fronte, cintura sulla spalla e in vita).
+  seat_belt: shape(
+    'M12,2C13.11,2 14,2.9 14,4C14,5.11 13.11,6 12,6A2,2 0 0,1 10,4A2,2 0 0,1 12,2M12.39,14.79C14.03,14.79 15.46,14.89 16.64,15.04C16.7,12.32 16.46,9.92 16,9C15.87,8.73 15.69,8.5 15.5,8.3L7.43,15.22C8.79,15 10.5,14.79 12.39,14.79M7.46,17C7.59,18.74 7.85,20.5 8.27,22H10.34C10.05,21.12 9.84,20.09 9.68,19C9.68,19 12,18.56 14.32,19C14.16,20.09 13.95,21.12 13.66,22H15.73C16.17,20.45 16.43,18.61 16.56,16.79C15.41,16.65 14,16.54 12.39,16.54C10.46,16.54 8.78,16.75 7.46,17M12,7C12,7 9,7 8,9C7.66,9.68 7.44,11.15 7.37,12.96L13.92,7.34C12.93,7 12,7 12,7M18.57,5.67L17.43,4.34L13.92,7.35C14.47,7.54 15.05,7.84 15.5,8.3L18.57,5.67M20.67,15.83C20.58,15.8 19.14,15.33 16.64,15.04C16.63,15.61 16.6,16.2 16.56,16.79C18.81,17.07 20.1,17.5 20.12,17.5L20.67,15.83M7.37,12.96L3.43,16.34L4.32,17.82C4.34,17.81 5.5,17.36 7.46,17C7.35,15.59 7.32,14.2 7.37,12.96Z',
   ),
   // Marmitta.
   muffler: stroked(

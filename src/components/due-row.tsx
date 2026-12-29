@@ -119,7 +119,7 @@ export function DueLine({
       android_ripple={{ color: palette.surfaceAlt }}
       style={[styles.line, { borderBottomColor: palette.border }]}>
       {due.kind === 'scadenza' ? (
-        <AdminBubble type={due.deadline.type} size={36} />
+        <AdminBubble type={due.deadline.type} icon={due.deadline.icon} size={36} />
       ) : (
         <CategoryBubble
           category={due.kind === 'tagliando' ? due.group.tagliando.plan.category : due.plan.category}
@@ -202,7 +202,7 @@ export function NextDueCard({
         onPress={() => openDue(due, vehicleId)}
         style={styles.nextHead}>
         {due.kind === 'scadenza' ? (
-          <AdminBubble type={due.deadline.type} size={48} />
+          <AdminBubble type={due.deadline.type} icon={due.deadline.icon} size={48} />
         ) : (
           <CategoryBubble
             category={due.kind === 'tagliando' ? due.group.tagliando.plan.category : due.plan.category}

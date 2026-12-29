@@ -11,6 +11,7 @@
  * - "Cosa hai fatto?" (v1.1, P43): i lavori da spuntare, al posto di categoria, descrizione e
  *   "piani eseguiti" (components/job-picker.tsx, domain/jobs.ts). Categoria e titolo li scrive l'app.
  *   Un nuovo intervento può partire con un lavoro già spuntato ("Ho fatto questo lavoro").
+ * - Con «Altro lavoro» spuntato, l'icona accanto al testo si cambia toccandola (P122): l'icona dell'intervento al posto di quella del gruppo.
  * - v1.5 (P74): fino a 10 file allegati (PDF e immagini, fino a 10 MB) scelti dalla finestra dei
  *   file di Android; come le foto restano temporanei finché non si salva.
  */
@@ -39,6 +40,7 @@ import {
   keptCategory,
   NO_TYRE_CHANGE,
   selectionFromRecord,
+  serviceIcon,
   summarizeJobs,
   toggleAltro,
   toggleCategoryJob,
@@ -76,7 +78,7 @@ import {
   type PendingPhoto,
 } from '@/storage/photos';
 import { findTagliandoPlan } from '@/domain/standard-plans';
-import { useAppState } from '@/state/app-state';
+import { useAppState, useCategoryInfo } from '@/state/app-state';
 import {
   commitDocuments,
   discardPendingDocuments,
@@ -86,12 +88,14 @@ import {
   type PendingDocument,
 } from '@/storage/documents';
 import { pickFromGallery, takePhoto } from '@/storage/pick-photos';
+import { accentColor } from '@/theme/accents';
 import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
 import { DocumentRow } from './document-row';
+import { useIconChoice } from './icon-choice';
 import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
 import { RepeatReminder } from './repeat-reminder';
@@ -261,6 +265,19 @@ export function ServiceForm(props: Props) {
   const current = selection ?? EMPTY_SELECTION;
   const jobList = buildJobList(visiblePlans, jobCategories, current.categories.includes('tagliando'), deadlineJobs, motorJobs);
 
+  // Il gruppo che avrà l'intervento: dà il colore e l'icona di partenza (P122).
+  const summary = summarizeJobs(jobList, current, visiblePlans);
+  const keptGroup = props.mode === 'edit' && startSelection ? keptCategory(props.record, startSelection, current) : null;
+  const jobGroup = keptGroup ?? summary.category;
+  const groupInfo = useCategoryInfo()(jobGroup ?? 'altro');
+  const iconChoice = useIconChoice({
+    saved: props.mode === 'edit' ? props.record.icon : null,
+    start: groupInfo.icon,
+    color: accentColor(groupInfo.accent, palette),
+    owner: 'intervento',
+    onPicked: () => setDirty(true),
+  });
+
   /** Le spunte di partenza, appena caricate le manutenzioni. */
   const initialSelection = (loaded: PlanWithLastService[]): JobSelection => {
     const shown = loaded.filter((p) => p.active || initialLinked.includes(p.id));
@@ -422,15 +439,16 @@ export function ServiceForm(props: Props) {
   const save = async () => {
     if (locked.current) return;
     if (saving || processing || picking || selection === null) return;
-    const summary = summarizeJobs(jobList, selection, visiblePlans);
-    const keptGroup = props.mode === 'edit' && startSelection ? keptCategory(props.record, startSelection, selection) : null;
     const result = validateServiceDraft(
-      { ...draft, category: (keptGroup ?? summary.category) as ServiceCategory | null, title: summary.title },
+      { ...draft, category: jobGroup as ServiceCategory | null, title: summary.title },
       { today: today() },
     );
     const missingAltro = selection.categories.includes('altro') && !selection.altroText.trim();
+    // La scadenza di «Ricordamelo di nuovo» prende l'icona scelta per «Altro lavoro».
+    const chosenIcon = iconChoice.toStore;
+    const targets = reminderTargets(jobList, selection).map((t) => (t.key === 'altro' && chosenIcon !== null ? { ...t, icon: chosenIcon } : t));
     const reminderCheck = isCreate
-      ? validateReminders(reminderTargets(jobList, selection), reminders, today())
+      ? validateReminders(targets, reminders, today())
       : ({ ok: true, plans: [] } as const);
     if (!result.ok || missingAltro || !reminderCheck.ok) {
       const errs = result.ok ? {} : result.errors;
@@ -442,7 +460,7 @@ export function ServiceForm(props: Props) {
       return;
     }
     setReminderErrors({});
-    const input = result.value;
+    const input = { ...result.value, icon: serviceIcon(chosenIcon, startSelection, selection) };
     let written = false;
     locked.current = true;
     setSaving(true);
@@ -546,6 +564,7 @@ export function ServiceForm(props: Props) {
         onTogglePlan={(id) => changeSelection(togglePlanJob(selection, id))}
         onToggleAltro={() => changeSelection(toggleAltro(selection))}
         onAltroText={(text) => changeSelection({ ...selection, altroText: text })}
+        altroIcon={iconChoice}
         altroExtra={reminderFor('altro')}
         extra={(job) =>
           reminderFor(job.category) ??
