@@ -6,6 +6,7 @@
  */
 import { Tabs } from 'expo-router/js-tabs';
 import { useWindowDimensions, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SettingsButton, VehicleSelectorButton } from '@/components/header-buttons';
 import { Icon, type IconName } from '@/components/ui';
@@ -15,9 +16,12 @@ import { usePalette } from '@/theme/use-palette';
 
 /** La barra in basso ha un'altezza fissa e cinque nomi: oltre questo ingrandimento si taglierebbero. */
 const MAX_TAB_SCALE = 1.1;
+/** Con i gesti a tutto schermo alcuni telefoni non lasciano margine sotto: le scritte finirebbero sul bordo. */
+const MIN_TAB_BOTTOM = 8;
 
 export default function TabsLayout() {
   const palette = usePalette();
+  const insets = useSafeAreaInsets();
   // Quanto rimpicciolire prima che il telefono ingrandisca: 1 con le scritte normali.
   const shrink = Math.min(1, MAX_TAB_SCALE / useWindowDimensions().fontScale);
   const tabIcon = (name: IconName) =>
@@ -28,6 +32,7 @@ export default function TabsLayout() {
   useUpdateCheckAtStartup();
   return (
     <Tabs
+      safeAreaInsets={{ bottom: Math.max(insets.bottom, MIN_TAB_BOTTOM) }}
       screenOptions={{
         headerTitle: () => <VehicleSelectorButton />,
         headerTitleAlign: 'left',
