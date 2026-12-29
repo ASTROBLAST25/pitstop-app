@@ -129,5 +129,6 @@ export async function loadForecastData(db: Db, vehicleId: string, today: IsoDate
     }
   }
   const noFuelLog = vehicle !== null && fuelKindsFor(vehicle.fuel_type).length === 0;
-  return { id: vehicleId, sources, fuel, noFuelLog, undated: dues.undated };
+  // Un'auto passata ad «Altro» può avere vecchi rifornimenti: il suo carburante non si prevede più.
+  return { id: vehicleId, sources, fuel: noFuelLog ? [] : fuel, noFuelLog, undated: dues.undated };
 }

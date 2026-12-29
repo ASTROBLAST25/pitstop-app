@@ -8,7 +8,7 @@
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import type { MaintenancePlan, PlanInput } from '@/domain/plan';
 import type { ServiceCategory } from '@/domain/service';
-import { findTagliandoPlan, inferServiceSlot, toServiceSlot, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
+import { findTagliandoPlan, inferServiceSlot, noteForFuel, toServiceSlot, type ServiceSlot, type StandardPlan } from '@/domain/standard-plans';
 
 import type { Db } from './database';
 import { newId } from './ids';
@@ -66,7 +66,7 @@ export interface PlanWithLastService extends MaintenancePlan {
 }
 
 const LAST_SERVICE_SQL = `
-  SELECT p.*, s.id AS ls_id, s.date AS ls_date, s.km AS ls_km, s.title AS ls_title
+  SELECT p.*, (SELECT v.fuel_type FROM vehicles v WHERE v.id = p.vehicle_id) AS vehicle_fuel, s.id AS ls_id, s.date AS ls_date, s.km AS ls_km, s.title AS ls_title
   FROM maintenance_plans p
   LEFT JOIN service_records s ON s.id = (
     SELECT s2.id FROM service_record_plans l JOIN service_records s2 ON s2.id = l.service_record_id
@@ -75,11 +75,12 @@ const LAST_SERVICE_SQL = `
     LIMIT 1
   )`;
 
-type PlanWithLastRow = PlanRow & { ls_id: string | null; ls_date: string | null; ls_km: number | null; ls_title: string | null };
+type PlanWithLastRow = PlanRow & { vehicle_fuel: string | null; ls_id: string | null; ls_date: string | null; ls_km: number | null; ls_title: string | null };
 
 function toPlanWithLast(row: PlanWithLastRow): PlanWithLastService {
   return {
     ...toPlan(row),
+    notes: noteForFuel(row.notes, row.vehicle_fuel),
     lastService:
       row.ls_id !== null ? { id: row.ls_id, date: row.ls_date as string, km: row.ls_km as number, title: row.ls_title as string } : null,
   };
@@ -278,6 +279,12 @@ export async function fillMissingServiceSlots(db: Db): Promise<number> {
 export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<void> {
   // L'icona cambia solo se il modulo la manda (icon assente = resta com'è).
   const withIcon = input.icon !== undefined;
+  // Il modulo riceve la nota senza le frasi sul GPL (noteForFuel): se torna com'era, resta quella salvata.
+  const saved = await db.getFirstAsync<{ notes: string | null; fuel: string | null }>(
+    'SELECT p.notes, v.fuel_type AS fuel FROM maintenance_plans p JOIN vehicles v ON v.id = p.vehicle_id WHERE p.id = ?',
+    [id],
+  );
+  const notes = saved && input.notes === noteForFuel(saved.notes, saved.fuel) ? saved.notes : input.notes;
   const result = await db.runAsync(
     `UPDATE maintenance_plans SET name = ?, category = ?, interval_km = ?, interval_months = ?, baseline_date = ?,
        baseline_km = ?, service_slot = ?, notes = ?, ${withIcon ? 'icon = ?, ' : ''}updated_at = ?
@@ -290,7 +297,7 @@ export async function updatePlan(db: Db, id: string, input: PlanInput): Promise<
       input.baselineDate,
       input.baselineKm,
       input.serviceSlot,
-      input.notes,
+      notes,
       ...(withIcon ? [input.icon ?? null] : []),
       nowTimestamp(),
       id,
@@ -415,6 +422,8 @@ export async function copyPlans(db: Db, fromVehicleId: string, toVehicleId: stri
     const source = (await listPlans(tx, fromVehicleId)).filter((p) => planIds.includes(p.id));
     let position = await nextPosition(tx, toVehicleId);
     for (const plan of source) {
+      // La nota com'è salvata: quella sul GPL serve se l'auto di arrivo ce l'ha.
+      const saved = await tx.getFirstAsync<{ notes: string | null }>('SELECT notes FROM maintenance_plans WHERE id = ?', [plan.id]);
       await insertPlan(
         tx,
         toVehicleId,
@@ -426,7 +435,7 @@ export async function copyPlans(db: Db, fromVehicleId: string, toVehicleId: stri
           baselineDate: null,
           baselineKm: null,
           serviceSlot: plan.serviceSlot,
-          notes: plan.notes,
+          notes: saved?.notes ?? null,
           icon: plan.icon,
         },
         { position: position++, templateItemKey: plan.templateItemKey, active: true },

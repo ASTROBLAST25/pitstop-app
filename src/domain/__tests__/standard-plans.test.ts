@@ -11,6 +11,7 @@ import {
   proposePlans,
   serviceSlotChoices,
   splitCopyablePlans,
+  noteForFuel,
   STANDARD_PLANS,
   toServiceSlot,
   obsoletePlans,
@@ -187,7 +188,7 @@ describe("«Copia da un'altra auto» (21/12/2026)", () => {
     const split = splitCopyablePlans(source, target, 'benzina');
     expect(split.copyable.map((x) => x.id)).toEqual(['cinghia']);
     expect(split.alreadyThere).toBe(4);
-    expect(split.notForFuel).toBe(1);
+    expect(split.notForCar).toBe(1);
   });
 
   test('candele e candelette stanno in «Motore», ma si propongono solo alle auto a cui servono', () => {
@@ -200,13 +201,48 @@ describe("«Copia da un'altra auto» (21/12/2026)", () => {
     expect(ids('benzina')).toEqual(['candele', 'mie']);
     expect(ids('benzina_gpl')).toEqual(['candele', 'mie']);
     expect(ids('diesel')).toEqual(['candelette', 'mie']);
-    expect(ids('altro')).toEqual(['candele', 'candelette', 'mie']);
-    expect(splitCopyablePlans(plugs, [], 'diesel').notForFuel).toBe(1);
+    expect(ids('altro')).toEqual(['candele', 'mie']);
+    expect(splitCopyablePlans(plugs, [], 'diesel').notForCar).toBe(1);
   });
 
   test('a un\'auto a GPL senza scadenze si propone tutto', () => {
     const split = splitCopyablePlans(source, [], 'benzina_gpl');
-    expect(split).toEqual({ copyable: source, alreadyThere: 0, notForFuel: 0 });
+    expect(split).toEqual({ copyable: source, alreadyThere: 0, notForCar: 0 });
+  });
+
+  test('cinghia e AdBlue seguono le parti dell\'auto', () => {
+    const list = [
+      p('cinghia', 'Cinghia', 'olio_filtri', 'distribuzione'),
+      p('adblue', 'AdBlue', 'impianto_diesel', 'adblue'),
+      p('mia', 'Catena da controllare', 'olio_filtri', null),
+    ];
+    const ids = (fuel: string, timingDrive: 'cinghia' | 'catena' | null, hasAdblue: boolean) =>
+      splitCopyablePlans(list, [], fuel, { timingDrive, hasAdblue }).copyable.map((x) => x.id);
+    expect(ids('diesel', 'cinghia', true)).toEqual(['cinghia', 'adblue', 'mia']);
+    expect(ids('diesel', null, false)).toEqual(['cinghia', 'mia']);
+    expect(ids('diesel', 'catena', false)).toEqual(['mia']);
+    expect(ids('benzina', 'catena', false)).toEqual(['mia']);
+  });
+
+  test('ad «altro» non si copiano i lavori di GPL e diesel, anche scritti a mano', () => {
+    const list = [
+      p('gpl', 'Il mio GPL', 'impianto_gpl', null),
+      p('fap', 'FAP', 'impianto_diesel', 'fap'),
+      p('olio', 'Olio', 'olio_filtri', 'olio'),
+    ];
+    const split = splitCopyablePlans(list, [], 'altro', { timingDrive: null, hasAdblue: false });
+    expect(split.copyable.map((x) => x.id)).toEqual(['olio']);
+    expect(split.notForCar).toBe(2);
+  });
+
+  test('le frasi sul GPL si vedono solo sulle auto a GPL; le note scritte a mano restano', () => {
+    const plugs = STANDARD_PLANS.find((x) => x.key === 'candele')!.note;
+    const valves = STANDARD_PLANS.find((x) => x.key === 'valvole')!.note;
+    expect(noteForFuel(plugs, 'benzina_gpl')).toBe(plugs);
+    expect(noteForFuel(plugs, 'benzina')).toBeNull();
+    expect(noteForFuel(valves, 'benzina')).toBe("Se il motore ha le punterie idrauliche non serve: chiedi all'officina.");
+    expect(noteForFuel(`${plugs} NGK`, 'benzina')).toBe(`${plugs} NGK`);
+    expect(noteForFuel(null, 'benzina')).toBeNull();
   });
 });
 

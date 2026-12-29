@@ -1,7 +1,7 @@
 /**
  * Copia piani da un altro veicolo (SPEC.md §6.2, S5): si sceglie il veicolo e i piani;
  * le copie non hanno l'ultima esecuzione (sono "da completare"). Non si propongono quelle che
- * l'auto ha già né quelle che non servono alla sua alimentazione (21/12/2026).
+ * l'auto ha già né quelle che non le servono (alimentazione, cinghia, AdBlue).
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -19,7 +19,7 @@ import type { VehicleWithKm } from '@/db/vehicles';
 
 interface Source {
   vehicle: VehicleWithKm;
-  /** Le sue scadenze divise in: da copiare, già presenti, non adatte all'alimentazione (21/12/2026). */
+  /** Le sue scadenze divise in: da copiare, già presenti, non adatte all'auto (21/12/2026). */
   split: CopySplit<PlanWithLastService>;
 }
 
@@ -31,7 +31,7 @@ function countLabel(n: number): string {
 function skippedNote(split: CopySplit<PlanWithLastService>): string | null {
   const parts: string[] = [];
   if (split.alreadyThere > 0) parts.push(`${countLabel(split.alreadyThere)} ${split.alreadyThere === 1 ? "c'è già" : 'ci sono già'}`);
-  if (split.notForFuel > 0) parts.push(`${countLabel(split.notForFuel)} non ${split.notForFuel === 1 ? 'serve' : 'servono'} a quest'auto (alimentazione diversa)`);
+  if (split.notForCar > 0) parts.push(`${countLabel(split.notForCar)} non ${split.notForCar === 1 ? 'serve' : 'servono'} a quest'auto`);
   return parts.length > 0 ? `Non mostrate: ${parts.join(', ')}.` : null;
 }
 
@@ -51,11 +51,11 @@ export default function CopyPlansScreen() {
     (async () => {
       const others = vehicles.filter((v) => v.id !== targetId);
       const target = targetId ? await listPlans(db, targetId) : [];
-      const fuel = vehicles.find((v) => v.id === targetId)?.fuelType ?? null;
+      const car = vehicles.find((v) => v.id === targetId) ?? null;
       const list: Source[] = [];
       for (const vehicle of others) {
         const plans = await listPlans(db, vehicle.id);
-        if (plans.length > 0) list.push({ vehicle, split: splitCopyablePlans(plans, target, fuel) });
+        if (plans.length > 0) list.push({ vehicle, split: splitCopyablePlans(plans, target, car?.fuelType ?? null, car) });
       }
       if (active) setSources(list);
     })();

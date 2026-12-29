@@ -68,6 +68,21 @@ export interface StandardPlan {
 
 const WITH_SPARK_PLUGS: readonly FuelType[] = ['benzina', 'benzina_gpl'];
 
+const GPL_PLUGS_NOTE = 'Con il GPL le candele si consumano prima.';
+const HYDRAULIC_TAPPETS_NOTE = "Se il motore ha le punterie idrauliche non serve: chiedi all'officina.";
+const GPL_VALVES_NOTE = `Con il GPL le valvole lavorano di più. ${HYDRAULIC_TAPPETS_NOTE}`;
+
+/**
+ * La nota di una scadenza, senza le frasi sul GPL se l'auto non ce l'ha (29/12/2026). La nota salvata
+ * non si tocca (torna se si mette il GPL). Cambia solo il testo proposto dall'app, parola per parola:
+ * una nota scritta a mano resta com'è.
+ */
+export function noteForFuel(note: string | null, fuel: string | null): string | null {
+  if (fuel === 'benzina_gpl') return note;
+  if (note === GPL_PLUGS_NOTE) return null;
+  return note === GPL_VALVES_NOTE ? HYDRAULIC_TAPPETS_NOTE : note;
+}
+
 export const STANDARD_PLANS: readonly StandardPlan[] = [
   {
     key: 'tagliando',
@@ -156,7 +171,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
     intervalKm: 30_000,
     intervalMonths: 24,
     slot: 'alterno',
-    note: 'Con il GPL le candele si consumano prima.',
+    note: GPL_PLUGS_NOTE,
     fuels: WITH_SPARK_PLUGS,
   },
   {
@@ -186,7 +201,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
     intervalKm: 30_000,
     intervalMonths: 24,
     slot: 'alterno',
-    note: 'Con il GPL le valvole lavorano di più. Se il motore ha le punterie idrauliche non serve: chiedi all\'officina.',
+    note: GPL_VALVES_NOTE,
     fuels: ['benzina_gpl'],
   },
   {
@@ -206,7 +221,7 @@ export const STANDARD_PLANS: readonly StandardPlan[] = [
     intervalKm: 15_000,
     intervalMonths: 12,
     slot: 'ogni',
-    note: 'Con tanti tragitti brevi il FAP si intasa prima.',
+    note: "Solo se la tua auto ce l'ha. Con tanti tragitti brevi il FAP si intasa prima.",
     fuels: ['diesel'],
   },
   {
@@ -366,16 +381,25 @@ export function suggestedPlans(
 
 /**
  * Voci che stanno in «Motore», un gruppo per tutte le auto, ma servono solo ad alcune alimentazioni:
- * per queste non basta guardare il gruppo. Come in FUEL_ONLY (domain/service.ts), "altro" le vede tutte.
+ * per queste non basta guardare il gruppo. Le candele restano anche ad «altro», che può essere metano.
  */
 const KEY_FUEL_ONLY: Record<string, readonly string[]> = {
   candele: ['benzina', 'benzina_gpl', 'altro'],
-  candelette: ['diesel', 'altro'],
+  candelette: ['diesel'],
 };
 
 function planFitsFuel(plan: { category: string; templateItemKey: string | null }, fuel: string | null): boolean {
   const only = plan.templateItemKey ? KEY_FUEL_ONLY[plan.templateItemKey] : undefined;
+  // Copiando, ad «altro» non si propongono i lavori di GPL e diesel (negli interventi invece li vede).
+  if (fuel === 'altro' && (plan.category === 'impianto_gpl' || plan.category === 'impianto_diesel')) return false;
   return categoryFitsFuel(plan.category, fuel) && (!only || fuel === null || only.includes(fuel));
+}
+
+/** Cinghia e AdBlue, con le stesse regole delle scadenze proposte (proposePlans). */
+function planFitsParts(key: string | null, fuel: string | null, parts: VehicleParts | null): boolean {
+  const needs = STANDARD_PLANS.find((p) => p.key === key)?.needs;
+  if (!needs || !parts) return true;
+  return needs === 'cinghia' ? parts.timingDrive !== 'catena' : fuel === 'diesel' && parts.hasAdblue;
 }
 
 interface CopyCandidate {
@@ -391,30 +415,32 @@ export interface CopySplit<T> {
   copyable: T[];
   /** Quante non si propongono perché l'auto le ha già. */
   alreadyThere: number;
-  /** Quante non si propongono perché non servono alla sua alimentazione (il filtro GPL a un'auto a benzina). */
-  notForFuel: number;
+  /** Quante non si propongono perché non le servono (il filtro GPL a un'auto a benzina, la cinghia a una a catena). */
+  notForCar: number;
 }
 
 /**
  * Le scadenze di un'altra auto che si possono copiare: non quelle che l'auto ha già (stessa voce
- * consigliata, stesso nome, o un secondo tagliando) e non quelle che non servono alla sua alimentazione.
+ * consigliata, stesso nome, o un secondo tagliando) e non quelle che non servono alla sua alimentazione
+ * o alle sue parti (cinghia, AdBlue).
  */
 export function splitCopyablePlans<T extends CopyCandidate>(
   source: readonly T[],
   target: readonly Omit<CopyCandidate, 'id'>[],
   fuel: string | null,
+  parts: VehicleParts | null = null,
 ): CopySplit<T> {
   const norm = (name: string) => name.trim().toLocaleLowerCase('it');
   const keys = new Set(target.flatMap((p) => (p.templateItemKey ? [SAME_AS[p.templateItemKey] ?? p.templateItemKey] : [])));
   const names = new Set(target.map((p) => norm(p.name)));
   const hasTagliando = target.some((p) => p.serviceSlot === 'tagliando');
-  const split: CopySplit<T> = { copyable: [], alreadyThere: 0, notForFuel: 0 };
+  const split: CopySplit<T> = { copyable: [], alreadyThere: 0, notForCar: 0 };
   for (const plan of source) {
     const key = plan.templateItemKey ? (SAME_AS[plan.templateItemKey] ?? plan.templateItemKey) : null;
     if ((key !== null && keys.has(key)) || names.has(norm(plan.name)) || (hasTagliando && plan.serviceSlot === 'tagliando')) {
       split.alreadyThere += 1;
-    } else if (!planFitsFuel(plan, fuel)) {
-      split.notForFuel += 1;
+    } else if (!planFitsFuel(plan, fuel) || !planFitsParts(key, fuel, parts)) {
+      split.notForCar += 1;
     } else {
       split.copyable.push(plan);
     }

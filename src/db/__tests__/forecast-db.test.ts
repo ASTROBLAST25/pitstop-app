@@ -96,6 +96,17 @@ describe('spesa prevista dal database', () => {
     expect(buildForecast([data], 'mesi12', TODAY).fuelUnknown).toEqual([]);
   });
 
+  it('un\'auto passata ad «Altro» non prevede il carburante dei vecchi rifornimenti', async () => {
+    const { db, id } = await setup();
+    await saveFuelEntry(db, {
+      id: null, vehicleId: id,
+      input: { date: '2026-03-01', km: 58_000, fuel: 'benzina', litersCl: 3000, totalCents: 30_000, isFull: true, missedPrevious: false, station: null, notes: null },
+    });
+    expect(buildForecast([await loadForecastData(db, id, TODAY)], 'mesi12', TODAY).fuelCents).not.toBeNull();
+    await db.runAsync("UPDATE vehicles SET fuel_type = 'altro' WHERE id = ?", [id]);
+    expect(buildForecast([await loadForecastData(db, id, TODAY)], 'mesi12', TODAY).fuelCents).toBeNull();
+  });
+
   it('un pezzo del tagliando messo in pausa non cambia il prezzo del tagliando', async () => {
     const { db, id } = await setup();
     await save(db, id, {}, [], [PLAN, { ...PLAN, name: 'Olio motore', serviceSlot: 'ogni' }]);

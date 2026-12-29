@@ -9,7 +9,7 @@ import { toast } from '@/components/confirm';
 import { PlanForm } from '@/components/plan-form';
 import { AppText, Screen } from '@/components/ui';
 import { allowExit } from '@/components/unsaved';
-import { STANDARD_PLANS } from '@/domain/standard-plans';
+import { noteForFuel, STANDARD_PLANS } from '@/domain/standard-plans';
 import { useAppState } from '@/state/app-state';
 
 export default function NewPlanScreen() {
@@ -32,7 +32,7 @@ export default function NewPlanScreen() {
       <PlanForm
         mode="create"
         vehicleId={selectedVehicle.id}
-        standard={standard}
+        standard={standard && { ...standard, note: noteForFuel(standard.note, selectedVehicle.fuelType) }}
         onSaved={async (_id, inTagliando) => {
           await refresh();
           allowExit();
