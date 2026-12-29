@@ -430,4 +430,13 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE service_records ADD COLUMN icon TEXT;
     `,
   },
+  {
+    version: 18,
+    name: "Scheda tecnica dell'auto",
+    // SPEC.md P124 (scelte dell'utente del 29/12/2026): gomme, olio, batteria, lampadine… in un testo
+    // JSON (domain/vehicle-specs.ts). NULL = scheda vuota, come per le auto già salvate.
+    sql: `
+      ALTER TABLE vehicles ADD COLUMN specs TEXT;
+    `,
+  },
 ];

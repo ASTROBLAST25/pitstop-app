@@ -141,6 +141,9 @@ function RootNavigator() {
             <Stack.Screen name="veicoli/index" options={{ title: 'Auto', presentation: 'card' }} />
             <Stack.Screen name="veicoli/nuovo" options={{ title: 'Nuova auto', presentation: 'card' }} />
             <Stack.Screen name="veicoli/[id]" options={{ title: 'Modifica auto', presentation: 'card' }} />
+            <Stack.Screen name="scheda/[vehicleId]" options={{ title: 'Scheda tecnica' }} />
+            <Stack.Screen name="scheda/modifica" options={{ title: 'Modifica la scheda' }} />
+            <Stack.Screen name="scheda/condividi" options={{ title: 'Condividi la scheda' }} />
             <Stack.Screen name="intervento/nuovo" options={{ title: 'Nuovo intervento' }} />
             <Stack.Screen name="intervento/[id]" options={{ title: 'Intervento' }} />
             <Stack.Screen name="intervento/modifica/[id]" options={{ title: 'Modifica intervento' }} />

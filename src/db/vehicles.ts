@@ -10,6 +10,7 @@
 import { nowTimestamp, type IsoDate } from '@/domain/clock';
 import { proposeDeadlines, STANDARD_PLANS, type TimingDrive } from '@/domain/standard-plans';
 import type { FuelType, Vehicle, VehicleInput } from '@/domain/vehicle';
+import { hasSpecs, parseSpecs, type VehicleSpecs } from '@/domain/vehicle-specs';
 
 import type { Db } from './database';
 import { insertStandardDeadlines, refreshEstimatedRevision } from './deadlines';
@@ -206,6 +207,20 @@ export async function updateVehicle(db: Db, id: string, input: VehicleInput): Pr
       id,
     ],
   );
+}
+
+/** Scheda tecnica (P124): vuota se non è mai stata compilata. */
+export async function getVehicleSpecs(db: Db, id: string): Promise<VehicleSpecs> {
+  const row = await db.getFirstAsync<{ specs: string | null }>('SELECT specs FROM vehicles WHERE id = ?', [id]);
+  return parseSpecs(row?.specs ?? null);
+}
+
+export async function saveVehicleSpecs(db: Db, id: string, specs: VehicleSpecs): Promise<void> {
+  await db.runAsync('UPDATE vehicles SET specs = ?, updated_at = ? WHERE id = ?', [
+    hasSpecs(specs) ? JSON.stringify(specs) : null,
+    nowTimestamp(),
+    id,
+  ]);
 }
 
 export async function setVehicleArchived(db: Db, id: string, archived: boolean): Promise<void> {

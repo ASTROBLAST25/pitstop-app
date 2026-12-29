@@ -195,6 +195,16 @@ export default function HomeScreen() {
             <AppText variant="title">{selectedVehicle.name}</AppText>
             <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle)}</AppText>
           </View>
+          {/* Scheda tecnica (P124, idea dell'utente): i dati per gommista e ricambista. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scheda tecnica"
+            accessibilityHint="Gomme, olio, batteria e lampadine di questa auto"
+            onPress={() => router.push({ pathname: '/scheda/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
+            android_ripple={{ color: palette.surfaceAlt, borderless: true }}
+            style={styles.info}>
+            <Icon name="info" size={26} color={palette.primary} />
+          </Pressable>
         </View>
         <View style={styles.badges}>
           {selectedVehicle.plate ? <Badge text={selectedVehicle.plate} /> : null}
@@ -406,6 +416,7 @@ const styles = StyleSheet.create({
   backupRunning: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, justifyContent: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  info: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm, minHeight: 48 },
   kmHint: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs, marginBottom: SPACING.xs },
