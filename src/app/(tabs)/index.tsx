@@ -196,15 +196,17 @@ export default function HomeScreen() {
             <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle)}</AppText>
           </View>
           {/* Scheda tecnica (P124, idea dell'utente): i dati per gommista e ricambista. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Scheda tecnica"
-            accessibilityHint="Gomme, olio, batteria e lampadine di questa auto"
-            onPress={() => router.push({ pathname: '/scheda/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
-            android_ripple={{ color: palette.surfaceAlt, borderless: true }}
-            style={styles.info}>
-            <Icon name="info" size={26} color={palette.primary} />
-          </Pressable>
+          <TourTarget name="scheda">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Scheda tecnica"
+              accessibilityHint="Gomme, olio, batteria e lampadine di questa auto"
+              onPress={() => router.push({ pathname: '/scheda/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
+              android_ripple={{ color: palette.surfaceAlt, borderless: true }}
+              style={styles.info}>
+              <Icon name="info" size={26} color={palette.primary} />
+            </Pressable>
+          </TourTarget>
         </View>
         <View style={styles.badges}>
           {selectedVehicle.plate ? <Badge text={selectedVehicle.plate} /> : null}

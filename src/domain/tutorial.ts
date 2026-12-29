@@ -1,5 +1,5 @@
 /**
- * Tutorial (v1.6, SPEC.md P85): un giro nell'app in 8 passi. Le schermate vere, con dati di esempio,
+ * Tutorial (v1.6, SPEC.md P85): un giro nell'app in 9 passi. Le schermate vere, con dati di esempio,
  * si scuriscono e resta illuminata una cosa alla volta, con un fumetto. Prima (v1.2, P60) erano
  * 5 pagine con un'icona e un testo. Scelte dell'utente del 22/12/2026:
  * - si apre da solo una volta, dopo il primo avvio e a chi aggiorna (dopo le Novità), e prima chiede;
@@ -9,7 +9,7 @@
 export type TourTab = 'home' | 'interventi' | 'scadenze' | 'rifornimenti' | 'costi';
 
 /** Le cose che si possono illuminare (components/tour-target.tsx). */
-export type TourTargetName = 'auto' | 'km' | 'aggiungi' | 'prossima' | 'totale' | 'impostazioni';
+export type TourTargetName = 'auto' | 'scheda' | 'km' | 'aggiungi' | 'prossima' | 'totale' | 'impostazioni';
 
 export interface TourStep {
   tab: TourTab;
@@ -19,6 +19,7 @@ export interface TourStep {
 
 export const TOUR_STEPS: readonly TourStep[] = [
   { tab: 'home', target: 'auto', text: 'Tocca qui per cambiare auto o aggiungerne una.' },
+  { tab: 'home', target: 'scheda', text: 'Con la «i» apri la scheda tecnica: gomme, olio, batteria e lampadine, da dire al gommista o al ricambista.' },
   { tab: 'home', target: 'km', text: 'Aggiorna i km ogni tanto: così gli avvisi arrivano al momento giusto.' },
   { tab: 'interventi', target: 'aggiungi', text: 'Hai fatto un lavoro? Aggiungilo qui, con costo e foto della ricevuta.' },
   {

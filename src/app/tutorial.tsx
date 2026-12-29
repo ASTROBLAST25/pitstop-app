@@ -1,5 +1,5 @@
 /**
- * Tutorial (v1.6, SPEC.md P85): un giro nell'app in 8 passi (domain/tutorial.ts). Prima chiede
+ * Tutorial (v1.6, SPEC.md P85): un giro nell'app in 9 passi (domain/tutorial.ts). Prima chiede
  * «Facciamo un giro?», poi mostra le schede vere con un'auto di esempio (components/tour-example.tsx):
  * tutto scurito tranne la cosa di cui parla il fumetto e, nella barra in basso, la sezione in cui ci
  * si trova (scelta dell'utente del 23/12/2026). Si toccano solo i pulsanti del fumetto.
@@ -154,7 +154,7 @@ export default function TutorialScreen() {
           </View>
         </View>
 
-        <Dark spot={current} round={index >= 0 && TOUR_STEPS[index].target === 'aggiungi'} />
+        <Dark spot={current} round={index >= 0 && ['aggiungi', 'scheda'].includes(TOUR_STEPS[index].target)} />
         {/* La sezione in cui ci si trova, ridisegnata sopra il buio. */}
         {ready && index >= 0 ? (
           <View style={styles.litBar} pointerEvents="none" importantForAccessibility="no-hide-descendants">

@@ -1,10 +1,11 @@
 /** Tutorial (v1.6, SPEC.md P85): i passi del giro, cosa si illumina e l'ordine con le Novità all'avvio. */
 import { bubbleSide, startupPages, TOUR_STEPS, visibleSpot } from '../tutorial';
 
-test('8 passi, che passano da tutte le schede e finiscono in Home', () => {
-  expect(TOUR_STEPS).toHaveLength(8);
+test('9 passi, che passano da tutte le schede e finiscono in Home', () => {
+  expect(TOUR_STEPS).toHaveLength(9);
+  expect(TOUR_STEPS[1]).toMatchObject({ tab: 'home', target: 'scheda' });
   expect(new Set(TOUR_STEPS.map((s) => s.tab))).toEqual(new Set(['home', 'interventi', 'scadenze', 'rifornimenti', 'costi']));
-  expect(TOUR_STEPS[7]).toMatchObject({ tab: 'home', target: 'impostazioni' });
+  expect(TOUR_STEPS[8]).toMatchObject({ tab: 'home', target: 'impostazioni' });
 });
 
 describe('cosa si illumina', () => {
