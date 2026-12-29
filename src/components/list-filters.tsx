@@ -101,6 +101,8 @@ function Chip({ label, selected, onPress, icon }: { label: string; selected: boo
       accessibilityState={{ selected }}
       accessibilityLabel={label}
       onPress={onPress}
+      // Il chip è alto 36: con questo si tocca su 48.
+      hitSlop={{ top: 6, bottom: 6 }}
       style={[
         styles.chip,
         {
@@ -216,8 +218,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: SPACING.sm },
-  bleed: { marginHorizontal: -SPACING.lg },
-  chips: { gap: SPACING.sm, paddingHorizontal: SPACING.lg },
+  // Il margine negativo lascia l'aspetto com'è e dà spazio all'area da toccare dei chip.
+  bleed: { marginHorizontal: -SPACING.lg, marginVertical: -6 },
+  chips: { gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingVertical: 6 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

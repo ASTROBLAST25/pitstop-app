@@ -6,7 +6,7 @@
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -292,6 +292,8 @@ export function TextField({
   required = false,
   onFocus,
   onBlur,
+  inputRef,
+  onNext,
 }: {
   label: string;
   value: string;
@@ -306,6 +308,9 @@ export function TextField({
   maxLength?: number;
   multiline?: boolean;
   required?: boolean;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  /** Il tasto della tastiera diventa «Avanti» e passa alla casella dopo, senza chiuderla. */
+  onNext?: () => void;
 }) {
   const palette = usePalette();
   const ref = useScrollToError(error);
@@ -313,6 +318,10 @@ export function TextField({
     <View ref={ref} style={styles.field}>
       <AppText variant="label">{required ? `${label} *` : label}</AppText>
       <TextInput
+        ref={inputRef}
+        returnKeyType={onNext ? 'next' : undefined}
+        onSubmitEditing={onNext}
+        submitBehavior={onNext ? 'submit' : undefined}
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
@@ -346,6 +355,9 @@ export function TextField({
 }
 
 /* ---------- Scelta a chip ---------- */
+
+/** Il chip è alto 40: con questo si tocca su 48. */
+const CHIP_SLOP = { top: 4, bottom: 4 };
 
 export function ChoiceField<T extends string>({
   label,
@@ -382,6 +394,7 @@ export function ChoiceField<T extends string>({
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               onPress={() => onChange(option.value)}
+              hitSlop={CHIP_SLOP}
               style={[
                 styles.chip,
                 {
@@ -403,6 +416,7 @@ export function ChoiceField<T extends string>({
             accessibilityRole="button"
             accessibilityLabel={extra.accessibilityLabel ?? extra.label}
             onPress={extra.onPress}
+            hitSlop={CHIP_SLOP}
             style={[styles.chip, { backgroundColor: palette.surface, borderColor: palette.primary }]}>
             <Icon name={extra.icon} size={16} color={palette.primary} />
             <Text style={{ color: palette.primary, fontSize: 15 }}>{extra.label}</Text>
@@ -616,7 +630,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   inputMultiline: { minHeight: 96, paddingTop: SPACING.md, textAlignVertical: 'top' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  // Il margine negativo lascia l'aspetto com'è e dà spazio all'area da toccare (CHIP_SLOP).
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, paddingVertical: 4, marginVertical: -4 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

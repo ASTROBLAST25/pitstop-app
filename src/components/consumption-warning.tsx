@@ -40,7 +40,7 @@ export function ConsumptionWarning({
       </View>
       {explain ? (
         <AppText color={palette.textSecondary}>
-          {"Può dipendere dal freddo, da tragitti più brevi, dal traffico o dalle gomme sgonfie. Se continua, fai controllare l'auto."}
+          {"Può dipendere dal freddo, da tragitti più brevi, dal traffico o dalle gomme sgonfie. Se continua, fai controllare l'auto. Controlla anche litri e km degli ultimi pieni."}
         </AppText>
       ) : null}
       {children}

@@ -11,8 +11,8 @@
  * - I km vengono controllati rispetto alle altre letture (§7.1).
  * - In modifica c'è anche "Elimina".
  */
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { checkFuelKm, listFuelEntries, listStations, saveFuelEntry } from '@/db/fuel';
 import { getCurrentKm } from '@/db/odometer';
@@ -102,6 +102,8 @@ export function FuelForm(props: Props) {
   const [saving, setSaving] = useState(false);
   // `saving` cambia solo al prossimo disegno: due tocchi ravvicinati passerebbero entrambi.
   const locked = useRef(false);
+  const litersRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const totalRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [dirty, setDirty] = useState(false);
   useUnsavedGuard(dirty);
   const [stations, setStations] = useState<string[]>([]);
@@ -236,6 +238,7 @@ export function FuelForm(props: Props) {
           onChangeText={(t) => update('kmText', t)}
           error={errors.kmText}
           keyboardType="number-pad"
+          onNext={() => litersRef.current?.focus()}
           placeholder="Es. 193000"
           hint={`${kmHint}${lastKmHint}`}
         />
@@ -264,6 +267,8 @@ export function FuelForm(props: Props) {
           <View style={styles.flex}>
             <TextField
               label="Litri"
+              inputRef={litersRef}
+              onNext={() => totalRef.current?.focus()}
               required
               value={draft.litersText}
               onChangeText={(t) => update('litersText', t)}
@@ -275,6 +280,7 @@ export function FuelForm(props: Props) {
           <View style={styles.flex}>
             <TextField
               label="Importo (€)"
+              inputRef={totalRef}
               required
               value={draft.totalText}
               onChangeText={(t) => update('totalText', t)}

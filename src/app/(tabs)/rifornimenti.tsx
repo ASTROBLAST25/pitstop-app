@@ -15,7 +15,7 @@
  * L'elenco torna in cima cambiando auto e dopo un rifornimento nuovo.
  */
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, SectionList, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
@@ -28,6 +28,7 @@ import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import { consumptionTrend } from '@/domain/consumption-trend';
 import {
+  consumptionNote,
   consumptionSegments,
   formatConsumption,
   formatLiters,
@@ -136,6 +137,9 @@ export default function FuelScreen() {
     const open = filtering || isOpen(section.year);
     return { ...section, open, all: section.data, data: open ? section.data : [] };
   });
+  // La nota sopra serve solo se una media si vede, nel riquadro o in un anno dei risultati.
+  const hasAverages =
+    summary.perFuel.some((f) => f.consumption) || sections.some((s) => yearConsumption(segments, s.year).length > 0);
   const toggleYear = (year: string) =>
     setYearChoices((c) => ({ ...c, open: { ...c.open, [year]: !isOpen(year) } }));
   const set = (change: Partial<FuelFilters>) => setFilters((f) => ({ ...f, ...change }));
@@ -198,6 +202,7 @@ export default function FuelScreen() {
                 allLabel="Tutti i carburanti"
               />
               {filtering ? <ResultsBar text={resultsText()} onClear={() => pick(NO_FUEL_FILTERS)} /> : null}
+              {filtering && hasAverages ? <AppText variant="caption">Le medie contano tutti i rifornimenti.</AppText> : null}
             </View>
           ) : undefined
         }
@@ -226,9 +231,16 @@ export default function FuelScreen() {
               </View>
               {split ? <AppText variant="caption">{split}</AppText> : null}
               {averages.map(({ fuel, consumption }) => (
-                <AppText key={fuel} variant="caption">
-                  {`Media ${fuel === 'gpl' ? 'GPL' : FUEL_KIND_LABELS[fuel].toLowerCase()}: ${formatConsumption(consumption)}`}
-                </AppText>
+                <Fragment key={fuel}>
+                  <AppText variant="caption">
+                    {`Media ${fuel === 'gpl' ? 'GPL' : FUEL_KIND_LABELS[fuel].toLowerCase()}: ${formatConsumption(consumption)}`}
+                  </AppText>
+                  {fuel === 'gpl' ? (
+                    <AppText variant="caption">
+                      {consumptionNote(selectedVehicle.fuelType, entries, segments.filter((s) => s.fuel === 'gpl'))}
+                    </AppText>
+                  ) : null}
+                </Fragment>
               ))}
             </Pressable>
           );

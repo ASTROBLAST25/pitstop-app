@@ -271,6 +271,7 @@ export function VehicleForm(props: Props) {
       vehicleId,
       missing.map((p) => p.key),
       today(),
+      { withDeadlines: false },
     );
   };
 

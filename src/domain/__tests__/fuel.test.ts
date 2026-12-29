@@ -232,7 +232,7 @@ describe('carburanti del veicolo', () => {
     const gasBefore = [entry('2026-01-01', 1000, 3000), entry('2026-01-10', 1400, 3000), ...petrol];
     const gasAfter = [...petrol, entry('2026-04-01', 3000, 3000), entry('2026-05-01', 3400, 3000)];
     expect(note('benzina', petrol, 'benzina')).toBeNull();
-    expect(note('benzina_gpl', gasBefore, 'gpl')).toBe('Indicativo: una parte dei km può essere stata fatta a benzina.');
+    expect(note('benzina_gpl', gasBefore, 'gpl')).toBe("Indicativo: se hai fatto km a benzina, in realtà l'auto consuma di più.");
     expect(note('benzina_gpl', gasBefore, 'benzina')).toBe('Indicativo: una parte dei km può essere stata fatta a GPL.');
     expect(note('benzina_gpl', gasAfter, 'benzina')).toBeNull(); // prima di montare l'impianto
     expect(note('benzina', gasBefore, 'benzina')).toBeNull(); // impianto tolto

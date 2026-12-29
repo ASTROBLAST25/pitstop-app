@@ -105,6 +105,11 @@ describe('migrazione dalla versione 2 alla 3', () => {
     // Le scadenze non si duplicano.
     await addStandardPlansToVehicle(db, 'v1', [], '2026-12-07');
     expect(await listOpenDeadlines(db, 'v1')).toHaveLength(4);
+
+    // Dopo «Modifica auto» solo i piani: il bollo eliminato apposta non torna.
+    await db.runAsync("DELETE FROM admin_deadlines WHERE vehicle_id = 'v1' AND type = 'bollo'");
+    await addStandardPlansToVehicle(db, 'v1', [], '2026-12-07', { withDeadlines: false });
+    expect((await listOpenDeadlines(db, 'v1')).map((d) => d.type)).not.toContain('bollo');
   });
 });
 

@@ -477,7 +477,7 @@ export function consumptionNote(
   entries: readonly ConsumptionEntry[],
   segments: readonly ConsumptionSegment[],
 ): string | null {
-  if (segments.some((s) => s.fuel === 'gpl')) return 'Indicativo: una parte dei km può essere stata fatta a benzina.';
+  if (segments.some((s) => s.fuel === 'gpl')) return "Indicativo: se hai fatto km a benzina, in realtà l'auto consuma di più.";
   if (vehicleFuel !== 'benzina_gpl') return null;
   const ends = new Set(segments.filter((s) => s.fuel === 'benzina').map((s) => s.toId));
   return entries.some((e) => ends.has(e.id) && hasGplBefore(entries, e))

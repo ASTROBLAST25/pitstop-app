@@ -140,7 +140,8 @@ export async function createVehicle(
 
 /**
  * Aggiunge a un veicolo esistente i piani proposti scelti (chiavi di STANDARD_PLANS) e le
- * scadenze amministrative che gli mancano (per esempio il serbatoio GPL dopo aver messo il GPL).
+ * scadenze amministrative che gli mancano. Con `withDeadlines: false` solo i piani: dopo «Modifica
+ * auto» un bollo eliminato apposta non deve tornare (il serbatoio GPL lo aggiunge addGplTankDeadline).
  * Restituisce quanti piani ha creato.
  */
 export async function addStandardPlansToVehicle(
@@ -148,12 +149,14 @@ export async function addStandardPlansToVehicle(
   vehicleId: string,
   planKeys: readonly string[],
   today: IsoDate,
+  { withDeadlines = true }: { withDeadlines?: boolean } = {},
 ): Promise<number> {
   const vehicle = await getVehicle(db, vehicleId);
   if (!vehicle) return 0;
   const plans = STANDARD_PLANS.filter((p) => planKeys.includes(p.key));
   await db.transaction(async (tx) => {
     await insertStandardPlans(tx, vehicleId, plans);
+    if (!withDeadlines) return;
     await insertStandardDeadlines(tx, vehicleId, proposeDeadlines(vehicle.fuelType), {
       registrationDate: vehicle.registrationDate,
       today,
