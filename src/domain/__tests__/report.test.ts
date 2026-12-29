@@ -218,7 +218,7 @@ test('rifornimenti: riepilogo per carburante, GPL prima; elenco solo se richiest
   const without = visible(buildReportHtml(data(), { includeFuelList: false }));
   expect(without).toContain('Dal 01/10/2026 al 10/11/2026.');
   expect(without).toContain('GPL 3 105,00 l 84,00 € 13,3 km/l · 7,5 l/100 km');
-  expect(without).toContain('Benzina 1 10,00 l 18,50 € Servono due pieni di benzina senza GPL in mezzo');
+  expect(without).toContain('Benzina 1 10,00 l 18,50 € Con il GPL è normale che manchi, servono due pieni di benzina di fila');
   expect(without).toContain('Totale 4 102,50 €');
   expect(without).not.toContain('Elenco dei rifornimenti');
 

@@ -488,7 +488,8 @@ export function consumptionNote(
 /** Cosa serve per avere un consumo, quando non c'è. `withGpl`: l'auto va, o andava, anche a GPL. */
 export function neededForConsumption(fuel: FuelKind, withGpl: boolean): string {
   if (fuel === 'gpl') return 'servono due pieni di GPL';
-  return withGpl && fuel === 'benzina' ? 'servono due pieni di benzina senza GPL in mezzo' : 'servono due pieni';
+  if (withGpl && fuel === 'benzina') return 'con il GPL è normale che manchi, servono due pieni di benzina di fila';
+  return 'servono due pieni';
 }
 
 /** Riepilogo degli ultimi 12 mesi (in alto nella scheda Rifornimenti). */

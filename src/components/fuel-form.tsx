@@ -280,7 +280,7 @@ export function FuelForm(props: Props) {
               onChangeText={(t) => update('totalText', t)}
               error={errors.totalText}
               keyboardType="decimal-pad"
-              placeholder="Es. 28,40"
+              placeholder={draft.fuel === 'gpl' ? 'Es. 28,40' : 'Es. 62,00'}
             />
           </View>
         </View>

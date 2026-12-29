@@ -386,7 +386,7 @@ export function VehicleForm(props: Props) {
           options={TIMING_OPTIONS}
           value={draft.timingDrive}
           onChange={(v) => update('timingDrive', v)}
-          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il cambio della cinghia: lo elimini quando lo scopri."
+          hint="La cinghia va cambiata ogni tanto, la catena di solito no. Se non lo sai, ti propongo il cambio della cinghia: quando lo scopri, scegli qui e ti chiedo se eliminarlo."
         />
         <TextField
           label="Targa"
