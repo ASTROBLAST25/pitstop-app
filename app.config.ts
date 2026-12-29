@@ -95,7 +95,7 @@ const config: ExpoConfig = {
     [
       'expo-notifications',
       {
-        icon: './assets/images/android-icon-monochrome.png',
+        icon: './assets/images/notification-icon.png',
         color: '#1F5FAF',
         defaultChannel: 'scadenze',
       },

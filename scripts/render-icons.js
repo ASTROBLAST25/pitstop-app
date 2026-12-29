@@ -26,6 +26,7 @@ const TARGETS = [
   { svg: 'pitstop-foreground.svg', png: 'android-icon-foreground.png', size: 1024 },
   { svg: 'pitstop-monochrome.svg', png: 'android-icon-monochrome.png', size: 1024 },
   { svg: 'pitstop-splash.svg', png: 'splash-icon.png', size: 1024 },
+  { svg: 'pitstop-notification.svg', png: 'notification-icon.png', size: 96 },
 ];
 
 function pngSize(file) {
