@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ConsumptionWarning } from '@/components/consumption-warning';
-import { FuelLoadError } from '@/components/fuel-load-error';
+import { LoadError } from '@/components/load-error';
 import { ValueChart } from '@/components/price-chart';
 import { AppText, Card, ChoiceField, Screen } from '@/components/ui';
 import { today } from '@/domain/clock';
@@ -65,7 +65,7 @@ export default function ConsumptionScreen() {
   const vehicleId = selectedVehicle?.id ?? null;
   const { entries, failed, retry } = useFuelEntries(vehicleId);
 
-  if (failed) return <FuelLoadError onRetry={retry} />;
+  if (failed) return <LoadError what="i rifornimenti" onRetry={retry} />;
   if (!selectedVehicle || entries === null) {
     return <View style={{ flex: 1, backgroundColor: palette.background }} />;
   }

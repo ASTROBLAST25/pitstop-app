@@ -14,11 +14,12 @@
  * - «Spesa prevista» (P91) sotto il totale, solo con l'anno in corso: i prossimi 12 mesi, per l'auto
  *   o per tutte quelle non archiviate. Toccandola si apre l'elenco (schermata spesa-prevista).
  */
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppText, Button, Card, ChoiceField, Icon, Screen, type IconName } from '@/components/ui';
+import { LoadError } from '@/components/load-error';
 import { TourTarget } from '@/components/tour-target';
 import { CostBubble } from '@/components/visuals';
 import { listCostEntries } from '@/db/costs';
@@ -37,12 +38,12 @@ import {
   yearCosts,
   yearTotals,
   type CategoryTotal,
-  type CostEntry,
   type YearComparison,
 } from '@/domain/costs';
 import { buildForecast, missingText, NO_PRICES } from '@/domain/forecast';
 import { formatEuro } from '@/domain/format';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
+import { useLoad } from '@/state/use-load';
 import { useForecast } from '@/state/use-forecast';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -55,28 +56,16 @@ const CHART_HEIGHT = 120;
 export default function CostsScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { vehicles, selectedVehicle, dataVersion } = useAppState();
+  const { vehicles, selectedVehicle } = useAppState();
   const [scope, setScope] = useState<Scope>('veicolo');
   const [chosenYear, setChosenYear] = useState<number | null>(null);
-  const [entries, setEntries] = useState<CostEntry[] | null>(null);
 
   // Senza un veicolo attivo (tutti archiviati) si vedono comunque le spese di tutti.
   const showAll = scope === 'tutti' || !selectedVehicle;
   const vehicleId = showAll ? null : selectedVehicle.id;
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      listCostEntries(db, vehicleId).then((list) => {
-        if (active) setEntries(list);
-      });
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
-  );
+  const load = useCallback(() => listCostEntries(db, vehicleId), [db, vehicleId]);
+  const { data: entries, failed, retry } = useLoad(load);
 
   if (vehicles.length === 0) {
     return (
@@ -85,6 +74,7 @@ export default function CostsScreen() {
       </View>
     );
   }
+  if (failed) return <LoadError what="le spese" onRetry={retry} />;
   if (entries === null) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
 
   const todayIso = today();

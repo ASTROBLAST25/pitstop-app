@@ -379,8 +379,8 @@ function PlanStep({
         ) : null}
       </Card>
       <Button label={saving ? 'Salvataggio…' : 'Avanti'} icon="arrow_forward" onPress={save} disabled={saving} />
-      <Button label="Non lo so" variant="secondary" onPress={() => onNext(false)} />
-      <Button label="Indietro" variant="ghost" onPress={onBack} />
+      <Button label="Non lo so" variant="secondary" onPress={() => onNext(false)} disabled={saving} />
+      <Button label="Indietro" variant="ghost" onPress={onBack} disabled={saving} />
     </>
   );
 }
@@ -586,8 +586,8 @@ function DeadlineStep({
         )}
       </Card>
       <Button label={saving ? 'Salvataggio…' : 'Avanti'} icon="arrow_forward" onPress={save} disabled={saving} />
-      <Button label="Non lo so" variant="secondary" onPress={() => onNext(false)} />
-      <Button label="Indietro" variant="ghost" onPress={onBack} />
+      <Button label="Non lo so" variant="secondary" onPress={() => onNext(false)} disabled={saving} />
+      <Button label="Indietro" variant="ghost" onPress={onBack} disabled={saving} />
     </>
   );
 }

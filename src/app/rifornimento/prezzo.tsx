@@ -13,7 +13,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { FuelLoadError } from '@/components/fuel-load-error';
+import { LoadError } from '@/components/load-error';
 import { PriceChart } from '@/components/price-chart';
 import { AppText, Card, ChoiceField, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { today } from '@/domain/clock';
@@ -53,7 +53,7 @@ export default function FuelPriceScreen() {
   const vehicleId = selectedVehicle?.id ?? null;
   const { entries, failed, retry } = useFuelEntries(vehicleId);
 
-  if (failed) return <FuelLoadError onRetry={retry} />;
+  if (failed) return <LoadError what="i rifornimenti" onRetry={retry} />;
   if (!selectedVehicle || entries === null) {
     return <View style={{ flex: 1, backgroundColor: palette.background }} />;
   }
@@ -120,7 +120,9 @@ export default function FuelPriceScreen() {
               <AppText variant="caption">{selected.station ? selected.station : 'Distributore non scritto'}</AppText>
               {points.length > 1 ? <AppText variant="caption">Tocca un altro punto per vedere quel rifornimento.</AppText> : null}
             </View>
-            {points.length > 1 ? (
+            {points.length > 1 && stats.lowest.milli === stats.highest.milli ? (
+              <AppText variant="caption">In questo periodo hai pagato sempre lo stesso prezzo.</AppText>
+            ) : points.length > 1 ? (
               <View style={styles.extremes}>
                 <View style={styles.extreme}>
                   <AppText variant="caption">Il più basso</AppText>

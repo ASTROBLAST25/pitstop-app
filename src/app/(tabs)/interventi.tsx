@@ -5,12 +5,13 @@
  * "Togli i filtri". I filtri si perdono chiudendo l'app (scelta dell'utente).
  * Ogni voce: data, icona della categoria, descrizione, km, costo e graffetta se ci sono foto.
  */
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Keyboard, Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { FilterChips, PeriodDialog, ResultsBar, SearchBox } from '@/components/list-filters';
+import { LoadError } from '@/components/load-error';
 import { AppText, Icon } from '@/components/ui';
 import { CategoryBubble } from '@/components/visuals';
 import { useDb } from '@/db/provider';
@@ -28,37 +29,25 @@ import {
 } from '@/domain/search';
 import { groupByYear } from '@/domain/service';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
+import { useLoad } from '@/state/use-load';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 export default function InterventionsScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { selectedVehicle, dataVersion } = useAppState();
+  const { selectedVehicle } = useAppState();
   const categoryOf = useCategoryInfo();
-  const [records, setRecords] = useState<ServiceListItem[] | null>(null);
   const [filters, setFilters] = useState<ServiceFilters>(NO_SERVICE_FILTERS);
   const [periodOpen, setPeriodOpen] = useState(false);
   const addButton = useAddButton(selectedVehicle?.id ?? null);
 
   const vehicleId = selectedVehicle?.id ?? null;
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      if (vehicleId) {
-        listServiceRecords(db, vehicleId).then((list) => {
-          if (active) setRecords(list);
-        });
-      } else {
-        setRecords([]);
-      }
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
+  const load = useCallback(
+    (): Promise<ServiceListItem[]> => (vehicleId ? listServiceRecords(db, vehicleId) : Promise.resolve([])),
+    [db, vehicleId],
   );
+  const { data: records, failed, retry } = useLoad(load);
 
   if (!selectedVehicle) {
     return (
@@ -67,6 +56,7 @@ export default function InterventionsScreen() {
       </View>
     );
   }
+  if (failed) return <LoadError what="gli interventi" onRetry={retry} />;
   if (records === null) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
 
   const years = [...new Set(records.map((r) => r.date.slice(0, 4)))];

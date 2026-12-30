@@ -4,13 +4,14 @@
  * Solo le letture inserite qui si possono eliminare: le altre appartengono a un intervento
  * (o al veicolo, quella iniziale).
  */
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
 import { useKmConflict } from '@/components/km-conflict';
 import { DateField } from '@/components/date-field';
+import { LoadError } from '@/components/load-error';
 import { ReadingRow, removeReading } from '@/components/readings';
 import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
 import { addManualReading, checkNewReading, listReadings, type StoredReading } from '@/db/odometer';
@@ -22,13 +23,13 @@ import { readingsToCheck } from '@/domain/odometer-history';
 import { describeRate, kmContextFrom } from '@/domain/schedule';
 import { MAX_KM } from '@/domain/vehicle';
 import { useAppState } from '@/state/app-state';
+import { useLoad } from '@/state/use-load';
 import { SPACING } from '@/theme/colors';
 import { allowExit, useUnsavedGuard } from '@/components/unsaved';
 
 export default function UpdateKmScreen() {
   const db = useDb();
-  const { selectedVehicle, refresh, dataVersion } = useAppState();
-  const [readings, setReadings] = useState<StoredReading[]>([]);
+  const { selectedVehicle, refresh } = useAppState();
   const [date, setDate] = useState<IsoDate | null>(() => today());
   const [kmText, setKmText] = useState('');
   const [error, setError] = useState<string | undefined>();
@@ -41,21 +42,11 @@ export default function UpdateKmScreen() {
 
   const vehicleId = selectedVehicle?.id ?? null;
   const showKmConflict = useKmConflict(vehicleId);
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      if (vehicleId) {
-        listReadings(db, vehicleId).then((list) => {
-          if (active) setReadings(list);
-        });
-      }
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
+  const load = useCallback(
+    (): Promise<StoredReading[]> => (vehicleId ? listReadings(db, vehicleId) : Promise.resolve([])),
+    [db, vehicleId],
   );
+  const { data: loaded, failed, retry } = useLoad(load);
 
   if (!selectedVehicle) {
     return (
@@ -65,6 +56,9 @@ export default function UpdateKmScreen() {
     );
   }
 
+  if (failed) return <LoadError what="i km" onRetry={retry} />;
+
+  const readings = loaded ?? [];
   const km = kmContextFrom(readings);
   const recent = sortReadings(readings).reverse().slice(0, 3);
   const toCheck = readingsToCheck(readings);

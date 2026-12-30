@@ -21,7 +21,7 @@ import { Keyboard, Pressable, SectionList, StyleSheet, TextInput, useWindowDimen
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
 import { ConsumptionWarning } from '@/components/consumption-warning';
-import { FuelLoadError } from '@/components/fuel-load-error';
+import { LoadError } from '@/components/load-error';
 import { FilterChips, ResultsBar, SearchBox } from '@/components/list-filters';
 import { AppText, Card, Icon, type IconName } from '@/components/ui';
 import { FuelBubble } from '@/components/visuals';
@@ -116,7 +116,7 @@ export default function FuelScreen() {
       </View>
     );
   }
-  if (failed) return <FuelLoadError onRetry={retry} />;
+  if (failed) return <LoadError what="i rifornimenti" onRetry={retry} />;
   if (entries === null) return <View style={{ flex: 1, backgroundColor: palette.background }} />;
 
   const enabled = fuelLogEnabled(selectedVehicle.fuelType);
@@ -187,7 +187,7 @@ export default function FuelScreen() {
                 <>
                   {trend?.high ? <ConsumptionWarning trend={trend} /> : null}
                   <SummaryCard summary={summary} />
-                  <PageLink icon="local_gas_station" title="Consumi" caption="Andamento nel tempo" href="/rifornimento/consumi" />
+                  <PageLink icon="water_drop" title="Consumi" caption="Andamento nel tempo" href="/rifornimento/consumi" />
                   <PageLink
                     icon="show_chart"
                     title="Prezzo al litro"

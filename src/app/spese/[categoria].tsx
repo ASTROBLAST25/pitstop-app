@@ -4,10 +4,11 @@
  * i veicoli, anche archiviati). Toccando una voce si apre l'intervento, il rifornimento o la
  * scadenza.
  */
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { LoadError } from '@/components/load-error';
 import { AppText, Card, ListRow, Screen } from '@/components/ui';
 import { CostBubble } from '@/components/visuals';
 import { listCostEntries } from '@/db/costs';
@@ -22,6 +23,7 @@ import {
 } from '@/domain/costs';
 import { formatDate, formatEuro } from '@/domain/format';
 import { useAppState, useCategoryInfo } from '@/state/app-state';
+import { useLoad } from '@/state/use-load';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -35,28 +37,16 @@ function openEntry(entry: CostEntry) {
 export default function CostCategoryScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { vehicles, dataVersion } = useAppState();
+  const { vehicles } = useAppState();
   const categoryOf = useCategoryInfo();
   const params = useLocalSearchParams<{ categoria: string; anno: string; veicolo: string }>();
-  const [entries, setEntries] = useState<CostEntry[] | null>(null);
 
   const vehicleId = !params.veicolo || params.veicolo === 'tutti' ? null : params.veicolo;
   const category = params.categoria && isCostCategory(params.categoria) ? params.categoria : null;
   const year = Number(params.anno);
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      listCostEntries(db, vehicleId).then((list) => {
-        if (active) setEntries(list);
-      });
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
-  );
+  const load = useCallback(() => listCostEntries(db, vehicleId), [db, vehicleId]);
+  const { data: entries, failed, retry } = useLoad(load);
 
   if (!category || !Number.isInteger(year)) {
     return (
@@ -67,6 +57,14 @@ export default function CostCategoryScreen() {
     );
   }
   const title = `${costCategoryLabel(category, (key) => categoryOf(key).label)} ${year}`;
+  if (failed) {
+    return (
+      <>
+        <Stack.Screen options={{ title }} />
+        <LoadError what="le spese" onRetry={retry} />
+      </>
+    );
+  }
   if (entries === null) {
     return (
       <View style={{ flex: 1, backgroundColor: palette.background }}>

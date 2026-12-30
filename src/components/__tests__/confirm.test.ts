@@ -46,6 +46,22 @@ describe('finestre di PitStop', () => {
     while (top()) answerDialog(top().id, true);
   });
 
+  it('due tocchi ravvicinati: la stessa domanda si fa una volta, il secondo si ignora', async () => {
+    const first = confirm('Eliminare il rifornimento?', 'x', { destructive: true });
+    const second = confirm('Eliminare il rifornimento?', 'x', { destructive: true });
+    expect(getDialogState().dialogs).toHaveLength(1);
+    const answered = jest.fn();
+    void second.then(answered);
+    answerDialog(top().id, true);
+    await expect(first).resolves.toBe(true);
+    expect(answered).not.toHaveBeenCalled();
+
+    // Chiusa la prima, la stessa domanda si può rifare.
+    void confirm('Eliminare il rifornimento?', 'x', { destructive: true });
+    expect(getDialogState().dialogs).toHaveLength(1);
+    answerDialog(top().id, false);
+  });
+
   it('avviso piccolo: uno alla volta, il nuovo sostituisce il vecchio', () => {
     toast('Primo');
     const first = getDialogState().toast!;

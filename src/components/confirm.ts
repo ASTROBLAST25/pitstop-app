@@ -117,6 +117,9 @@ function showToast(next: Omit<ToastRequest, 'id'>): void {
 }
 
 function push(request: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+  // Due tocchi ravvicinati sullo stesso pulsante: la domanda si fa una volta e il secondo tocco si
+  // ignora, senza risposta (un «no» farebbe andare avanti chi chiede, per esempio chiudendo la pagina).
+  if (state.dialogs.some((d) => d.title === request.title && d.message === request.message)) return new Promise(() => {});
   return new Promise((resolve) => {
     setState({ ...state, dialogs: [...state.dialogs, { ...request, id: nextId++, resolve }] });
   });

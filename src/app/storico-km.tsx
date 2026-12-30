@@ -6,12 +6,13 @@
  * - Km fatti per anno e, sotto, per mese, stimati (≈) dalle letture più vicine.
  * - Tutte le letture, dalla più recente, con il filtro per anno. Si eliminano solo quelle manuali.
  */
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { KmChart } from '@/components/km-chart';
 import { FilterChips } from '@/components/list-filters';
+import { LoadError } from '@/components/load-error';
 import { ReadingRow, removeReading } from '@/components/readings';
 import { AppText, Button, Card, ChoiceField, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { listReadings, type StoredReading } from '@/db/odometer';
@@ -22,6 +23,7 @@ import { sortReadings } from '@/domain/odometer';
 import { chartReadings, kmByYear, readingsToCheck, type ChartRange } from '@/domain/odometer-history';
 import { MONTH_NAMES } from '@/domain/year-recap';
 import { useAppState } from '@/state/app-state';
+import { useLoad } from '@/state/use-load';
 import { SPACING } from '@/theme/colors';
 
 const RANGES: { value: ChartRange; label: string }[] = [
@@ -35,28 +37,17 @@ const monthLabel = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1]
 
 export default function KmHistoryScreen() {
   const db = useDb();
-  const { selectedVehicle, refresh, dataVersion } = useAppState();
-  const [readings, setReadings] = useState<StoredReading[] | null>(null);
+  const { selectedVehicle, refresh } = useAppState();
   const [range, setRange] = useState<ChartRange>('tutto');
   // undefined = scelta non ancora fatta: con più anni si parte dall'ultimo (l'elenco dei mesi resta corto).
   const [year, setYear] = useState<string | null | undefined>(undefined);
 
   const vehicleId = selectedVehicle?.id ?? null;
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      if (vehicleId) {
-        listReadings(db, vehicleId).then((list) => {
-          if (active) setReadings(list);
-        });
-      }
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
+  const load = useCallback(
+    (): Promise<StoredReading[]> => (vehicleId ? listReadings(db, vehicleId) : Promise.resolve([])),
+    [db, vehicleId],
   );
+  const { data: readings, failed, retry } = useLoad(load);
 
   if (!selectedVehicle) {
     return (
@@ -65,6 +56,7 @@ export default function KmHistoryScreen() {
       </Screen>
     );
   }
+  if (failed) return <LoadError what="i km" onRetry={retry} />;
   if (readings === null) return <Screen>{null}</Screen>;
 
   const toCheck = readingsToCheck(readings);
