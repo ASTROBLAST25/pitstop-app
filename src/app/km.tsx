@@ -9,6 +9,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { confirm, notify, toast } from '@/components/confirm';
+import { useKmConflict } from '@/components/km-conflict';
 import { DateField } from '@/components/date-field';
 import { ReadingRow, removeReading } from '@/components/readings';
 import { AppText, Button, Card, Screen, TextField } from '@/components/ui';
@@ -39,6 +40,7 @@ export default function UpdateKmScreen() {
   useUnsavedGuard(dirty);
 
   const vehicleId = selectedVehicle?.id ?? null;
+  const showKmConflict = useKmConflict(vehicleId);
   useFocusEffect(
     useCallback(() => {
       let active = true;
@@ -89,7 +91,7 @@ export default function UpdateKmScreen() {
       const check = await checkNewReading(db, selectedVehicle.id, { date, km: value }, today());
       if (!check.ok) {
         setError(conflictText(check));
-        notify('Km non coerenti', conflictText(check), 'warning');
+        void showKmConflict(check);
         return;
       }
       if (check.suspicious) {

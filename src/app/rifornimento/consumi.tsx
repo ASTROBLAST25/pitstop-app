@@ -6,22 +6,23 @@
  * - se si consuma più del solito, in cima c'è l'avviso con le cause più comuni.
  * Tutto per il veicolo scelto. I calcoli sono in domain/consumption-trend.ts e domain/fuel.ts.
  */
-import { Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Stack } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ConsumptionWarning } from '@/components/consumption-warning';
+import { FuelLoadError } from '@/components/fuel-load-error';
 import { ValueChart } from '@/components/price-chart';
 import { AppText, Card, ChoiceField, Screen } from '@/components/ui';
-import { listFuelEntries } from '@/db/fuel';
-import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import {
   consumptionPoints,
   consumptionRange,
   consumptionTenths,
   consumptionTrend,
+  countedFulls,
   formatConsumptionIn,
+  fullsInPeriod,
   type ConsumptionPoint,
   type ConsumptionUnit,
 } from '@/domain/consumption-trend';
@@ -34,12 +35,12 @@ import {
   oneDecimal,
   priceFuels,
   totalConsumption,
-  type FuelEntry,
   type FuelKind,
   type PricePeriod,
 } from '@/domain/fuel';
 import { formatDate, formatKm, groupThousands } from '@/domain/format';
 import { useAppState } from '@/state/app-state';
+import { useFuelEntries } from '@/state/use-fuel-entries';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -54,34 +55,17 @@ const PERIODS: readonly { value: PricePeriod; label: string }[] = [
 ];
 
 export default function ConsumptionScreen() {
-  const db = useDb();
   const palette = usePalette();
-  const { selectedVehicle, dataVersion } = useAppState();
-  const [entries, setEntries] = useState<FuelEntry[] | null>(null);
+  const { selectedVehicle } = useAppState();
   const [chosenFuel, setChosenFuel] = useState<FuelKind | null>(null);
   const [unit, setUnit] = useState<ConsumptionUnit>('km_l');
   const [period, setPeriod] = useState<PricePeriod>('anno');
   const [chosenId, setChosenId] = useState<string | null>(null);
 
   const vehicleId = selectedVehicle?.id ?? null;
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      if (vehicleId) {
-        listFuelEntries(db, vehicleId).then((list) => {
-          if (active) setEntries(list);
-        });
-      } else {
-        setEntries([]);
-      }
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
-  );
+  const { entries, failed, retry } = useFuelEntries(vehicleId);
 
+  if (failed) return <FuelLoadError onRetry={retry} />;
   if (!selectedVehicle || entries === null) {
     return <View style={{ flex: 1, backgroundColor: palette.background }} />;
   }
@@ -133,7 +117,7 @@ export default function ConsumptionScreen() {
                 {`${fuelLabel}, consumo medio ${period === 'anno' ? 'negli ultimi 12 mesi' : 'in tutto'}`}
               </AppText>
               <AppText variant="big">{formatConsumptionIn(average, unit)}</AppText>
-              <AppText variant="caption">{`su ${fulls}`}</AppText>
+              <AppText variant="caption">{countedFulls(points.length, fullsInPeriod(entries, fuel, period, day))}</AppText>
               {note ? <AppText variant="caption">{note}</AppText> : null}
             </View>
             {points.length > 1 ? (
@@ -144,6 +128,7 @@ export default function ConsumptionScreen() {
                   formatTick={oneDecimal}
                   selectedId={selected.id}
                   onSelect={setChosenId}
+                  selectedText={`${formatDate(selected.date)}, ${formatConsumption(selected.segment)}`}
                   accessibilityLabel={`Grafico dei consumi, ${fuelLabel}: ${fulls}. Scorri su o giù per passare da un pieno all'altro.`}
                 />
                 <AppText variant="caption">

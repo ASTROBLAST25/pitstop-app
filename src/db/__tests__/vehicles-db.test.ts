@@ -11,6 +11,8 @@ import { listReadings, getCurrentKm } from '../odometer';
 import { getSetting, setSetting, SETTING_KEYS } from '../settings';
 import {
   addGplTankDeadline,
+  dismissGplTankDeadline,
+  lacksGplTankDeadline,
   createVehicle,
   deleteVehicle,
   findVehiclesWithPlate,
@@ -243,6 +245,25 @@ describe('serbatoio GPL aggiunto in «Modifica auto»', () => {
     expect(await addGplTankDeadline(db, id, '2026-12-28')).toBe(true);
     expect(await addGplTankDeadline(db, id, '2026-12-28')).toBe(false);
     expect((await listOpenDeadlines(db, id)).map((d) => [d.type, d.dueDate])).toEqual([['serbatoio_gpl', null]]);
+  });
+
+  it('si propone solo a un’auto a GPL che non l’ha mai avuta, finché non si risponde «Non serve»', async () => {
+    const db = await freshDb();
+    const create = (fuelType: VehicleInput['fuelType']) =>
+      createVehicle(db, { ...INPUT, fuelType }, { initialKm: 1000, today: '2026-12-28', planKeys: null });
+    const [gpl, other, petrol] = [await create('benzina_gpl'), await create('benzina_gpl'), await create('benzina')];
+    expect(await lacksGplTankDeadline(db, gpl)).toBe(true);
+    expect(await lacksGplTankDeadline(db, petrol)).toBe(false);
+    expect(await lacksGplTankDeadline(db, 'manca')).toBe(false);
+    await dismissGplTankDeadline(db, gpl);
+    await dismissGplTankDeadline(db, gpl);
+    expect(await lacksGplTankDeadline(db, gpl)).toBe(false);
+    expect(await lacksGplTankDeadline(db, other)).toBe(true);
+    await addGplTankDeadline(db, other, '2026-12-28');
+    expect(await lacksGplTankDeadline(db, other)).toBe(false);
+    // Anche se quella che c'è è già chiusa: l'ha avuta.
+    await db.runAsync("UPDATE admin_deadlines SET status = 'fatta'");
+    expect(await lacksGplTankDeadline(db, other)).toBe(false);
   });
 
   it('niente per un’auto senza GPL o che non esiste', async () => {

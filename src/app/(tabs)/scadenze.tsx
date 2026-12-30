@@ -8,11 +8,12 @@
  * - il tagliando è una riga sola che apre la sua pagina (app/tagliando/[vehicleId].tsx);
  * - le voci senza data in fondo in una riga sola ("3 voci senza data · Completa"); il tagliando
  *   senza data resta anche in fondo a «Dopo», per aprire la sua pagina (P50).
+ * - un'auto a GPL senza la scadenza del serbatoio: un riquadro in fondo propone di aggiungerla;
  * Dal widget arriva con "?apri=piano-<id>", "?apri=scadenza-<id>" o
  * "?apri=tagliando-<id>": la pagina si apre sopra la Home, così "Indietro" porta lì.
  */
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ADD_BUTTON_SPACE, AddButton, useAddButton } from '@/components/add-button';
@@ -23,7 +24,7 @@ import { UndatedCard } from '@/components/undated-card';
 import { AppText, Button, Card, Icon, ListRow, Screen, SectionTitle } from '@/components/ui';
 import { dueLayout, undatedText } from '@/db/dues';
 import { useDb } from '@/db/provider';
-import { addStandardPlansToVehicle } from '@/db/vehicles';
+import { addStandardPlansToVehicle, dismissGplTankDeadline, lacksGplTankDeadline } from '@/db/vehicles';
 import { today } from '@/domain/clock';
 import { describeInterval } from '@/domain/plan';
 import { basePlans } from '@/domain/standard-plans';
@@ -38,7 +39,7 @@ import { parseWidgetTarget } from '@/widget/link';
 export default function DeadlinesScreen() {
   const db = useDb();
   const palette = usePalette();
-  const { selectedVehicle, refresh } = useAppState();
+  const { selectedVehicle, refresh, dataVersion } = useAppState();
   const categoryOf = useCategoryInfo();
   const vehicleId = selectedVehicle?.id ?? null;
   const { dues, error } = useVehicleDues(vehicleId);
@@ -48,6 +49,24 @@ export default function DeadlinesScreen() {
   const [overdueOpen, setOverdueOpen] = useState(false);
   const addButton = useAddButton(selectedVehicle?.id ?? null);
   const { apri } = useLocalSearchParams<{ apri?: string }>();
+  // L'auto a GPL a cui manca la scadenza del serbatoio.
+  const [noTankId, setNoTankId] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (vehicleId) {
+        lacksGplTankDeadline(db, vehicleId).then(
+          (lacks) => active && setNoTankId(lacks ? vehicleId : null),
+          () => undefined,
+        );
+      }
+      return () => {
+        active = false;
+      };
+      // dataVersion: ricontrolla dopo ogni modifica ai dati
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [db, vehicleId, dataVersion]),
+  );
 
   useEffect(() => {
     const target = parseWidgetTarget(apri);
@@ -198,6 +217,36 @@ export default function DeadlinesScreen() {
 
         {undated ? <UndatedCard title={undated.title} caption={undated.caption} vehicleId={selectedVehicle.id} from="scadenze" /> : null}
 
+        {/* Senza scadenze il serbatoio arriva già con «Crea le scadenze proposte». */}
+        {hasPlans && noTankId === selectedVehicle.id ? (
+          <Card>
+            <AppText variant="subtitle">Manca il serbatoio GPL</AppText>
+            <AppText color={palette.textSecondary}>
+              Il serbatoio dura 10 anni, poi va sostituito o collaudato. Vuoi che te lo ricordi?
+            </AppText>
+            <View style={styles.tankButtons}>
+              <Button
+                label="Non serve"
+                variant="ghost"
+                onPress={async () => {
+                  try {
+                    await dismissGplTankDeadline(db, selectedVehicle.id);
+                    setNoTankId(null);
+                  } catch (e) {
+                    notify('Operazione non riuscita', e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              />
+              <Button
+                label="Aggiungi"
+                icon="add"
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/scadenza/nuova', params: { tipo: 'serbatoio_gpl' } })}
+              />
+            </View>
+          </Card>
+        ) : null}
+
         {dues.inactivePlans.length > 0 ? (
           <View>
             <SectionTitle>In pausa</SectionTitle>
@@ -233,5 +282,6 @@ const styles = StyleSheet.create({
   },
   more: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
   bold: { fontWeight: '600' },
+  tankButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: SPACING.sm },
   flex: { flex: 1 },
 });

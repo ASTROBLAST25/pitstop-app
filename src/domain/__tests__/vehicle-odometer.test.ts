@@ -104,7 +104,7 @@ describe('letture km', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toBe('troppo-bassa');
-      expect(result.message).toBe('Il 15/11/2026 risultano 191.000 km: una lettura successiva non può avere 190.000 km.');
+      expect(result.message).toBe('Hai scritto 190.000 km, ma il 15/11/2026 erano già 191.000 km: i km non possono diminuire.');
     }
   });
 
@@ -117,7 +117,7 @@ describe('letture km', () => {
     const result = checkReading(same, { id: '', date: '2026-12-14', km: 248000 }, '2026-12-14');
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.message).toBe('Il 14/12/2026 risultano 248.382 km: lo stesso giorno non possono essere 248.000.');
+      expect(result.message).toBe('Hai scritto 248.000 km, ma quel giorno risultano già 248.382 km.');
     }
   });
 
@@ -127,7 +127,7 @@ describe('letture km', () => {
       return result.ok ? null : conflictText(result);
     };
     const old = (source: Reading['source']): Reading => ({ id: 's', date: '2026-12-01', km: 193000, source });
-    const message = 'Il 01/12/2026 risultano 193.000 km: una lettura successiva non può avere 100 km.';
+    const message = 'Hai scritto 100 km, ma il 01/12/2026 erano già 193.000 km: i km non possono diminuire.';
     expect(text([old('manuale')])).toBe(`${message} Se è sbagliato quel dato, eliminalo dallo Storico dei km.`);
     expect(text([old('intervento')])).toBe(`${message} Se è sbagliato quel dato, correggi l'intervento di quel giorno.`);
     expect(text([old('rifornimento')])).toBe(`${message} Se è sbagliato quel dato, correggi il rifornimento di quel giorno.`);

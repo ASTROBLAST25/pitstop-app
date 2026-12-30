@@ -237,20 +237,30 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
+/**
+ * Spazio a destra del logo per il «+», diverso perché il «+» risulti alla stessa distanza dal disegno:
+ * la chiave inglese in alto a destra è vuota, la pompa no (misurato sullo schermo).
+ */
+const PLUS_ROOM: Partial<Record<IconName, number>> = { build: 4, local_gas_station: 7.5 };
+
 export function Button({
   label,
   onPress,
   variant = 'primary',
   icon,
+  plus = false,
   disabled = false,
 }: {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
+  /** Un piccolo «+» in alto a destra del logo: il logo dice cosa, il «+» che lo si aggiunge (30/12/2026). */
+  plus?: boolean;
   disabled?: boolean;
 }) {
   const palette = usePalette();
+  const { fontScale } = useWindowDimensions();
   const colors: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
     primary: { bg: palette.primary, fg: palette.onPrimary, border: palette.primary },
     secondary: { bg: palette.surface, fg: palette.primary, border: palette.border },
@@ -270,7 +280,18 @@ export function Button({
         styles.button,
         { backgroundColor: c.bg, borderColor: c.border, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
       ]}>
-      {icon ? <Icon name={icon} size={20} color={c.fg} /> : null}
+      {icon ? (
+        <View style={plus ? { paddingRight: (PLUS_ROOM[icon] ?? 7) * fontScale } : null}>
+          <Icon name={icon} size={20} color={c.fg} />
+          {plus ? (
+            // Due barrette e non il simbolo «add»: così piccolo il suo tratto si vedrebbe appena.
+            <View style={[styles.plus, { width: 10 * fontScale, height: 10 * fontScale }]}>
+              <View style={[styles.plusBar, { width: '100%', height: 2 * fontScale, backgroundColor: c.fg }]} />
+              <View style={[styles.plusBar, { width: 2 * fontScale, height: '100%', backgroundColor: c.fg }]} />
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       <Text style={[styles.buttonLabel, { color: c.fg }]}>{label}</Text>
     </Pressable>
   );
@@ -621,6 +642,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   buttonLabel: { fontSize: 16, fontWeight: '600' },
+  plus: { position: 'absolute', right: 0, top: -3, alignItems: 'center', justifyContent: 'center' },
+  plusBar: { position: 'absolute', borderRadius: 2 },
   field: { gap: SPACING.xs },
   input: {
     minHeight: 48,

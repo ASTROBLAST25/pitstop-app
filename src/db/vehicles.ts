@@ -16,6 +16,7 @@ import type { Db } from './database';
 import { insertStandardDeadlines, refreshEstimatedRevision } from './deadlines';
 import { newId } from './ids';
 import { insertStandardPlans } from './plans';
+import { getSetting, setSetting, SETTING_KEYS } from './settings';
 
 interface VehicleRow {
   id: string;
@@ -188,6 +189,28 @@ export async function addGplTankDeadline(db: Db, vehicleId: string, today: IsoDa
     added = vehicle.fuelType === 'benzina_gpl';
   });
   return added;
+}
+
+/**
+ * true se un'auto a GPL non ha mai avuto la scadenza del serbatoio (il GPL messo prima della P112): le
+ * Scadenze propongono di aggiungerla, finché non si risponde «Non serve».
+ */
+export async function lacksGplTankDeadline(db: Db, vehicleId: string): Promise<boolean> {
+  const vehicle = await getVehicle(db, vehicleId);
+  if (vehicle?.fuelType !== 'benzina_gpl') return false;
+  const dismissed = await getSetting<string[]>(db, SETTING_KEYS.gplTankDismissed);
+  if (dismissed?.includes(vehicleId)) return false;
+  const any = await db.getFirstAsync<{ id: string }>(
+    "SELECT id FROM admin_deadlines WHERE vehicle_id = ? AND type = 'serbatoio_gpl'",
+    [vehicleId],
+  );
+  return !any;
+}
+
+/** «Non serve», o scadenza del serbatoio eliminata: non proporla più per quest'auto. */
+export async function dismissGplTankDeadline(db: Db, vehicleId: string): Promise<void> {
+  const dismissed = (await getSetting<string[]>(db, SETTING_KEYS.gplTankDismissed)) ?? [];
+  if (!dismissed.includes(vehicleId)) await setSetting(db, SETTING_KEYS.gplTankDismissed, [...dismissed, vehicleId]);
 }
 
 export async function updateVehicle(db: Db, id: string, input: VehicleInput): Promise<void> {

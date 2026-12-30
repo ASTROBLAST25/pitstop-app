@@ -3,7 +3,7 @@
  * S2 e S9): casella "Cerca…", righe di chip, totale dei risultati con "Togli i filtri" e la
  * finestra del periodo "dal … al …" (nascosta mentre l'app è bloccata con l'impronta: riappare dopo lo sblocco).
  */
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
 import type { IsoDate } from '@/domain/clock';
@@ -18,10 +18,16 @@ import { AppText, Button, Card, Icon } from './ui';
 export function SearchBox({
   value,
   onChange,
+  onFocus,
+  onBlur,
+  inputRef,
   placeholder,
 }: {
   value: string;
   onChange: (text: string) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   placeholder: string;
 }) {
   const palette = usePalette();
@@ -29,9 +35,12 @@ export function SearchBox({
     <View style={[styles.search, { backgroundColor: palette.surface, borderColor: palette.fieldBorder }]}>
       <Icon name="search" size={22} color={palette.textSecondary} />
       <TextInput
+        ref={inputRef}
         accessibilityLabel="Cerca"
         value={value}
         onChangeText={onChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={placeholder}
         placeholderTextColor={palette.muted}
         returnKeyType="search"

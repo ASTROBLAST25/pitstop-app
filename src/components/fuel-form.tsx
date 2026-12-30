@@ -3,7 +3,7 @@
  *
  * - Data proposta: oggi. Km vuoti e obbligatori (i km del rifornimento contano per i consumi:
  *   meglio leggerli sul contachilometri che riusare quelli attuali); sotto si mostra l'ultimo dato.
- * - Carburante: solo per le auto bifuel (GPL o benzina, proposto l'ultimo usato).
+ * - Carburante: solo per le auto bifuel (GPL o benzina, proposto il GPL).
  * - Prezzo al litro calcolato mentre si scrive; se è insolito (fuori da 0,30–4,00 €/l) si chiede conferma.
  * - Se il consumo tra due pieni diventa impossibile (fuori da 3-50 km/l) si chiede conferma (P102).
  * - In queste domande è in evidenza «Correggi»: di fretta non si conferma uno sbaglio.
@@ -43,6 +43,7 @@ import { usePalette } from '@/theme/use-palette';
 
 import { confirm, notify, notifyCheckData } from './confirm';
 import { DateField } from './date-field';
+import { useKmConflict } from './km-conflict';
 import { useRevealWhile } from './scroll-to-error';
 import { AppText, Card, CheckRow, ChoiceField, SaveButton, TextField } from './ui';
 import { allowExit, useUnsavedGuard } from './unsaved';
@@ -96,6 +97,7 @@ export function FuelForm(props: Props) {
   const palette = usePalette();
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.entry.vehicleId;
   const entryId = props.mode === 'edit' ? props.entry.id : null;
+  const showKmConflict = useKmConflict(vehicleId);
 
   const [draft, setDraft] = useState<FuelDraft>(() => initialDraft(props));
   const [errors, setErrors] = useState<Partial<Record<FuelField, string>>>({});
@@ -151,7 +153,7 @@ export function FuelForm(props: Props) {
       const check = await checkFuelKm(db, vehicleId, { date: input.date, km: input.km }, entryId, today());
       if (!check.ok) {
         setErrors({ kmText: conflictText(check) });
-        notify('Km non coerenti', conflictText(check), 'warning');
+        void showKmConflict(check);
         return;
       }
       if (check.suspicious) {

@@ -224,6 +224,19 @@ describe("«Copia da un'altra auto» (21/12/2026)", () => {
     expect(ids('benzina', 'catena', false)).toEqual(['mia']);
   });
 
+  test('una cinghia di distribuzione scritta a mano non si copia a un\'auto con la catena', () => {
+    const list = [
+      p('mano', 'cinghia distribuzione e pompa', 'olio_filtri', null),
+      p('servizi', 'Cinghia servizi', 'olio_filtri', null),
+      p('catena', 'Controllo catena distribuzione (non cinghia)', 'olio_filtri', null),
+    ];
+    const split = (timingDrive: 'cinghia' | 'catena' | null) => splitCopyablePlans(list, [], 'benzina', { timingDrive, hasAdblue: false });
+    expect(split('catena').copyable.map((x) => x.id)).toEqual(['servizi', 'catena']);
+    expect(split('catena').notForCar).toBe(1);
+    expect(split('cinghia').copyable).toHaveLength(3);
+    expect(split(null).copyable).toHaveLength(3);
+  });
+
   test('ad «altro» non si copiano i lavori di GPL e diesel, anche scritti a mano', () => {
     const list = [
       p('gpl', 'Il mio GPL', 'impianto_gpl', null),

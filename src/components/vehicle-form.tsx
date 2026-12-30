@@ -110,6 +110,9 @@ function initialDraft(props: Props): VehicleDraft {
   };
 }
 
+const TANK_ADDED =
+  'Ho aggiunto la scadenza «Serbatoio GPL» (dura 10 anni): completala con la data di installazione o collaudo.';
+
 const MISSING_REGISTRATION = "Per un'auto nuova serve la data di immatricolazione: da qui partono le scadenze.";
 
 export function VehicleForm(props: Props) {
@@ -225,14 +228,9 @@ export function VehicleForm(props: Props) {
         if (partsChanged) {
           const { id, fuelType: oldFuel } = before;
           const newFuel = result.value.fuelType;
-          if (newFuel === 'benzina_gpl' && oldFuel !== 'benzina_gpl' && (await addGplTankDeadline(db, id, today()))) {
-            notify(
-              'Scadenza aggiunta',
-              'Ho aggiunto la scadenza «Serbatoio GPL» (dura 10 anni): completala con la data di installazione o collaudo.',
-              'success',
-            );
-          }
-          await offerMissingPlans(id, newFuel, result.value);
+          const tankAdded = newFuel === 'benzina_gpl' && oldFuel !== 'benzina_gpl' && (await addGplTankDeadline(db, id, today()));
+          const asked = await offerMissingPlans(id, newFuel, result.value, tankAdded ? `${TANK_ADDED} ` : '');
+          if (tankAdded && !asked) notify('Scadenza aggiunta', TANK_ADDED, 'success');
           await offerRemoval(before, newFuel, result.value);
         }
         allowExit();
@@ -250,22 +248,30 @@ export function VehicleForm(props: Props) {
     }
   };
 
-  /** Dopo un cambio di alimentazione o di parti: chiede se aggiungere i piani che mancano. */
-  const offerMissingPlans = async (vehicleId: string, fuel: FuelType, parts: { timingDrive: TimingDrive | null; hasAdblue: boolean }) => {
+  /**
+   * Dopo un cambio di alimentazione o di parti: chiede se aggiungere i piani che mancano. `before` va
+   * davanti alla domanda, per non aprire una finestra in più. Restituisce false se non c'era niente da chiedere.
+   */
+  const offerMissingPlans = async (
+    vehicleId: string,
+    fuel: FuelType,
+    parts: { timingDrive: TimingDrive | null; hasAdblue: boolean },
+    before: string,
+  ): Promise<boolean> => {
     const existing = await listPlans(db, vehicleId);
     const missing = missingStandardPlans(
       fuel,
       parts,
       existing.map((p) => p.templateItemKey),
     ).filter(isBasePlan);
-    if (missing.length === 0) return;
+    if (missing.length === 0) return false;
     const add = await confirm(
       'Aggiungere le scadenze che mancano?',
-      `Per ${forCarText(fuel)} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
+      `${before}Per ${forCarText(fuel)} ti propongo anche: ${missing.map((p) => p.name).join(', ')}. ` +
         "Quelle nuove sono da completare con l'ultima volta che sono state fatte.",
-      { confirmLabel: 'Aggiungi' },
+      { confirmLabel: 'Aggiungi', cancelLabel: 'Non aggiungere' },
     );
-    if (!add) return;
+    if (!add) return true;
     await addStandardPlansToVehicle(
       db,
       vehicleId,
@@ -273,6 +279,7 @@ export function VehicleForm(props: Props) {
       today(),
       { withDeadlines: false },
     );
+    return true;
   };
 
   /** Dopo un cambio di alimentazione o di parti: chiede se eliminare le scadenze che non servono più. */

@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { confirm, notify, notifyCheckData, toast } from '@/components/confirm';
+import { useKmConflict } from '@/components/km-conflict';
 import { DateField } from '@/components/date-field';
 import { AppText, Card, SaveButton, Screen, TextField } from '@/components/ui';
 import { getDeadline, listDeadlineHistory, markDeadlineDone } from '@/db/deadlines';
@@ -47,6 +48,7 @@ export default function MarkDoneScreen() {
   const db = useDb();
   const { refresh } = useAppState();
   const [deadline, setDeadline] = useState<AdminDeadline | null>(null);
+  const showKmConflict = useKmConflict(deadline?.vehicleId ?? null);
   const [missing, setMissing] = useState(false);
   const [draft, setDraft] = useState<DoneDraft>({ doneDate: null, amountText: '', nextDueDate: null });
   const [nextTouched, setNextTouched] = useState(false);
@@ -131,7 +133,7 @@ export default function MarkDoneScreen() {
         const check = await checkServiceKm(db, deadline.vehicleId, { date: result.value.doneDate, km: km.km }, null, today());
         if (!check.ok) {
           setKmError(conflictText(check));
-          notify('Km non coerenti', conflictText(check), 'warning');
+          void showKmConflict(check);
           return;
         }
         if (check.suspicious) {

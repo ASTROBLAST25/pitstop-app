@@ -52,7 +52,7 @@ import {
   type JobSelection,
   type OpenTyreDeadline,
 } from '@/domain/jobs';
-import { CHECK_KM, conflictText, suspiciousKmText } from '@/domain/odometer';
+import { CHECK_KM, suspiciousKmText } from '@/domain/odometer';
 import { EMPTY_REMINDER, reminderTargets, validateReminders, type ReminderDraft } from '@/domain/reminder';
 import { isTyreType } from '@/domain/schedule';
 import {
@@ -99,6 +99,7 @@ import { useIconChoice } from './icon-choice';
 import { PhotoThumb } from './photo-thumb';
 import { JobPicker } from './job-picker';
 import { RepeatReminder } from './repeat-reminder';
+import { useKmConflict } from './km-conflict';
 import { useRevealWhile } from './scroll-to-error';
 import { dueThisTime, type TagliandoContext } from './tagliando-plans';
 import { AppText, Button, Card, ChoiceField, SaveButton, TextField } from './ui';
@@ -155,6 +156,7 @@ export function ServiceForm(props: Props) {
   const { fontScale } = useWindowDimensions();
   const { categories, vehicles } = useAppState();
   const vehicleId = props.mode === 'create' ? props.vehicleId : props.record.vehicleId;
+  const showKmConflict = useKmConflict(vehicleId);
   const vehicle = vehicles.find((v) => v.id === vehicleId);
   const fuel = vehicle?.fuelType ?? null;
   // «Candele» e «Cinghia di distribuzione», se servono all'auto e non hanno già la loro scadenza.
@@ -469,7 +471,7 @@ export function ServiceForm(props: Props) {
       if (!check.ok) {
         // Il campo è stretto: qui il motivo, dove correggere lo dice la finestra.
         setErrors({ kmText: check.message });
-        notify('Km non coerenti', conflictText(check), 'warning');
+        void showKmConflict(check);
         return;
       }
       if (check.suspicious) {

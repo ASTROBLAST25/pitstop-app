@@ -63,6 +63,11 @@ export const SETTING_KEYS = {
    * dell'ultimo pieno contato in quel momento. Viaggia con i dati.
    */
   consumptionDismissed: 'consumption_dismissed',
+  /**
+   * Auto a GPL (id) a cui non serve la scadenza del serbatoio: «Non serve» nelle Scadenze, o scadenza
+   * eliminata. Viaggia con i dati.
+   */
+  gplTankDismissed: 'gpl_tank_dismissed',
   /** Avviso di nuova versione (v1.2, SPEC.md P59): giorno dell'ultimo controllo e rimando di "Non ora". */
   updateLastCheck: 'update_last_check',
   updateSnooze: 'update_snooze',

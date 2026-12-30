@@ -9,14 +9,13 @@
  *   prezzo medio pagato; nei nomi non contano maiuscole e spazi.
  * Tutto per il veicolo scelto. I calcoli sono in domain/fuel.ts.
  */
-import { Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Stack } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { FuelLoadError } from '@/components/fuel-load-error';
 import { PriceChart } from '@/components/price-chart';
 import { AppText, Card, ChoiceField, ListRow, Screen, SectionTitle } from '@/components/ui';
-import { listFuelEntries } from '@/db/fuel';
-import { useDb } from '@/db/provider';
 import { today } from '@/domain/clock';
 import {
   formatMilliPerLiter,
@@ -26,12 +25,12 @@ import {
   priceStats,
   STATION_MIN_ENTRIES,
   stationPrices,
-  type FuelEntry,
   type FuelKind,
   type PricePeriod,
 } from '@/domain/fuel';
 import { formatDate, groupThousands } from '@/domain/format';
 import { useAppState } from '@/state/app-state';
+import { useFuelEntries } from '@/state/use-fuel-entries';
 import { SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -45,33 +44,16 @@ function refuels(count: number): string {
 }
 
 export default function FuelPriceScreen() {
-  const db = useDb();
   const palette = usePalette();
-  const { selectedVehicle, dataVersion } = useAppState();
-  const [entries, setEntries] = useState<FuelEntry[] | null>(null);
+  const { selectedVehicle } = useAppState();
   const [chosenFuel, setChosenFuel] = useState<FuelKind | null>(null);
   const [period, setPeriod] = useState<PricePeriod>('anno');
   const [chosenId, setChosenId] = useState<string | null>(null);
 
   const vehicleId = selectedVehicle?.id ?? null;
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      if (vehicleId) {
-        listFuelEntries(db, vehicleId).then((list) => {
-          if (active) setEntries(list);
-        });
-      } else {
-        setEntries([]);
-      }
-      return () => {
-        active = false;
-      };
-      // dataVersion: ricarica dopo ogni modifica ai dati
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, vehicleId, dataVersion]),
-  );
+  const { entries, failed, retry } = useFuelEntries(vehicleId);
 
+  if (failed) return <FuelLoadError onRetry={retry} />;
   if (!selectedVehicle || entries === null) {
     return <View style={{ flex: 1, backgroundColor: palette.background }} />;
   }
@@ -125,6 +107,7 @@ export default function FuelPriceScreen() {
                 points={points}
                 selectedId={selected.id}
                 onSelect={setChosenId}
+                selectedText={`${formatDate(selected.date)}, ${formatMilliPerLiter(selected.milli)}`}
                 accessibilityLabel={`Grafico del prezzo, ${fuelLabel}: ${refuels(points.length)}. Scorri su o giù per passare da un rifornimento all'altro.`}
               />
             ) : (

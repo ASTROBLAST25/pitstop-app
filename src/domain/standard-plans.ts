@@ -402,6 +402,11 @@ function planFitsParts(key: string | null, fuel: string | null, parts: VehiclePa
   return needs === 'cinghia' ? parts.timingDrive !== 'catena' : fuel === 'diesel' && parts.hasAdblue;
 }
 
+/** Una cinghia di distribuzione scritta a mano (o nata da «Ricordamelo di nuovo»): non ha la voce consigliata. */
+function isTimingBeltName(name: string): boolean {
+  return /cinghi[ae]/i.test(name) && /distribuzione/i.test(name) && !/catena/i.test(name);
+}
+
 interface CopyCandidate {
   id: string;
   name: string;
@@ -439,7 +444,7 @@ export function splitCopyablePlans<T extends CopyCandidate>(
     const key = plan.templateItemKey ? (SAME_AS[plan.templateItemKey] ?? plan.templateItemKey) : null;
     if ((key !== null && keys.has(key)) || names.has(norm(plan.name)) || (hasTagliando && plan.serviceSlot === 'tagliando')) {
       split.alreadyThere += 1;
-    } else if (!planFitsFuel(plan, fuel) || !planFitsParts(key, fuel, parts)) {
+    } else if (!planFitsFuel(plan, fuel) || !planFitsParts(key ?? (isTimingBeltName(plan.name) ? 'distribuzione' : null), fuel, parts)) {
       split.notForCar += 1;
     } else {
       split.copyable.push(plan);

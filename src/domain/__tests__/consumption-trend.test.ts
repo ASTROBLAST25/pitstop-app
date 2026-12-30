@@ -5,8 +5,10 @@ import {
   consumptionPoints,
   consumptionRange,
   consumptionTrend,
+  countedFulls,
   dismissalDate,
   formatConsumptionIn,
+  fullsInPeriod,
   showTrendAtHome,
   trendTexts,
 } from '../consumption-trend';
@@ -30,6 +32,18 @@ const START = ['2025-01-10', 30] as const;
 /** Un anno a 30 l ogni 500 km (6,0 l/100 km). */
 const YEAR = [START, ...['02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((m) => [`2025-${m}-10`, 30] as const)];
 const TODAY = '2026-12-28';
+
+test('«su N pieni» dice quando qualche pieno non conta', () => {
+  const list = fulls([START, ['2026-02-10', 30], ['2026-03-10', 30]]);
+  expect(fullsInPeriod(list, 'benzina', 'tutto', TODAY)).toBe(3);
+  expect(fullsInPeriod(list, 'benzina', 'anno', TODAY)).toBe(2);
+  expect(fullsInPeriod([...list, { ...list[1], id: 'p', isFull: false }], 'benzina', 'tutto', TODAY)).toBe(3);
+  expect(fullsInPeriod(list, 'gpl', 'tutto', TODAY)).toBe(0);
+  expect(countedFulls(2, 2)).toBe('su 2 pieni');
+  expect(countedFulls(1, 1)).toBe('su 1 pieno');
+  expect(countedFulls(2, 3)).toMatch(/^su 2 dei 3 pieni: dall'altro il consumo/);
+  expect(countedFulls(2, 4)).toMatch(/^su 2 dei 4 pieni: dagli altri il consumo/);
+});
 
 describe('avviso «Consumi più del solito»', () => {
   test('da +15% esatto compare, sotto no', () => {

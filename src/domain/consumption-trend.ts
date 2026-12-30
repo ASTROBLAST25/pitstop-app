@@ -8,6 +8,7 @@
  * ricorda solo il giorno dell'ultimo pieno visto con «Ho capito».
  */
 import type { IsoDate } from './clock';
+import { groupThousands } from './format';
 import {
   compareFuelEntries,
   consumptionSegments,
@@ -50,6 +51,22 @@ export function consumptionPoints(
   return consumptionSegments(entries)
     .filter((s) => s.fuel === fuel && (period === 'tutto' || inLastTwelveMonths(s.endDate, today)))
     .map((s) => ({ id: s.toId, date: s.endDate, segment: s }));
+}
+
+/** Quanti pieni di quel carburante ci sono nel periodo, anche quelli da cui non esce un consumo. */
+export function fullsInPeriod(
+  entries: readonly ConsumptionEntry[],
+  fuel: FuelKind,
+  period: PricePeriod,
+  today: IsoDate,
+): number {
+  return entries.filter((e) => e.fuel === fuel && e.isFull && (period === 'tutto' || inLastTwelveMonths(e.date, today))).length;
+}
+
+/** "su 8 pieni", oppure perché sono meno di quelli dell'elenco. */
+export function countedFulls(counted: number, total: number): string {
+  if (counted >= total) return `su ${groupThousands(counted)} ${counted === 1 ? 'pieno' : 'pieni'}`;
+  return `su ${groupThousands(counted)} dei ${groupThousands(total)} pieni: ${total - counted === 1 ? "dall'altro" : 'dagli altri'} il consumo non si ricava, il motivo è scritto nell'elenco dei rifornimenti.`;
 }
 
 /** Valore in decimi nella misura scelta. */

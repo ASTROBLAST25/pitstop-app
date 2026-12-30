@@ -43,7 +43,7 @@ import { RADIUS, SPACING } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** Larghezza minima di «Intervento» e «Rifornimento» per stare affiancati, con le scritte normali. */
-const HALF_BUTTON = 130;
+const HALF_BUTTON = 140;
 
 export default function HomeScreen() {
   const db = useDb();
@@ -242,15 +242,10 @@ export default function HomeScreen() {
             </TourTarget>
             <View style={styles.buttons}>
               <View style={half}>
-                <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
+                <Button label="Intervento" icon="build" plus variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
               </View>
               <View style={half}>
-                <Button
-                  label="Rifornimento"
-                  icon="local_gas_station"
-                  variant="secondary"
-                  onPress={() => router.push('/rifornimento/nuovo')}
-                />
+                <Button label="Rifornimento" icon="local_gas_station" plus variant="secondary" onPress={() => router.push('/rifornimento/nuovo')} />
               </View>
             </View>
           </>
@@ -260,7 +255,7 @@ export default function HomeScreen() {
               <Button label="Aggiorna km" icon="speed" onPress={() => router.push('/km')} />
             </View>
             <View style={half}>
-              <Button label="Intervento" icon="add" variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
+              <Button label="Intervento" icon="build" plus variant="secondary" onPress={() => router.push('/intervento/nuovo')} />
             </View>
           </View>
         )}

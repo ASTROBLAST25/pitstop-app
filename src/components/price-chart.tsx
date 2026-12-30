@@ -40,6 +40,8 @@ interface ChartProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   accessibilityLabel: string;
+  /** Il punto scelto a parole: TalkBack lo legge dopo l'etichetta e a ogni passaggio. */
+  selectedText: string;
 }
 
 export function PriceChart({ points, ...rest }: ChartProps & { points: readonly PricePoint[] }) {
@@ -60,6 +62,7 @@ export function ValueChart({
   selectedId,
   onSelect,
   accessibilityLabel,
+  selectedText,
 }: ChartProps & {
   points: readonly { id: string; date: IsoDate; value: number }[];
   range: { lo: number; hi: number };
@@ -162,6 +165,7 @@ export function ValueChart({
             <Pressable
               accessibilityRole="adjustable"
               accessibilityLabel={accessibilityLabel}
+              accessibilityValue={{ text: selectedText }}
               accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
               onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
               onPress={(e) => onSelect(points[nearest(e.nativeEvent.locationX, e.nativeEvent.locationY)].id)}

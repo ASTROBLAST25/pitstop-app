@@ -94,10 +94,10 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
       conflict: highestBefore,
       onlyReading: others.length === 1,
       message:
-        `${withArticle('Il', highestBefore.date)} risultano ${groupThousands(highestBefore.km)} km: ` +
+        `Hai scritto ${formatKm(candidate.km)}, ma ` +
         (highestBefore.date === candidate.date
-          ? `lo stesso giorno non possono essere ${groupThousands(candidate.km)}.`
-          : `una lettura successiva non può avere ${groupThousands(candidate.km)} km.`),
+          ? `quel giorno risultano già ${formatKm(highestBefore.km)}.`
+          : `${withArticle('il', highestBefore.date)} erano già ${formatKm(highestBefore.km)}: i km non possono diminuire.`),
     };
   }
 
@@ -109,8 +109,8 @@ export function checkReading(existing: readonly Reading[], candidate: Reading, t
       conflict: lowestAfter,
       onlyReading: others.length === 1,
       message:
-        `${withArticle('Il', lowestAfter.date)} risultano ${groupThousands(lowestAfter.km)} km: ` +
-        `una lettura precedente non può averne ${groupThousands(candidate.km)}.`,
+        `Hai scritto ${formatKm(candidate.km)}, ma più tardi, ${withArticle('il', lowestAfter.date)}, erano ` +
+        `${formatKm(lowestAfter.km)}: prima non potevano essere di più.`,
     };
   }
 

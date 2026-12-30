@@ -20,6 +20,7 @@ import { AdminBubble } from '@/components/visuals';
 import { deleteDeadline, getDeadline, listDeadlineHistory, setDeadlineDueDate } from '@/db/deadlines';
 import { useDb } from '@/db/provider';
 import { takeSnapshot } from '@/db/undo';
+import { dismissGplTankDeadline } from '@/db/vehicles';
 import { deadlineCalendarEvent } from '@/domain/calendar';
 import { today, type IsoDate } from '@/domain/clock';
 import { deadlineTitle, doneVerb, type AdminDeadline } from '@/domain/deadline';
@@ -128,6 +129,7 @@ export default function DeadlineScreen() {
     if (!ok) return;
     try {
       const snapshot = await takeSnapshot(db, 'scadenza', d.id);
+      if (d.type === 'serbatoio_gpl') await dismissGplTankDeadline(db, d.vehicleId);
       await deleteDeadline(db, d.id);
       offerUndo(db, isOpen ? 'Scadenza eliminata' : 'Eliminato dallo storico', snapshot, refresh);
       await refresh();
