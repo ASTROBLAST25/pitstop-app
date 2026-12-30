@@ -31,10 +31,10 @@ PitStop è un'app Android gratuita, senza pubblicità, per tenere sotto controll
 
 ## Cosa fa
 
-- **Più auto**, ognuna con il suo storico.
-- **Interventi** (tagliandi, gomme, riparazioni) con costi, foto e file allegati, come la fattura o il preventivo.
+- **Più auto**, ognuna con il suo storico e la sua **scheda tecnica** (gomme, olio, batteria, lampadine) da mandare al gommista o al ricambista.
+- **Interventi** (tagliandi, gomme, riparazioni) con costi, foto e file allegati, come la fattura o il preventivo. Per ogni pezzo vedi quanto è durato.
 - **Scadenze** di tagliando e lavori, a km o a tempo, e di bollo, assicurazione e revisione, con promemoria sul telefono.
-- **Rifornimenti e consumi**, con il prezzo al litro nel tempo e lo storico dei km.
+- **Rifornimenti e consumi** per benzina, diesel e GPL: grafico dei consumi, avviso se un'auto a benzina o diesel comincia a consumare di più, prezzo al litro nel tempo e storico dei km.
 - **Costi** per anno, confronto con l'anno prima e **spesa prevista** nei prossimi 12 mesi.
 - **Widget** «Prossime scadenze» per la schermata del telefono.
 - **Blocco** con impronta o PIN, se lo vuoi.

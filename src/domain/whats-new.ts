@@ -32,6 +32,65 @@ export const VERSION_BEFORE_WHATS_NEW = '1.0.0';
 /** Dalla più recente alla più vecchia. */
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '1.8.0',
+    items: [
+      {
+        icon: 'fact_check',
+        accent: 'blue',
+        title: "Scheda tecnica dell'auto",
+        text: "Tocca la «i» accanto al nome dell'auto, in Home: misura e pressione delle gomme, olio, batteria, lampadine e spazzole. Scrivi solo quello che sai. Dal gommista o dal ricambista la mandi con «Condividi», senza targa.",
+      },
+      {
+        icon: 'show_chart',
+        accent: 'teal',
+        title: 'Andamento dei consumi',
+        text: "Nei Rifornimenti tocca «Consumi» per vedere il grafico. Se l'auto comincia a consumare più del solito, PitStop ti avvisa. Per le auto a GPL c'è solo il grafico.",
+      },
+      {
+        icon: 'undo',
+        accent: 'indigo',
+        title: '«Annulla» dopo aver eliminato',
+        text: "Hai eliminato un intervento, un rifornimento, una scadenza o un'auto per sbaglio? Per 8 secondi puoi toccare «Annulla» e torna tutto com'era.",
+      },
+      {
+        icon: 'schedule',
+        accent: 'purple',
+        title: 'Quanto dura un pezzo',
+        text: 'Nella pagina di un lavoro, sotto ogni intervento, leggi quanti km e quanto tempo è durato il pezzo, e da quanto usi quello di adesso.',
+      },
+      {
+        icon: 'local_gas_station',
+        accent: 'brown',
+        title: 'Consumi più giusti per le auto a GPL',
+        text: 'Il GPL si calcola anche se in mezzo hai messo benzina. Nei totali vedi quanto hai speso per il GPL e quanto per la benzina.',
+      },
+      {
+        icon: 'event',
+        accent: 'sky',
+        title: 'Scadenze giuste per la tua auto',
+        text: 'Se cambi alimentazione o tipo di distribuzione, PitStop propone di eliminare le scadenze che non servono più. Per le auto a GPL ricorda anche il serbatoio.',
+      },
+      {
+        icon: 'category',
+        accent: 'pink',
+        title: 'Icone nuove e a tua scelta',
+        text: "Molti lavori hanno un disegno nuovo. Per le scadenze «Altro» e gli interventi con «Altro lavoro» l'icona la scegli tu, toccandola.",
+      },
+      {
+        icon: 'touch_app',
+        accent: 'teal',
+        title: 'Piccoli miglioramenti',
+        text: "La Home è più compatta: per modificare l'auto tocca il nome con la matita. Il bollo propone l'ultimo importo. L'icona delle notifiche si vede meglio. Con le scritte molto grandi si legge meglio.",
+      },
+      {
+        icon: 'warning',
+        accent: 'brown',
+        title: 'I backup della 1.8 vanno aperti con la 1.8',
+        text: 'Per ripristinarli su un altro telefono, installa lì PitStop 1.8 o più nuova. I backup vecchi si aprono come prima.',
+      },
+    ],
+  },
+  {
     version: '1.7.0',
     items: [
       {
