@@ -33,7 +33,7 @@ import { now, today, type IsoDate } from '@/domain/clock';
 import { consumptionTrend, dismissalDate, showTrendAtHome, type ConsumptionTrend } from '@/domain/consumption-trend';
 import { formatKm, withArticle } from '@/domain/format';
 import { fuelLogEnabled } from '@/domain/fuel';
-import { describeRate } from '@/domain/schedule';
+import { describeRateShort } from '@/domain/schedule';
 import { FUEL_LABELS, vehicleDescription, forCarText } from '@/domain/vehicle';
 import { getPermission } from '@/notifications/system';
 import { useNotificationPermission } from '@/notifications/use-permission';
@@ -191,10 +191,21 @@ export default function HomeScreen() {
             onPress={() => router.push({ pathname: '/foto-auto', params: { id: selectedVehicle.id } })}>
             <VehicleAvatar photoFile={selectedVehicle.photoFile} size={56} />
           </Pressable>
-          <View style={styles.flex}>
-            <AppText variant="title">{selectedVehicle.name}</AppText>
-            <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle)}</AppText>
-          </View>
+          {/* Modifica auto: matita accanto al nome, si tocca tutto il blocco (scelta dell'utente del 30/12/2026). */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Modifica auto: ${selectedVehicle.name}, ${vehicleDescription(selectedVehicle)}`}
+            onPress={() => router.push({ pathname: '/veicoli/[id]', params: { id: selectedVehicle.id } })}
+            android_ripple={{ color: palette.surfaceAlt }}
+            style={styles.vehicleText}>
+            <View style={styles.nameRow}>
+              <AppText variant="title" style={styles.name}>
+                {selectedVehicle.name}
+              </AppText>
+              <Icon name="edit" size={20} color={palette.primary} />
+            </View>
+            <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle).replace(' · ', '\u00a0·\u00a0')}</AppText>
+          </Pressable>
           {/* Scheda tecnica (P124, idea dell'utente): i dati per gommista e ricambista. */}
           <TourTarget name="scheda">
             <Pressable
@@ -203,7 +214,7 @@ export default function HomeScreen() {
               accessibilityHint="Gomme, olio, batteria e lampadine di questa auto"
               onPress={() => router.push({ pathname: '/scheda/[vehicleId]', params: { vehicleId: selectedVehicle.id } })}
               android_ripple={{ color: palette.surfaceAlt, borderless: true }}
-              style={styles.info}>
+              style={styles.headButton}>
               <Icon name="info" size={26} color={palette.primary} />
             </Pressable>
           </TourTarget>
@@ -223,7 +234,7 @@ export default function HomeScreen() {
           <View style={styles.flex}>
             <AppText variant="big" fit>{dues?.kmNow != null ? formatKm(dues.kmNow) : '—'}</AppText>
             {dues?.lastReadingDate ? <AppText variant="caption">{`Ultimo dato ${withArticle('del', dues.lastReadingDate)}`}</AppText> : null}
-            {dues?.rate ? <AppText variant="caption">{describeRate(dues.rate)}</AppText> : null}
+            {dues?.rate ? <AppText variant="caption">{describeRateShort(dues.rate)}</AppText> : null}
           </View>
           <Icon name="chevron_right" color={palette.muted} />
         </Pressable>
@@ -259,12 +270,6 @@ export default function HomeScreen() {
             </View>
           </View>
         )}
-        <Button
-          label="Modifica auto"
-          icon="edit"
-          variant="ghost"
-          onPress={() => router.push({ pathname: '/veicoli/[id]', params: { id: selectedVehicle.id } })}
-        />
       </Card>
 
       {permission !== null && permission !== 'concesso' ? (
@@ -413,7 +418,10 @@ const styles = StyleSheet.create({
   backupRunning: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, justifyContent: 'center' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  info: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  vehicleText: { flex: 1, minHeight: 48, justifyContent: 'center' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  name: { flexShrink: 1 },
+  headButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm, minHeight: 48 },
   kmHint: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xs, marginBottom: SPACING.xs },

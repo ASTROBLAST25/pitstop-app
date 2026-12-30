@@ -10,6 +10,8 @@ import {
   computeAdminSchedule,
   computePlanSchedule,
   describeRecurrence,
+  describeRate,
+  describeRateShort,
   insuranceRecurrenceOptions,
   describePlan,
   estimateDateForKm,
@@ -45,6 +47,12 @@ describe('CA-01 / CA-02: media km al giorno (§7.2)', () => {
 
   it('esempio 2: letture distanti 11 giorni, nessuna lettura di 30 giorni prima → non disponibile', () => {
     expect(averageKmPerDay([r('2026-11-20', 192_500), r('2026-12-01', 193_000)])).toBeNull();
+  });
+
+  it('testo: breve per la Home, con il periodo nelle altre pagine', () => {
+    const rate = averageKmPerDay([r('2025-12-01', 186_000), r('2026-12-01', 193_000)])!;
+    expect(describeRateShort(rate)).toBe('Media: 19 km al giorno');
+    expect(describeRate(rate)).toBe('Media: 19 km al giorno (dal 01/12/2025 al 01/12/2026).');
   });
 
   it('una sola lettura → non disponibile', () => {

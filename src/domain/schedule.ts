@@ -584,8 +584,13 @@ export function describeAdmin(
   return isEstimated ? `${text} (data stimata, da confermare)` : text;
 }
 
+/** "Media: 19 km al giorno", per la Home: il periodo si legge in «Aggiorna km». */
+export function describeRateShort(rate: KmRate): string {
+  return `Media: ${groupThousands(Math.round(rate.kmPerDay))} km al giorno`;
+}
+
 /** "Media: 19 km al giorno (dal 01/12/2025 al 01/12/2026)." */
 export function describeRate(rate: KmRate | null): string {
   if (!rate) return 'Media non disponibile: servono due letture dei km distanti almeno 30 giorni.';
-  return `Media: ${groupThousands(Math.round(rate.kmPerDay))} km al giorno (${withArticle('dal', rate.from.date)} ${withArticle('al', rate.to.date)}).`;
+  return `${describeRateShort(rate)} (${withArticle('dal', rate.from.date)} ${withArticle('al', rate.to.date)}).`;
 }
