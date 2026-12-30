@@ -198,12 +198,13 @@ export default function HomeScreen() {
             onPress={() => router.push({ pathname: '/veicoli/[id]', params: { id: selectedVehicle.id } })}
             android_ripple={{ color: palette.surfaceAlt }}
             style={styles.vehicleText}>
-            <View style={styles.nameRow}>
-              <AppText variant="title" style={styles.name}>
-                {selectedVehicle.name}
-              </AppText>
+            {/* La matita sta nel testo, così segue l'ultima parola anche con il nome su due righe. */}
+            <AppText variant="title">
+              {selectedVehicle.name}
+              {'\u00a0'}
               <Icon name="edit" size={20} color={palette.primary} />
-            </View>
+            </AppText>
+            {/* L'anno va a capo insieme al punto che lo precede. */}
             <AppText color={palette.textSecondary}>{vehicleDescription(selectedVehicle).replace(' · ', '\u00a0·\u00a0')}</AppText>
           </Pressable>
           {/* Scheda tecnica (P124, idea dell'utente): i dati per gommista e ricambista. */}
@@ -419,8 +420,6 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   vehicleHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   vehicleText: { flex: 1, minHeight: 48, justifyContent: 'center' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  name: { flexShrink: 1 },
   headButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   badge: { paddingHorizontal: SPACING.md, paddingVertical: SPACING.xs, borderRadius: RADIUS.pill },
   km: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginVertical: SPACING.sm, minHeight: 48 },

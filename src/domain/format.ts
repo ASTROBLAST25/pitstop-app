@@ -39,7 +39,7 @@ export function withArticle(article: 'il' | 'Il' | 'del' | 'dal' | 'Dal' | 'al',
 /** Spazio che non va a capo tra un numero e la sua unità (km, €, mesi…): "10.270 km" resta intero. */
 export function keepUnits(text: string): string {
   return text
-    .replace(/(\d) (?=(?:km|€|mesi|mese|giorni|giorno|anni|anno|litri|l|L)(?![a-zàèéìòù]))/g, '$1\u00a0')
+    .replace(/(\d) (?=(?:km|€|mesi|mese|giorni|giorno|anni|anno|litri|l|L|CV|cv|kW)(?![a-zàèéìòù]))/g, '$1\u00a0')
     .replace(/≈ (?=\d)/g, '≈\u00a0');
 }
 

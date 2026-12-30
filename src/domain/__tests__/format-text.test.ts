@@ -24,6 +24,7 @@ describe('numero e unità sulla stessa riga', () => {
     expect(keepUnits('72 mesi · 2.437 €')).toBe('72\u00a0mesi · 2.437\u00a0€');
     expect(keepUnits('13,3 km/l · 7,5 l/100 km')).toBe('13,3\u00a0km/l · 7,5\u00a0l/100\u00a0km');
     expect(keepUnits('≈ 1.000 km')).toBe('≈\u00a01.000\u00a0km');
+    expect(keepUnits('1.2 69 CV · 51 kW')).toBe('1.2 69\u00a0CV · 51\u00a0kW');
   });
 
   it('lascia stare le parole che cominciano come un\'unità', () => {
